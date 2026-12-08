@@ -1,7 +1,7 @@
 # Découpage en phases
 
 Principe : **chaque phase se termine par quelque chose qu'on peut utiliser en vrai**, déployé sur
-l'environnement de recette, puis en production quand c'est prévu. On ne commence une phase que
+letsgogyms.com dès le merge. On ne commence une phase que
 lorsque la précédente est en ligne. `nogymv2` reste en service jusqu'à la bascule de chaque succursale.
 
 Les trois versions du cadrage (V1, V2, V3) regroupent ces phases :
@@ -20,12 +20,12 @@ But : un squelette propre, testé, déployé automatiquement. Aucune fonction m�
 
 - Laravel 13, structure `app/Modules`, `app/Support` (voir ARCHITECTURE.md).
 - Outils qualité : Pint, Larastan niveau 8, Pest, Rector ; CI GitHub Actions (lint, analyse, tests).
-- Déploiement continu : `main` → recette ; tag `v*` → production (voir DEPLOYMENT.md).
+- Déploiement continu : chaque merge sur `main` part sur letsgogyms.com (voir DEPLOYMENT.md).
 - Briques transverses : `Money`, `Licence` (lecture seule d'une clé signée), i18n 5 langues,
   journal d'audit, gestion des erreurs, page de santé `/up`.
 - Design system de base : jetons Tailwind 4 (couleurs de marque configurables), composants Blade.
 
-**Fini quand** : un commit sur `main` arrive tout seul sur `recette.letsgogyms.com` avec tests verts.
+**Fini quand** : un commit sur `main` arrive tout seul sur `letsgogyms.com` avec tests verts.
 
 ## Phase 1 — Organisation, succursales, personnel (≈ 1 semaine)
 
@@ -96,5 +96,5 @@ chaque gérant ne voit que sa succursale.
 ## Comment on avance au quotidien
 
 1. Une phase = un jalon GitHub ; chaque fonction = une issue ; chaque issue = une PR courte.
-2. Chaque PR mergée sur `main` est déployée en recette dans les minutes qui suivent.
-3. On regarde ensemble en recette, on ajuste, puis on publie un tag pour la production.
+2. Chaque PR mergée sur `main` est en ligne sur letsgogyms.com dans les minutes qui suivent.
+3. On regarde ensemble, on ajuste dans la PR suivante.

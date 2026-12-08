@@ -3,14 +3,13 @@ name: Deploy
 on:
   push:
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       environment:
         description: Environnement cible
         type: choice
-        options: [recette, production]
-        default: recette
+        options: [production]
+        default: production
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -24,7 +23,7 @@ jobs:
     needs: ci
     if: ${{ vars.DEPLOY_ENABLED == 'true' && needs.ci.outputs.app == 'true' }}
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment || (startsWith(github.ref, 'refs/tags/v') && 'production') || 'recette' }}
+    environment: ${{ inputs.environment || 'production' }}
     steps:
       - uses: actions/checkout@v4
 

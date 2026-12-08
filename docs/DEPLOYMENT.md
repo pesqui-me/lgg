@@ -6,8 +6,10 @@
 - Sites LGG : `letsgogyms.com`, `abc.letsgogyms.com`, `calavi.letsgogyms.com`,
   `fds.letsgogyms.com`, `fidjrosse.letsgogyms.com`. 11 sites sur 20 utilisés.
 - PHP 8.5, Apache 2.4, MariaDB 10.6. Racine des sites sous `/sites/<domaine>/`.
-- Accès SSH/SFTP existant, mais **les 3 utilisateurs SSH actuels ont accès à tout l'hébergement**
-  (dossier `/`), y compris aux sites qui ne sont pas LGG.
+- Accès SSH/SFTP existant. **Sur cet hébergement, tout utilisateur SSH voit tout l'hébergement**
+  (y compris les sites qui ne sont pas LGG) : Infomaniak ne permet de restreindre à un dossier
+  que les comptes FTP sans SSH. Le compte de déploiement `nogym_deploy` a donc une clé dédiée,
+  stockée uniquement dans les secrets GitHub, révocable à tout moment.
 
 Ces versions conviennent à Laravel 13 (PHP 8.3 minimum).
 
@@ -16,8 +18,9 @@ Ces versions conviennent à Laravel 13 (PHP 8.3 minimum).
 | Environnement | Adresse proposée | Déclencheur | Données |
 |---|---|---|---|
 | Local | `nogym.test` | — | fictives (`DemoSeeder`) |
-| Recette | `recette.letsgogyms.com` | chaque merge sur `main` | fictives, remises à zéro à la demande |
-| Production | `letsgogyms.com` (puis les espaces de gestion) | tag `v*` | réelles |
+| Production | `letsgogyms.com` | chaque merge sur `main` (décision du 8 déc. 2026 : pas de recette séparée) | réelles |
+
+Base de données : `5k10f_nogym`, utilisateur `5k10f_nogym`, hôte `5k10f.myd.infomaniak.com`.
 
 abc et fds (nogymv2) ne sont **jamais** touchés par ce pipeline.
 
@@ -35,7 +38,7 @@ L'hébergement partagé ne doit rien compiler. GitHub Actions :
 Arborescence sur le serveur :
 
 ```
-/sites/recette.letsgogyms.com/
+/sites/letsgogyms.com/app/
 ├── current -> releases/20261207-153000     # racine web du site = current/public
 ├── releases/
 │   ├── 20261207-153000/
@@ -59,17 +62,17 @@ Pas de processus permanent sur un hébergement partagé :
 
 ## 5. Ce qu'il faut préparer une fois (côté Infomaniak et GitHub)
 
-1. Créer le site `recette.letsgogyms.com` sur l'hébergement, racine `current/public`.
-2. Créer une base MariaDB dédiée `nogym_recette` et son utilisateur.
-3. Créer un **utilisateur SSH dédié, limité au dossier du site NOGYM** (pas d'accès à `/`).
-4. Ajouter sa clé publique de déploiement côté Infomaniak.
-5. Dans GitHub → Settings → Environments, créer `recette` puis `production` avec les secrets :
+1. Base MariaDB `5k10f_nogym` et son utilisateur (droits complets sur cette base seulement).
+2. Utilisateur SSH `5k10f_nogym_deploy`, avec une clé SSH générée pour le déploiement.
+3. Au premier déploiement : changer la racine du site `letsgogyms.com` de
+   `/sites/letsgogyms.com/public` vers `/sites/letsgogyms.com/app/current/public`.
+   L'ancien contenu reste en place : remettre l'ancienne racine suffit pour revenir en arrière.
+4. Dans GitHub → Settings → Environments, créer `production` avec les secrets :
    `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `DEPLOY_PATH`,
    et les variables `PHP_BIN` (chemin de PHP 8.4+ en ligne de commande) et `APP_URL`.
-6. Mettre la variable de dépôt `DEPLOY_ENABLED=true`.
-7. Protéger l'environnement `production` (approbation manuelle avant déploiement).
+5. Mettre la variable de dépôt `DEPLOY_ENABLED=true`.
 
 ## 6. Vérifications après chaque déploiement
 
 - `GET /up` répond 200 (vérifié par le workflow ; s'il échoue, le workflow est rouge et on lance « Rollback »).
-- Le numéro de version (tag ou commit) est affiché dans le pied de page de l'administration.
+- Le numéro de version (commit) est affiché dans le pied de page de l'administration.

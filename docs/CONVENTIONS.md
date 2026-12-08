@@ -99,7 +99,7 @@ final class PauseEntitlement
 - PR courte (< 400 lignes hors migrations générées), une intention par PR, description avec
   « Pourquoi », « Quoi », « Comment tester ».
 - Merge en squash. CI verte obligatoire (lint, analyse, tests, build front).
-- Version : tag `vANNEE.MOIS.N` (`v2027.01.1`) = mise en production.
+- Chaque merge sur `main` est une mise en production : `main` doit toujours être prêt à partir.
 
 ## 8. Sécurité
 

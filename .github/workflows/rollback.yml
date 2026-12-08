@@ -6,8 +6,8 @@ on:
       environment:
         description: Environnement à ramener à la version précédente
         type: choice
-        options: [recette, production]
-        default: recette
+        options: [production]
+        default: production
 
 jobs:
   rollback:
