@@ -20,6 +20,10 @@ return [
         'grouped' => '合并',
         'daily_digest' => '晚间汇总',
     ],
+    'digest' => [
+        'subject' => '汇总：:count 条通知',
+        'heading' => '您的汇总',
+    ],
     'errors' => [
         'unknown_rule' => '规则“:code”不存在。',
         'mandatory' => '规则“:code”为必需规则，无法关闭。',

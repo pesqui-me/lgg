@@ -6,6 +6,7 @@ namespace App\Modules\Notifications\Channels;
 
 use App\Modules\Identity\Data\StaffContact;
 use App\Modules\Notifications\Data\RenderedMessage;
+use App\Modules\Notifications\Mail\DigestMail;
 use App\Modules\Notifications\Mail\NotificationMail;
 use App\Support\Notifications\Channel;
 use Illuminate\Support\Facades\Mail;
@@ -27,5 +28,12 @@ final class MailChannel implements ChannelDriver
         Mail::to($recipient->email, $recipient->name)
             ->locale($locale ?? (string) config('app.locale'))
             ->send(new NotificationMail($message));
+    }
+
+    public function sendDigest(StaffContact $recipient, array $messages, ?string $locale): void
+    {
+        Mail::to($recipient->email, $recipient->name)
+            ->locale($locale ?? (string) config('app.locale'))
+            ->send(new DigestMail($messages));
     }
 }

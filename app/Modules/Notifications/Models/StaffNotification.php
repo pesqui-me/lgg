@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $action_key
  * @property CarbonImmutable|null $read_at
  * @property CarbonImmutable|null $resolved_at
+ * @property CarbonImmutable|null $escalated_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -70,6 +71,7 @@ final class StaffNotification extends Model
             'is_in_app' => 'boolean',
             'read_at' => 'immutable_datetime',
             'resolved_at' => 'immutable_datetime',
+            'escalated_at' => 'immutable_datetime',
         ];
     }
 }

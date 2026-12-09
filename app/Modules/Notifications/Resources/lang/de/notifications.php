@@ -20,6 +20,10 @@ return [
         'grouped' => 'Gebündelt',
         'daily_digest' => 'Abendübersicht',
     ],
+    'digest' => [
+        'subject' => 'Übersicht: :count Benachrichtigung(en)',
+        'heading' => 'Ihre Übersicht',
+    ],
     'errors' => [
         'unknown_rule' => 'Die Regel „:code“ existiert nicht.',
         'mandatory' => 'Die Regel „:code“ ist verpflichtend und kann nicht deaktiviert werden.',

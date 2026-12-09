@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Channel $channel
  * @property DeliveryStatus $status
  * @property int $attempts
+ * @property CarbonImmutable|null $available_at
  * @property string|null $error
  * @property CarbonImmutable|null $sent_at
  * @property CarbonImmutable $created_at
@@ -28,7 +29,7 @@ final class NotificationDelivery extends Model
 {
     protected $table = 'notification_deliveries';
 
-    protected $fillable = ['staff_notification_id', 'channel', 'status', 'attempts', 'error', 'sent_at'];
+    protected $fillable = ['staff_notification_id', 'channel', 'status', 'available_at', 'attempts', 'error', 'sent_at'];
 
     /**
      * @return BelongsTo<StaffNotification, $this>
@@ -47,6 +48,7 @@ final class NotificationDelivery extends Model
             'channel' => Channel::class,
             'status' => DeliveryStatus::class,
             'attempts' => 'integer',
+            'available_at' => 'immutable_datetime',
             'sent_at' => 'immutable_datetime',
         ];
     }

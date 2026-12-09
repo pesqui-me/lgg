@@ -20,6 +20,10 @@ return [
         'grouped' => 'Regroupé',
         'daily_digest' => 'Résumé du soir',
     ],
+    'digest' => [
+        'subject' => 'Résumé : :count notification(s)',
+        'heading' => 'Votre résumé',
+    ],
     'errors' => [
         'unknown_rule' => 'La règle « :code » n\'existe pas.',
         'mandatory' => 'La règle « :code » est obligatoire : elle ne peut pas être coupée.',

@@ -55,9 +55,13 @@ Les migrations ne sont jamais annulées : une erreur de schéma se corrige par u
 
 Pas de processus permanent sur un hébergement partagé :
 
-- Planificateur Infomaniak : `php current/artisan schedule:run` à la fréquence minimale permise.
-- Les jobs en file (e-mails, reçus PDF, webhooks) tournent via `queue:work --stop-when-empty`
-  lancé par le planificateur Laravel.
+- **Une tâche cron obligatoire**, toutes les minutes (Manager → Hébergement → Tâches planifiées) :
+  ```
+  * * * * * cd /home/clients/<home>/sites/letsgogyms.com/app/current && /opt/php8.4/bin/php artisan schedule:run >> /dev/null 2>&1
+  ```
+- Le planificateur (`routes/console.php`) vide la file d'attente (`queue:work --stop-when-empty`),
+  envoie les résumés du soir et escalade les éléments à traiter. Sans cette tâche, les
+  notifications in-app fonctionnent mais aucun e-mail ne part.
 - Si le volume l'exige plus tard (contrôle d'accès en temps réel), passage à un Cloud Server.
 
 ## 5. Ce qu'il faut préparer une fois (côté Infomaniak et GitHub)
@@ -76,3 +80,4 @@ Pas de processus permanent sur un hébergement partagé :
 
 - `GET /up` répond 200 (vérifié par le workflow ; s'il échoue, le workflow est rouge et on lance « Rollback »).
 - Le numéro de version (commit) est affiché dans le pied de page de l'administration.
+

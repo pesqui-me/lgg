@@ -35,6 +35,13 @@ final class SendDelivery implements ShouldQueue
             return;
         }
 
+        // Heures calmes : si la file a rendu le message trop tôt, on le remet à plus tard.
+        if ($delivery->available_at !== null && $delivery->available_at->isFuture()) {
+            $this->release((int) CarbonImmutable::now()->diffInSeconds($delivery->available_at, true));
+
+            return;
+        }
+
         $notification = $delivery->notification;
         $contact = $staff->contact($notification->staff_id);
         $driver = $channels->driver($delivery->channel);

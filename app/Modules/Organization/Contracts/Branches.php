@@ -18,4 +18,7 @@ interface Branches
      * @return list<int>
      */
     public function activeIds(): array;
+
+    /** Fuseau IANA de la succursale (null si elle n'existe pas). */
+    public function timezone(int $branchId): ?string;
 }
