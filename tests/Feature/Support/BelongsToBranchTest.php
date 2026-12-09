@@ -2,21 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Support\Branches\BelongsToBranch;
 use App\Support\Branches\BranchContext;
 use App\Support\Branches\OutsideCurrentBranch;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-
-final class BranchScopedDemo extends Model
-{
-    use BelongsToBranch;
-
-    protected $table = 'branch_scoped_demos';
-
-    protected $guarded = [];
-}
+use Tests\Fixtures\BranchScopedDemo;
 
 beforeEach(function (): void {
     Schema::create('branch_scoped_demos', function (Blueprint $table): void {

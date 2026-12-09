@@ -7,3 +7,7 @@ parameters:
         - app
         - routes
     tmpDir: storage/framework/phpstan
+    ignoreErrors:
+        # Utilisé par les modèles opérationnels à partir de la phase 3 ; testé via tests/Fixtures.
+        - identifier: trait.unused
+          path: app/Support/Branches/BelongsToBranch.php
