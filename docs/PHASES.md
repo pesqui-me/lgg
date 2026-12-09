@@ -32,6 +32,10 @@ But : un squelette propre, testé, déployé automatiquement. Aucune fonction m�
 - Module `Organization` : organisation (marque, langues, devise, fuseau), succursales, horaires.
 - Module `Identity` : comptes du personnel, rôles par succursale (`staff_assignments`),
   permissions `module.action`, 2FA.
+- Réglages en cascade et écran Réglages unique (voir SETTINGS.md).
+- Module `Notifications` : catalogue, règles par défaut, canaux in-app, e-mail et push,
+  centre « à traiter » (voir NOTIFICATIONS.md). Premiers événements : personnel et succursales.
+- Design system : jetons Tailwind 4, Archivo auto-hébergée, composants `x-ui.*` (voir UX.md).
 - Assistant de première installation (nom, marque, première succursale, premier gérant).
 
 **Fini quand** : on crée Let's Go avec Calavi et Fidjrossè, chacune avec son gérant, et

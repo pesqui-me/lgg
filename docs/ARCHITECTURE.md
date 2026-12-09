@@ -19,6 +19,7 @@
 | `Organization` | Organisation, succursales, horaires, réglages | — |
 | `Identity` | Personnel, rôles, permissions, 2FA, affectations par succursale | Organization |
 | `Licensing` | Lecture et vérification de la clé de licence, modules autorisés | — |
+| `Notifications` | Catalogue d'événements, règles par niveau, canaux, centre « à traiter » ([NOTIFICATIONS.md](NOTIFICATIONS.md)) | Organization, Identity (événements de tous les modules) |
 | `Catalog` | Offres, prix par succursale, règles d'accès par défaut | Organization |
 | `Clients` | Personnes (clients), code unique, consentements | Organization |
 | `Entitlements` | Droits d'accès, pauses, annulations | Clients, Catalog |
@@ -115,6 +116,12 @@ génère exactement cette forme et l'enregistre.
 - Une Action ouvre la transaction si elle écrit plusieurs lignes.
 - Les événements sont émis **après commit** (`ShouldDispatchAfterCommit`).
 - Les lectures pour les écrans passent par des `Queries/` (pas de logique de liste dans Livewire).
+- Une Action = une intention (`SellOrder`, `CloseCashDay`…), moins de 150 lignes, un test.
+  Pas de « service » qui regroupe un module entier.
+- Aucun cron de réparation : les statuts se calculent à la lecture ; le planificateur ne sert
+  qu'aux rappels, résumés et clôtures oubliées.
+- Les réglages se lisent en cascade personne → succursale → organisation → défaut
+  ([SETTINGS.md](SETTINGS.md)).
 
 ## 5. Succursales
 
