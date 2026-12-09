@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Licensing\LicensingServiceProvider;
+use App\Modules\Notifications\NotificationsServiceProvider;
 use App\Modules\Organization\OrganizationServiceProvider;
 use App\Providers\AppServiceProvider;
 
@@ -12,4 +13,5 @@ return [
     LicensingServiceProvider::class,
     OrganizationServiceProvider::class,
     IdentityServiceProvider::class,
+    NotificationsServiceProvider::class,
 ];
