@@ -76,3 +76,17 @@ Pas de processus permanent sur un hébergement partagé :
 
 - `GET /up` répond 200 (vérifié par le workflow ; s'il échoue, le workflow est rouge et on lance « Rollback »).
 - Le numéro de version (commit) est affiché dans le pied de page de l'administration.
+
+## Tâche planifiée (obligatoire)
+
+L'hébergement mutualisé n'a pas de processus permanent : une seule tâche cron, toutes les
+minutes, fait tourner le planificateur Laravel, qui vide la file d'attente (e-mails),
+envoie les résumés du soir et escalade les éléments à traiter (voir `routes/console.php`).
+
+Infomaniak : Manager → Hébergement → **Tâches planifiées (cron)** → ajouter :
+
+```
+* * * * * cd /home/clients/<home>/sites/letsgogyms.com/app/current && /opt/php8.4/bin/php artisan schedule:run >> /dev/null 2>&1
+```
+
+Sans elle, les notifications in-app fonctionnent mais aucun e-mail ne part.

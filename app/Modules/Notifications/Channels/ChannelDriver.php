@@ -19,4 +19,11 @@ interface ChannelDriver
     public function canReach(StaffContact $recipient): bool;
 
     public function send(StaffContact $recipient, RenderedMessage $message, ?string $locale): void;
+
+    /**
+     * Envoie plusieurs messages en un seul (résumé du soir).
+     *
+     * @param  non-empty-list<RenderedMessage>  $messages
+     */
+    public function sendDigest(StaffContact $recipient, array $messages, ?string $locale): void;
 }

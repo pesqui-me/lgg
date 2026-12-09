@@ -12,7 +12,9 @@ use App\Modules\Notifications\Models\NotificationDelivery;
 use App\Modules\Notifications\Models\NotificationPreference;
 use App\Modules\Notifications\Models\StaffNotification;
 use App\Modules\Notifications\Queries\EffectiveRules;
+use App\Modules\Notifications\Queries\QuietHours;
 use App\Support\Notifications\Channel;
+use App\Support\Notifications\Importance;
 use App\Support\Notifications\NotifiableEvent;
 use App\Support\Notifications\NotificationCatalog;
 use App\Support\Notifications\RecipientType;
@@ -31,6 +33,7 @@ final readonly class Notify
         private NotificationCatalog $catalog,
         private EffectiveRules $rules,
         private StaffDirectory $staff,
+        private QuietHours $quietHours,
     ) {}
 
     /**
@@ -42,20 +45,30 @@ final readonly class Notify
             return [];
         }
 
-        $branchId = $event->notificationBranchId();
-        $data = $event->notificationData();
         $created = [];
+        foreach ($this->rules->forEvent($event->notificationKey(), $event->notificationBranchId()) as $rule) {
+            array_push($created, ...$this->applyRule($rule, $event));
+        }
 
-        foreach ($this->rules->forEvent($event->notificationKey(), $branchId) as $rule) {
-            if (! $rule->active || ($rule->condition !== null && ! $rule->condition->passes($data))) {
-                continue;
-            }
+        return $created;
+    }
 
-            foreach ($this->recipients($rule, $event) as $staffId) {
-                $notification = $this->deliver($rule, $event, $staffId);
-                if ($notification !== null) {
-                    $created[] = $notification;
-                }
+    /**
+     * Applique une seule règle (utilisé aussi par l'escalade).
+     *
+     * @return list<StaffNotification>
+     */
+    public function applyRule(Rule $rule, NotifiableEvent $event): array
+    {
+        if (! $rule->active || ($rule->condition !== null && ! $rule->condition->passes($event->notificationData()))) {
+            return [];
+        }
+
+        $created = [];
+        foreach ($this->recipients($rule, $event) as $staffId) {
+            $notification = $this->deliver($rule, $event, $staffId);
+            if ($notification !== null) {
+                $created[] = $notification;
             }
         }
 
@@ -134,14 +147,20 @@ final readonly class Notify
                     default => DeliveryStatus::Queued,
                 };
 
+                // Heures calmes : un message non urgent attend la fin de la plage de la personne.
+                $availableAt = $status === DeliveryStatus::Queued && $rule->importance !== Importance::Urgent
+                    ? $this->quietHours->endsAt($staffId, $event->notificationBranchId())
+                    : null;
+
                 $delivery = NotificationDelivery::query()->create([
                     'staff_notification_id' => $notification->id,
                     'channel' => $channel,
                     'status' => $status,
+                    'available_at' => $availableAt,
                 ]);
 
                 if ($status === DeliveryStatus::Queued) {
-                    SendDelivery::dispatch($delivery->id)->afterCommit();
+                    SendDelivery::dispatch($delivery->id)->delay($availableAt)->afterCommit();
                 }
             }
 

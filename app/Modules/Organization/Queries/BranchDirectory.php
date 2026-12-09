@@ -18,4 +18,11 @@ final readonly class BranchDirectory implements Branches
     {
         return array_values(array_map(intval(...), Branch::query()->orderBy('id')->pluck('id')->all()));
     }
+
+    public function timezone(int $branchId): ?string
+    {
+        $timezone = Branch::query()->whereKey($branchId)->value('timezone');
+
+        return is_string($timezone) ? $timezone : null;
+    }
 }

@@ -20,6 +20,10 @@ return [
         'grouped' => 'Agrupado',
         'daily_digest' => 'Resumen de la noche',
     ],
+    'digest' => [
+        'subject' => 'Resumen: :count notificación(es)',
+        'heading' => 'Su resumen',
+    ],
     'errors' => [
         'unknown_rule' => 'La regla «:code» no existe.',
         'mandatory' => 'La regla «:code» es obligatoria y no se puede desactivar.',

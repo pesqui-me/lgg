@@ -6,6 +6,8 @@ namespace App\Modules\Notifications;
 
 use App\Modules\Notifications\Channels\ChannelRegistry;
 use App\Modules\Notifications\Channels\MailChannel;
+use App\Modules\Notifications\Console\EscalateCommand;
+use App\Modules\Notifications\Console\SendDigestsCommand;
 use App\Modules\Notifications\Listeners\ResolveActionItems;
 use App\Modules\Notifications\Listeners\SendNotifications;
 use App\Modules\Organization\Data\SettingDefinition;
@@ -37,12 +39,19 @@ final class NotificationsServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'notifications');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'notifications');
 
+        if ($this->app->runningInConsole()) {
+            $this->commands([SendDigestsCommand::class, EscalateCommand::class]);
+        }
+
         // Écoute tous les événements notifiables, quel que soit le module qui les émet.
         Event::listen(NotifiableEvent::class, SendNotifications::class);
         Event::listen(ResolvesActionItem::class, ResolveActionItems::class);
 
         $settings->declare(
             new SettingDefinition('notifications.digest_at', SettingType::Time, '21:00', SettingScope::Branch),
+            new SettingDefinition('notifications.quiet_enabled', SettingType::Boolean, false, SettingScope::Person),
+            new SettingDefinition('notifications.quiet_start', SettingType::Time, '22:00', SettingScope::Person),
+            new SettingDefinition('notifications.quiet_end', SettingType::Time, '06:00', SettingScope::Person),
         );
     }
 }

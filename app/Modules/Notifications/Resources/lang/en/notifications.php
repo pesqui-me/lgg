@@ -20,6 +20,10 @@ return [
         'grouped' => 'Grouped',
         'daily_digest' => 'Evening summary',
     ],
+    'digest' => [
+        'subject' => 'Summary: :count notification(s)',
+        'heading' => 'Your summary',
+    ],
     'errors' => [
         'unknown_rule' => 'The rule ":code" does not exist.',
         'mandatory' => 'The rule ":code" is mandatory and cannot be turned off.',
