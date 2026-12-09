@@ -73,6 +73,9 @@ it('donne une valeur décimale pour les formulaires', function (): void {
 });
 
 it('formate selon la langue', function (): void {
-    expect(Money::of(12_500, 'XOF')->format('fr_BJ'))->toContain('12')->toContain('500')->toContain('F CFA')
+    // ICU sépare les milliers et le symbole par des espaces insécables, qui varient selon sa version.
+    $xof = str_replace(["\u{00A0}", "\u{202F}"], ' ', Money::of(12_500, 'XOF')->format('fr_BJ'));
+
+    expect($xof)->toBe('12 500 F CFA')
         ->and(Money::of(1_250, 'EUR')->format('en'))->toBe('€12.50');
 });
