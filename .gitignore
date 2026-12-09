@@ -11,3 +11,9 @@
 /.idea/
 /.vscode/
 .DS_Store
+/vendor
+/.phpunit.cache
+/storage/pail
+/auth.json
+*.log
+/database/database.sqlite

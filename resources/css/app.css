@@ -1,0 +1,9 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/* Police Archivo auto-hébergée : ajoutée avec les jetons du design system (phase 0, étape suivante). */
+@theme {
+    --font-sans: 'Archivo', ui-sans-serif, system-ui, sans-serif, 'Noto Sans SC', 'Apple Color Emoji', 'Segoe UI Emoji';
+}
