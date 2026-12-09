@@ -1,0 +1,77 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement cible
+        type: choice
+        options: [production]
+        default: production
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    if: ${{ vars.DEPLOY_ENABLED == 'true' && needs.ci.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'production' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, bcmath, gd, pdo_mysql, sodium
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Construire la version
+        run: |
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+          npm ci && npm run build
+          echo "${GITHUB_REF_NAME}@${GITHUB_SHA::7}" > VERSION
+          rm -rf node_modules tests .git .github
+
+      - name: Préparer SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Copier et activer
+        env:
+          HOST: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
+          ROOT: ${{ secrets.DEPLOY_PATH }}
+          PHP: ${{ vars.PHP_BIN || 'php' }}
+        run: |
+          RELEASE="$(date -u +%Y%m%d-%H%M%S)"
+          SSH="ssh -i ~/.ssh/id_deploy"
+          $SSH "$HOST" "mkdir -p $ROOT/releases/$RELEASE $ROOT/shared/storage"
+          rsync -az --delete -e "$SSH" ./ "$HOST:$ROOT/releases/$RELEASE/"
+          $SSH "$HOST" bash -se <<SCRIPT
+            set -euo pipefail
+            cd "$ROOT/releases/$RELEASE"
+            rm -rf storage && ln -s "$ROOT/shared/storage" storage
+            ln -s "$ROOT/shared/.env" .env
+            mkdir -p "$ROOT/shared/storage"/{app/public,framework/{cache,sessions,views},logs}
+            $PHP artisan migrate --force
+            $PHP artisan optimize
+            $PHP artisan storage:link || true
+            ln -sfn "$ROOT/releases/$RELEASE" "$ROOT/current.tmp" && mv -Tf "$ROOT/current.tmp" "$ROOT/current"
+            ls -1dt "$ROOT"/releases/* | tail -n +6 | xargs -r rm -rf
+          SCRIPT
+
+      - name: Vérifier la santé
+        run: curl --fail --retry 5 --retry-delay 5 "${{ vars.APP_URL }}/up"

@@ -1,0 +1,34 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement à ramener à la version précédente
+        type: choice
+        options: [production]
+        default: production
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Préparer SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Repointer current sur la version précédente
+        env:
+          HOST: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
+          ROOT: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "$HOST" bash -se <<SCRIPT
+            set -euo pipefail
+            CURRENT="\$(readlink -f "$ROOT/current")"
+            PREVIOUS="\$(ls -1d "$ROOT"/releases/* | sort | grep -B1 -x "\$CURRENT" | grep -vx "\$CURRENT" || true)"
+            [ -n "\$PREVIOUS" ] || { echo "Aucune version précédente"; exit 1; }
+            ln -sfn "\$PREVIOUS" "$ROOT/current.tmp" && mv -Tf "$ROOT/current.tmp" "$ROOT/current"
+            echo "current -> \$PREVIOUS"
+          SCRIPT
