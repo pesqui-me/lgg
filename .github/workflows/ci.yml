@@ -16,7 +16,7 @@ jobs:
     outputs:
       app: ${{ steps.check.outputs.app }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: check
         run: echo "app=$([ -f composer.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
@@ -39,13 +39,13 @@ jobs:
       DB_USERNAME: root
       DB_PASSWORD: root
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: intl, bcmath, gd, pdo_mysql, sodium
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
