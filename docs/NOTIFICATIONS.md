@@ -108,3 +108,17 @@ Un envoi échoué est retenté, puis bascule sur un autre canal si la règle le 
   qui lit les dates ; aucun statut n'est stocké (règle 7 de CLAUDE.md).
 - Les envois passent par la file d'attente ; un test par règle par défaut vérifie
   destinataires et périmètre (un gérant ne reçoit rien d'une autre succursale).
+
+## 8. État de l'implémentation
+
+| Élément | Où | État |
+|---|---|---|
+| Contrats (`NotifiableEvent`, `ResolvesActionItem`, `Rule`, `Condition`, catalogue) | `app/Support/Notifications` | fait |
+| Règles par défaut déclarées par chaque module, surcharges organisation puis succursale | `Notifications\Queries\EffectiveRules`, `UpdateRule`, `ResetRule` | fait |
+| Destinataires par rôle, personne nommée, personne concernée ; filtrage par succursale | `Notifications\Actions\Notify` | fait |
+| Préférences personnelles (canaux, couper) ; règles obligatoires | `UpdatePreference` | fait |
+| Canaux in-app et e-mail ; journal d'envoi ; canal non configuré noté « sauté » | `Channels/`, `Jobs/SendDelivery` | fait |
+| Éléments à traiter résolus pour tous | `ResolveActionItem` | fait |
+| Moments regroupé et résumé (mise de côté) | `Notify` | fait |
+| Envoi du résumé du soir, escalade, heures calmes, push PWA | — | prochaine PR |
+| Cloche, écrans des règles et des préférences | — | avec le design system |

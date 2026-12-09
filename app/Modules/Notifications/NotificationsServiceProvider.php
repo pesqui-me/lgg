@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Notifications;
+
+use App\Modules\Notifications\Channels\ChannelRegistry;
+use App\Modules\Notifications\Channels\MailChannel;
+use App\Modules\Notifications\Listeners\ResolveActionItems;
+use App\Modules\Notifications\Listeners\SendNotifications;
+use App\Modules\Organization\Data\SettingDefinition;
+use App\Modules\Organization\Enums\SettingScope;
+use App\Modules\Organization\Enums\SettingType;
+use App\Modules\Organization\SettingsRegistry;
+use App\Support\Notifications\NotifiableEvent;
+use App\Support\Notifications\NotificationCatalog;
+use App\Support\Notifications\ResolvesActionItem;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
+
+final class NotificationsServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(NotificationCatalog::class);
+        $this->app->singleton(ChannelRegistry::class, function (): ChannelRegistry {
+            $registry = new ChannelRegistry;
+            $registry->register(new MailChannel);
+
+            return $registry;
+        });
+    }
+
+    public function boot(SettingsRegistry $settings): void
+    {
+        $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
+        $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'notifications');
+        $this->loadViewsFrom(__DIR__.'/Resources/views', 'notifications');
+
+        // Écoute tous les événements notifiables, quel que soit le module qui les émet.
+        Event::listen(NotifiableEvent::class, SendNotifications::class);
+        Event::listen(ResolvesActionItem::class, ResolveActionItems::class);
+
+        $settings->declare(
+            new SettingDefinition('notifications.digest_at', SettingType::Time, '21:00', SettingScope::Branch),
+        );
+    }
+}

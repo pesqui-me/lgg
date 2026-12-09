@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Queries;
+
+use App\Modules\Identity\Contracts\StaffDirectory;
+use App\Modules\Identity\Data\StaffContact;
+use App\Modules\Identity\Enums\Role;
+use App\Modules\Identity\Models\Staff;
+use App\Modules\Identity\Models\StaffAssignment;
+
+final readonly class StaffDirectoryQuery implements StaffDirectory
+{
+    public function __construct(private StaffAccess $access) {}
+
+    public function activeIdsWithRole(Role $role, ?int $branchId): array
+    {
+        $ids = StaffAssignment::query()
+            ->where('role', $role->value)
+            ->when($branchId !== null, fn ($q) => $q->where(
+                fn ($w) => $w->whereNull('branch_id')->orWhere('branch_id', $branchId),
+            ))
+            ->whereHas('staff', fn ($q) => $q->whereNull('suspended_at'))
+            ->distinct()
+            ->orderBy('staff_id')
+            ->pluck('staff_id')
+            ->all();
+
+        return array_values(array_map(intval(...), $ids));
+    }
+
+    public function canSeeBranch(int $staffId, ?int $branchId): bool
+    {
+        $staff = Staff::query()->find($staffId);
+        if ($staff === null || $staff->isSuspended()) {
+            return false;
+        }
+
+        $visible = $this->access->branchIds($staff);
+
+        return $visible === null || ($branchId !== null && in_array($branchId, $visible, true));
+    }
+
+    public function contact(int $staffId): ?StaffContact
+    {
+        $staff = Staff::query()->find($staffId);
+
+        return $staff === null ? null : new StaffContact(
+            $staff->id,
+            $staff->name,
+            $staff->email,
+            $staff->locale,
+            $staff->isSuspended(),
+        );
+    }
+}
