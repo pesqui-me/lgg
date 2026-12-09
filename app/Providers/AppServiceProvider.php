@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Support\Branches\BranchContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -13,7 +14,8 @@ final class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Une succursale courante par requête (scoped : remise à zéro entre deux requêtes).
+        $this->app->scoped(BranchContext::class);
     }
 
     public function boot(): void
