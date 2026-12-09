@@ -23,7 +23,7 @@ final readonly class BranchCreated implements NotifiableEvent, ShouldDispatchAft
         return 'organization.branch_created';
     }
 
-    public function notificationBranchId(): ?int
+    public function notificationBranchId(): int
     {
         return $this->branchId;
     }

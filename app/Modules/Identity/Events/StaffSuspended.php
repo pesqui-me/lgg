@@ -24,7 +24,7 @@ final readonly class StaffSuspended implements NotifiableEvent, ShouldDispatchAf
         return null;
     }
 
-    public function notificationSubjectStaffId(): ?int
+    public function notificationSubjectStaffId(): int
     {
         return $this->staffId;
     }

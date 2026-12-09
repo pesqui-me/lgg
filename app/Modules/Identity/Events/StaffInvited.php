@@ -24,7 +24,7 @@ final readonly class StaffInvited implements NotifiableEvent, ShouldDispatchAfte
         return null;
     }
 
-    public function notificationSubjectStaffId(): ?int
+    public function notificationSubjectStaffId(): int
     {
         return $this->staffId;
     }

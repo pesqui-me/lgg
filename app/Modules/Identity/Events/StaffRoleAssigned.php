@@ -25,7 +25,7 @@ final readonly class StaffRoleAssigned implements NotifiableEvent, ShouldDispatc
         return $this->branchId;
     }
 
-    public function notificationSubjectStaffId(): ?int
+    public function notificationSubjectStaffId(): int
     {
         return $this->staffId;
     }

@@ -30,7 +30,7 @@ final readonly class UpdatePreference
         return NotificationPreference::query()->updateOrCreate(
             ['staff_id' => $staffId, 'rule_code' => $ruleCode],
             [
-                'channels' => $channels === null ? null : array_values(array_map(fn (Channel $c): string => $c->value, $channels)),
+                'channels' => $channels === null ? null : array_map(fn (Channel $c): string => $c->value, $channels),
                 'is_muted' => $muted,
             ],
         );
