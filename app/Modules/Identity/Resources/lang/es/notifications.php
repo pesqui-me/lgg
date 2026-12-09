@@ -6,7 +6,7 @@ return [
     'identity' => [
         'staff_invited' => [
             'title' => 'Bienvenido al equipo',
-            'body' => 'Hola :name, se ha creado una cuenta para usted. Recibirá un enlace para elegir su contraseña.',
+            'body' => 'Hola :name, se ha creado una cuenta para usted. Sus notificaciones aparecerán aquí.',
         ],
         'staff_role_assigned' => [
             'title' => 'Su rol ha cambiado',

@@ -47,7 +47,7 @@ final readonly class InviteStaff
 
             StaffInvited::dispatch($staff->id, $actor?->id);
 
-            return $staff;
+            return $staff->refresh();
         });
     }
 }

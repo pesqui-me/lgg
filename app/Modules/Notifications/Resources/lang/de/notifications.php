@@ -29,4 +29,18 @@ return [
         'mandatory' => 'Die Regel „:code“ ist verpflichtend und kann nicht deaktiviert werden.',
         'fields' => 'Die Regel „:code“ kann so nicht geändert werden: :fields.',
     ],
+    'bell' => [
+        'label' => '{0} Benachrichtigungen|{1} Benachrichtigungen: 1 ungelesen|[2,*] Benachrichtigungen: :count ungelesen',
+    ],
+    'inbox' => [
+        'title' => 'Benachrichtigungen',
+        'mark_all' => 'Alle als gelesen markieren',
+        'mark_read' => 'Als gelesen markieren',
+        'see_all' => 'Alle Benachrichtigungen anzeigen',
+        'tab_all' => 'Alle',
+        'tab_todo' => 'Zu erledigen (:count)',
+        'open_action' => 'Zu erledigen',
+        'empty' => 'Noch keine Benachrichtigungen.',
+        'empty_todo' => 'Nichts zu erledigen. Alles auf dem neuesten Stand.',
+    ],
 ];

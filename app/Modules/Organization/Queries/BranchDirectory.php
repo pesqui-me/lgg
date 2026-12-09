@@ -25,4 +25,14 @@ final readonly class BranchDirectory implements Branches
 
         return is_string($timezone) ? $timezone : null;
     }
+
+    public function names(?array $ids = null): array
+    {
+        $names = [];
+        foreach (Branch::query()->when($ids !== null, fn ($q) => $q->whereKey($ids))->orderBy('name')->get(['id', 'name']) as $branch) {
+            $names[$branch->id] = $branch->name;
+        }
+
+        return $names;
+    }
 }

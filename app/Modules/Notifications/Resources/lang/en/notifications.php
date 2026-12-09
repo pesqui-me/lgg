@@ -29,4 +29,18 @@ return [
         'mandatory' => 'The rule ":code" is mandatory and cannot be turned off.',
         'fields' => 'The rule ":code" cannot be changed this way: :fields.',
     ],
+    'bell' => [
+        'label' => '{0} Notifications|{1} Notifications: 1 unread|[2,*] Notifications: :count unread',
+    ],
+    'inbox' => [
+        'title' => 'Notifications',
+        'mark_all' => 'Mark all as read',
+        'mark_read' => 'Mark as read',
+        'see_all' => 'See all notifications',
+        'tab_all' => 'All',
+        'tab_todo' => 'To do (:count)',
+        'open_action' => 'To do',
+        'empty' => 'No notifications yet.',
+        'empty_todo' => 'Nothing to do. You are all caught up.',
+    ],
 ];

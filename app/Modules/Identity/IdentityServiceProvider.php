@@ -9,6 +9,9 @@ use App\Modules\Identity\Enums\Permission;
 use App\Modules\Identity\Events\StaffInvited;
 use App\Modules\Identity\Events\StaffRoleAssigned;
 use App\Modules\Identity\Events\StaffSuspended;
+use App\Modules\Identity\Http\Middleware\SetBranchContext;
+use App\Modules\Identity\Listeners\SendInvitationOnInvite;
+use App\Modules\Identity\Livewire\BranchSwitcher;
 use App\Modules\Identity\Models\Staff;
 use App\Modules\Identity\Queries\StaffAccess;
 use App\Modules\Identity\Queries\StaffDirectoryQuery;
@@ -19,8 +22,10 @@ use App\Support\Notifications\EventDefinition;
 use App\Support\Notifications\NotificationCatalog;
 use App\Support\Notifications\Recipient;
 use App\Support\Notifications\Rule;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 final class IdentityServiceProvider extends ServiceProvider
 {
@@ -33,6 +38,15 @@ final class IdentityServiceProvider extends ServiceProvider
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'identity');
+        $this->loadViewsFrom(__DIR__.'/Resources/views', 'identity');
+        $this->loadRoutesFrom(__DIR__.'/routes/web.php');
+
+        Livewire::addComponent(name: 'identity.branch-switcher', class: BranchSwitcher::class);
+        // Les requêtes Livewire repassent par la succursale courante, comme la page d'origine.
+        Livewire::addPersistentMiddleware([SetBranchContext::class]);
+
+        // Le lien d'invitation est un e-mail technique (jeton), hors du moteur de notifications.
+        Event::listen(StaffInvited::class, SendInvitationOnInvite::class);
 
         // Gate::allows('organization.manage_branch_settings') vérifie la permission
         // dans la succursale courante (ou au niveau organisation si aucune).
@@ -47,7 +61,8 @@ final class IdentityServiceProvider extends ServiceProvider
 
         $catalog->declare(
             new EventDefinition('identity.staff_invited', StaffInvited::class, 'identity', defaultRules: [
-                new Rule('identity.staff_invited.subject', 'identity.staff_invited', [Recipient::subject()], [Channel::Mail], mandatory: true),
+                // Mot d'accueil dans la cloche ; le lien pour choisir son mot de passe part à part.
+                new Rule('identity.staff_invited.subject', 'identity.staff_invited', [Recipient::subject()], [Channel::InApp], mandatory: true),
             ]),
             new EventDefinition('identity.staff_role_assigned', StaffRoleAssigned::class, 'identity', ['role'], ['had_role'], [
                 // Pas à l'invitation (le message de bienvenue suffit) : seulement quand un rôle change.

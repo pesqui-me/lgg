@@ -29,4 +29,18 @@ return [
         'mandatory' => '规则“:code”为必需规则，无法关闭。',
         'fields' => '规则“:code”不能这样修改：:fields。',
     ],
+    'bell' => [
+        'label' => '{0} 通知|{1} 通知：1 条未读|[2,*] 通知：:count 条未读',
+    ],
+    'inbox' => [
+        'title' => '通知',
+        'mark_all' => '全部标为已读',
+        'mark_read' => '标为已读',
+        'see_all' => '查看全部通知',
+        'tab_all' => '全部',
+        'tab_todo' => '待处理（:count）',
+        'open_action' => '待处理',
+        'empty' => '暂无通知。',
+        'empty_todo' => '没有待处理事项，一切已完成。',
+    ],
 ];

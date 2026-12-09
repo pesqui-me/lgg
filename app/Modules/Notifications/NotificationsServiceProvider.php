@@ -10,6 +10,8 @@ use App\Modules\Notifications\Console\EscalateCommand;
 use App\Modules\Notifications\Console\SendDigestsCommand;
 use App\Modules\Notifications\Listeners\ResolveActionItems;
 use App\Modules\Notifications\Listeners\SendNotifications;
+use App\Modules\Notifications\Livewire\Bell;
+use App\Modules\Notifications\Livewire\Inbox;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
@@ -19,6 +21,7 @@ use App\Support\Notifications\NotificationCatalog;
 use App\Support\Notifications\ResolvesActionItem;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 final class NotificationsServiceProvider extends ServiceProvider
 {
@@ -38,6 +41,10 @@ final class NotificationsServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'notifications');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'notifications');
+        $this->loadRoutesFrom(__DIR__.'/routes/web.php');
+
+        Livewire::addComponent(name: 'notifications.bell', class: Bell::class);
+        Livewire::addComponent(name: 'notifications.inbox', class: Inbox::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([SendDigestsCommand::class, EscalateCommand::class]);
