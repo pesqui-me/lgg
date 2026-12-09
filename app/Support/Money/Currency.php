@@ -28,7 +28,7 @@ final readonly class Currency
         $formatter = new NumberFormatter('en@currency='.$code, NumberFormatter::CURRENCY);
         $digits = $formatter->getAttribute(NumberFormatter::FRACTION_DIGITS);
 
-        return new self($code, is_int($digits) ? $digits : 2);
+        return new self($code, $digits);
     }
 
     public function equals(self $other): bool

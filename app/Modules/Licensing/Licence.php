@@ -76,7 +76,7 @@ final class Licence
 
     public function maxBranches(): int
     {
-        return $this->payload()?->maxBranches ?? 1;
+        return $this->payload()->maxBranches ?? 1;
     }
 
     public function coversDomain(string $host): bool

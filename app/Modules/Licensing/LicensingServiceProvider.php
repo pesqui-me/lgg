@@ -12,8 +12,6 @@ final class LicensingServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/config/licensing.php', 'licensing');
-
         $this->app->singleton(Licence::class, function (Application $app): Licence {
             /** @var Repository $config */
             $config = $app->make('config');

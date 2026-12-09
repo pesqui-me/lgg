@@ -6,14 +6,13 @@ namespace App\Support\Money;
 
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
-use InvalidArgumentException;
 
 /**
  * Lit et écrit un Money sur deux colonnes : `<prefix>_minor` et `currency`.
  *
  * Usage : 'price' => MoneyCast::class.':price_minor,currency'
  *
- * @implements CastsAttributes<Money, Money>
+ * @implements CastsAttributes<Money, Money|null>
  */
 final readonly class MoneyCast implements CastsAttributes
 {
@@ -45,10 +44,6 @@ final readonly class MoneyCast implements CastsAttributes
     {
         if ($value === null) {
             return [$this->amountColumn => null];
-        }
-
-        if (! $value instanceof Money) {
-            throw new InvalidArgumentException("L'attribut {$key} attend un objet Money.");
         }
 
         return [

@@ -121,7 +121,7 @@ final readonly class Money implements JsonSerializable
             $remainder -= $step;
         }
 
-        return array_map(fn (int $minor): self => new self($minor, $this->currency), $parts);
+        return array_values(array_map(fn (int $minor): self => new self($minor, $this->currency), $parts));
     }
 
     public function negate(): self
