@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Enums;
+
+/**
+ * Permissions au format module.action. Chaque module ajoute les siennes au fil des phases.
+ */
+enum Permission: string
+{
+    case OrganizationViewBranch = 'organization.view_branch';
+    case OrganizationManageBranches = 'organization.manage_branches';
+    case OrganizationManageSettings = 'organization.manage_settings';
+    case OrganizationManageBranchSettings = 'organization.manage_branch_settings';
+    case OrganizationManageLicence = 'organization.manage_licence';
+    case IdentityViewStaff = 'identity.view_staff';
+    case IdentityManageStaff = 'identity.manage_staff';
+    case IdentityManageBranchStaff = 'identity.manage_branch_staff';
+}

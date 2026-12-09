@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Organization\Contracts;
+
+/**
+ * Ce que les autres modules ont le droit de savoir des succursales.
+ */
+interface Branches
+{
+    /** La succursale existe et n'est pas archivée. */
+    public function exists(int $branchId): bool;
+
+    /**
+     * Identifiants des succursales actives.
+     *
+     * @return list<int>
+     */
+    public function activeIds(): array;
+}

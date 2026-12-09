@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Enums;
+
+/**
+ * Rôles du personnel. Les rôles d'organisation couvrent toutes les succursales ;
+ * les autres sont attribués succursale par succursale.
+ */
+enum Role: string
+{
+    case Owner = 'owner';
+    case Director = 'director';
+    case Manager = 'manager';
+    case Cashier = 'cashier';
+    case Reception = 'reception';
+    case Coach = 'coach';
+
+    public function isOrganizationWide(): bool
+    {
+        return $this === self::Owner || $this === self::Director;
+    }
+
+    /**
+     * Permissions par défaut. La matrice modifiable par le propriétaire viendra avec l'écran
+     * des rôles ; elle partira de ces valeurs.
+     *
+     * @return list<Permission>
+     */
+    public function defaultPermissions(): array
+    {
+        return match ($this) {
+            self::Owner => Permission::cases(),
+            self::Director => array_values(array_filter(
+                Permission::cases(),
+                fn (Permission $p): bool => $p !== Permission::OrganizationManageLicence,
+            )),
+            self::Manager => [
+                Permission::OrganizationViewBranch,
+                Permission::OrganizationManageBranchSettings,
+                Permission::IdentityViewStaff,
+                Permission::IdentityManageBranchStaff,
+            ],
+            self::Cashier, self::Reception, self::Coach => [
+                Permission::OrganizationViewBranch,
+            ],
+        };
+    }
+}

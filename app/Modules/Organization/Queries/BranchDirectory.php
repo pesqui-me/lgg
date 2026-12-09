@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Organization\Queries;
+
+use App\Modules\Organization\Contracts\Branches;
+use App\Modules\Organization\Models\Branch;
+
+final readonly class BranchDirectory implements Branches
+{
+    public function exists(int $branchId): bool
+    {
+        return Branch::query()->whereKey($branchId)->exists();
+    }
+
+    public function activeIds(): array
+    {
+        return array_values(array_map(intval(...), Branch::query()->orderBy('id')->pluck('id')->all()));
+    }
+}
