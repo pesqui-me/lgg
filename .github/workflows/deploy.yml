@@ -47,8 +47,17 @@ jobs:
       - name: Préparer SSH
         run: |
           install -m 700 -d ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
-          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" | tr -d '\r' > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          # Empreinte (publique) de la clé stockée : à comparer avec `ssh-keygen -lf ~/.ssh/nogym_deploy.pub`.
+          if ! ssh-keygen -y -f ~/.ssh/id_deploy > ~/.ssh/id_deploy.pub; then
+            echo "::error::SSH_PRIVATE_KEY n'est pas une clé privée lisible (bloc BEGIN/END complet attendu)."
+            exit 1
+          fi
+          ssh-keygen -lf ~/.ssh/id_deploy.pub
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o IdentitiesOnly=yes \
+            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" true \
+            || { echo "::error::Le serveur refuse la clé : vérifier ~/.ssh/authorized_keys du compte de déploiement."; exit 1; }
 
       - name: Copier et activer
         env:
@@ -57,7 +66,7 @@ jobs:
           PHP: ${{ vars.PHP_BIN || 'php' }}
         run: |
           RELEASE="$(date -u +%Y%m%d-%H%M%S)"
-          SSH="ssh -i ~/.ssh/id_deploy"
+          SSH="ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o IdentitiesOnly=yes"
           $SSH "$HOST" "mkdir -p $ROOT/releases/$RELEASE $ROOT/shared/storage"
           rsync -az --delete -e "$SSH" ./ "$HOST:$ROOT/releases/$RELEASE/"
           $SSH "$HOST" bash -se <<SCRIPT
