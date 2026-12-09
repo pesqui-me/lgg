@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\Schema;
 use Tests\Fixtures\BranchScopedDemo;
 
 beforeEach(function (): void {
+    // Table temporaire : pas de commit implicite sur MariaDB, la transaction du test tient.
     Schema::create('branch_scoped_demos', function (Blueprint $table): void {
+        $table->temporary();
         $table->id();
         $table->unsignedBigInteger('branch_id');
         $table->string('label');
