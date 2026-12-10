@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Site\Http\SetSiteLocale;
 use App\Modules\Site\Http\SiteController;
+use App\Modules\Site\Livewire\OrderList;
 use App\Modules\Site\Livewire\Purchase;
 use App\Modules\Site\Livewire\Studio;
 use Illuminate\Support\Facades\Route;
@@ -18,4 +19,5 @@ Route::middleware(['web', SetSiteLocale::class])->group(function (): void {
 
 Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::livewire('/site', Studio::class)->name('site.studio');
+    Route::livewire('/ventes-en-ligne', OrderList::class)->name('site.orders');
 });

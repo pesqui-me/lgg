@@ -86,7 +86,9 @@ return [
             'about' => '关于我们',
         ],
     ],
+    'orders' => ['nav' => '在线销售', 'title' => '在线销售', 'intro' => '网站上的购买记录。客户出示代码时，开通入场权限后在此确认。', 'search' => '搜索', 'search_hint' => '代码、姓名、电话或邮箱', 'filter' => '筛选', 'filters' => ['paid' => '待接待', 'handled' => '已接待', 'pending' => '未付款', 'all' => '全部'], 'none' => '此处没有在线销售。', 'status' => ['paid' => '已付款', 'handled' => '已接待客户', 'pending' => '未付款'], 'mark_handled' => '已接待客户'],
     'errors' => [
+        'not_paid' => '此订单尚未付款。',
         'offer_unavailable' => '该套餐在本店已停售。',
         'payment_unavailable' => '在线支付暂不可用。您可以到门店前台办理。',
         'too_many' => '尝试次数过多。请一小时后再试或联系门店。',

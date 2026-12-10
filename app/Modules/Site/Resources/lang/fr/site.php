@@ -86,7 +86,9 @@ return [
             'about' => 'À propos',
         ],
     ],
+    'orders' => ['nav' => 'Ventes en ligne', 'title' => 'Ventes en ligne', 'intro' => 'Les achats faits sur le site. Quand un client se présente avec son code, confirmez-le ici après avoir activé son accès.', 'search' => 'Rechercher', 'search_hint' => 'Code, nom, téléphone ou e-mail', 'filter' => 'Filtrer', 'filters' => ['paid' => 'À recevoir', 'handled' => 'Reçus', 'pending' => 'Non payés', 'all' => 'Toutes'], 'none' => 'Aucune vente en ligne ici.', 'status' => ['paid' => 'Payé', 'handled' => 'Client reçu', 'pending' => 'Non payé'], 'mark_handled' => 'Client reçu'],
     'errors' => [
+        'not_paid' => 'Cette commande n\'est pas payée.',
         'offer_unavailable' => 'Cette offre n\'est plus en vente dans ce club.',
         'payment_unavailable' => 'Le paiement en ligne n\'est pas disponible pour le moment. Vous pouvez vous abonner à l\'accueil du club.',
         'too_many' => 'Trop de tentatives. Réessayez dans une heure ou contactez le club.',

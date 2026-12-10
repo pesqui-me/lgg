@@ -90,6 +90,7 @@ final class ProviderSettings extends Component
             'supports' => array_map(fn (ProviderState $s): bool => in_array($currency, $providers->gateway($s->provider)->currencies(), true), $providers->states()),
             'payments' => Payment::query()->latest('id')->limit(20)->get(),
             'locale' => app()->getLocale(),
+            'timezone' => (string) $settings->get('organization.timezone', $context->id()),
         ])->title(Translate::text('payments::payments.settings.title'));
     }
 

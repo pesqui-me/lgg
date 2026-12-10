@@ -86,7 +86,9 @@ return [
             'about' => 'About',
         ],
     ],
+    'orders' => ['nav' => 'Online sales', 'title' => 'Online sales', 'intro' => 'Purchases made on the website. When a customer shows their code, confirm it here once their access is activated.', 'search' => 'Search', 'search_hint' => 'Code, name, phone or email', 'filter' => 'Filter', 'filters' => ['paid' => 'To welcome', 'handled' => 'Welcomed', 'pending' => 'Unpaid', 'all' => 'All'], 'none' => 'No online sales here.', 'status' => ['paid' => 'Paid', 'handled' => 'Customer welcomed', 'pending' => 'Unpaid'], 'mark_handled' => 'Customer welcomed'],
     'errors' => [
+        'not_paid' => 'This order is not paid.',
         'offer_unavailable' => 'This offer is no longer sold at this club.',
         'payment_unavailable' => 'Online payment is not available right now. You can sign up at the club\'s front desk.',
         'too_many' => 'Too many attempts. Try again in an hour or contact the club.',
