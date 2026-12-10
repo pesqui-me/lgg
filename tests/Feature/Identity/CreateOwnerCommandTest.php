@@ -25,3 +25,12 @@ it('refuse un second propriétaire par la console', function (): void {
     $this->artisan('identity:create-owner', ['email' => 'autre@example.test', 'name' => 'Autre Démo'])->assertFailed();
     expect(Staff::query()->count())->toBe(1);
 });
+
+it('donne un nouveau lien qui permet de choisir son mot de passe', function (): void {
+    $this->artisan('identity:create-owner', ['email' => 'owner@example.test', 'name' => 'Propriétaire Démo'])->assertSuccessful();
+
+    $this->artisan('identity:password-link', ['email' => 'OWNER@example.test'])
+        ->expectsOutputToContain('/invitation/')
+        ->assertSuccessful();
+    $this->artisan('identity:password-link', ['email' => 'inconnu@example.test'])->assertFailed();
+});
