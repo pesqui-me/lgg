@@ -17,4 +17,8 @@ enum SettingType: string
     case Currency = 'currency';
     /** Une des langues de config('app.supported_locales'). */
     case Locale = 'locale';
+    /** Couleur « #rrggbb ». */
+    case Color = 'color';
+    /** Adresse e-mail. */
+    case Email = 'email';
 }

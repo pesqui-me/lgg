@@ -46,6 +46,12 @@ final readonly class SettingDefinition
             SettingType::Currency => is_string($value) && preg_match('/^[A-Z]{3}$/', $value) === 1
                 ? $value
                 : throw InvalidSetting::value($this->key),
+            SettingType::Color => is_string($value) && preg_match('/^#[0-9a-f]{6}$/', mb_strtolower($value)) === 1
+                ? mb_strtolower($value)
+                : throw InvalidSetting::value($this->key),
+            SettingType::Email => is_string($value) && filter_var(trim($value), FILTER_VALIDATE_EMAIL) !== false
+                ? mb_strtolower(trim($value))
+                : throw InvalidSetting::value($this->key),
             SettingType::Locale => is_string($value) && in_array($value, $this->supportedLocales(), true)
                 ? $value
                 : throw InvalidSetting::value($this->key),
