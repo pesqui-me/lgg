@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Data;
+
+/**
+ * Ce qu'on saisit pour enregistrer une vente au comptoir.
+ */
+final readonly class NewSale
+{
+    /**
+     * @param  list<SaleLineInput>  $lines
+     * @param  list<PaymentInput>  $payments
+     */
+    public function __construct(
+        public int $personId,
+        public int $branchId,
+        public array $lines,
+        public array $payments,
+        public int $discountMinor = 0,
+        public ?string $discountReason = null,
+        public ?string $note = null,
+    ) {}
+}

@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Actions;
+
+use App\Modules\Sales\Data\PaymentInput;
+use App\Modules\Sales\Enums\PaymentMethod;
+use App\Modules\Sales\Events\SalePaymentRecorded;
+use App\Modules\Sales\Exceptions\SaleRefused;
+use App\Modules\Sales\Models\Sale;
+use App\Modules\Sales\Models\SalePayment;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Encaisse tout ou partie du reste à payer d'une vente à crédit.
+ */
+final readonly class AddSalePayment
+{
+    public function handle(Sale $sale, PaymentInput $payment, ?int $by = null): SalePayment
+    {
+        if ($sale->refunded_at !== null) {
+            throw SaleRefused::because('already_refunded');
+        }
+        if ($payment->amountMinor <= 0 || $payment->method === PaymentMethod::Online) {
+            throw SaleRefused::because('payment_invalid');
+        }
+        $sale->load('payments');
+        if ($payment->amountMinor > $sale->balance()->amountMinor) {
+            throw SaleRefused::because('overpaid');
+        }
+
+        return DB::transaction(function () use ($sale, $payment, $by): SalePayment {
+            $row = SalePayment::query()->create([
+                'sale_id' => $sale->id,
+                'branch_id' => $sale->branch_id,
+                'method' => $payment->method,
+                'amount_minor' => $payment->amountMinor,
+                'currency' => $sale->currency,
+                'reference' => $payment->reference !== null && trim($payment->reference) !== '' ? trim($payment->reference) : null,
+                'created_by' => $by,
+            ]);
+            SalePaymentRecorded::dispatch($sale->id, $sale->branch_id);
+            $sale->unsetRelation('payments');
+
+            return $row;
+        });
+    }
+}
