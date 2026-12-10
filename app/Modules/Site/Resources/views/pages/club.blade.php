@@ -1,8 +1,14 @@
 @extends('site::layout', ['title' => $club->name])
 
 @section('content')
-    <section class="border-b border-line">
-        <div class="mx-auto grid max-w-6xl gap-3 px-4 py-14 sm:px-6">
+    @inject('images', 'App\Modules\Site\Queries\SiteImages')
+    @php($cover = $images->get(\App\Modules\Site\Enums\ImageSlot::Club, $club->id))
+    <section class="relative overflow-hidden border-b border-line">
+        @if ($cover)
+            <img src="{{ $cover->url() }}" srcset="{{ $cover->srcset() }}" sizes="100vw" alt="" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover">
+            <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-ground via-ground/75 to-ground/25"></div>
+        @endif
+        <div class="relative mx-auto grid max-w-6xl gap-3 px-4 sm:px-6 {{ $cover ? 'pb-14 pt-40 sm:pt-56' : 'py-14' }}">
             <a href="{{ route('home') }}#clubs" class="text-sm font-semibold text-ink-muted hover:text-brand">← {{ __('site::site.nav.clubs') }}</a>
             <h1 class="text-5xl font-black uppercase italic ng-condensed sm:text-6xl">{{ $club->name }}</h1>
             <div class="flex flex-wrap gap-x-6 gap-y-1 text-ink-muted">

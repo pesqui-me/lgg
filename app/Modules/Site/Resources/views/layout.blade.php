@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ isset($title) ? $title.' · ' : '' }}{{ $brand->name }}</title>
     <meta name="description" content="{{ app(\App\Modules\Site\Queries\SiteTexts::class)->get('hero_subtitle') }}">
+    @php($share = app(\App\Modules\Site\Queries\SiteImages::class)->get(\App\Modules\Site\Enums\ImageSlot::Share) ?? app(\App\Modules\Site\Queries\SiteImages::class)->get(\App\Modules\Site\Enums\ImageSlot::Hero))
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ $brand->name }}">
+    <meta property="og:title" content="{{ isset($title) ? $title.' · ' : '' }}{{ $brand->name }}">
+    <meta property="og:description" content="{{ app(\App\Modules\Site\Queries\SiteTexts::class)->get('hero_subtitle') }}">
+    <meta property="og:url" content="{{ url()->current() }}">
+    @if ($share)
+        <meta property="og:image" content="{{ url($share->url()) }}">
+        <meta name="twitter:card" content="summary_large_image">
+    @endif
     <style>{!! $brand->css() !!}</style>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles

@@ -11,6 +11,8 @@
         <x-ui.alert tone="success">{{ __('site::site.studio.saved') }}</x-ui.alert>
     @endif
 
+    <livewire:site.images />
+
     <form wire:submit="save" class="grid gap-6">
         @foreach ($keys as $key)
             <x-ui.card :title="__('site::site.studio.fields.'.$key)">

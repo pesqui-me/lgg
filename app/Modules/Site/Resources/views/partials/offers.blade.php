@@ -1,7 +1,12 @@
 @php use App\Modules\Catalog\Presenters\OfferTerms; @endphp
+@inject('images', 'App\Modules\Site\Queries\SiteImages')
 <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     @foreach ($offers as $offer)
-        <li class="flex min-w-0 flex-col gap-4 rounded-md border border-line bg-surface p-6">
+        @php($visual = $images->forOfferKind($offer->kind->value))
+        <li class="flex min-w-0 flex-col gap-4 overflow-hidden rounded-md border border-line bg-surface p-6">
+            @if ($visual)
+                <img src="{{ $visual->smallest() }}" alt="" loading="lazy" class="-mx-6 -mt-6 aspect-[5/2] w-[calc(100%+3rem)] max-w-none object-cover">
+            @endif
             <div>
                 <p class="text-sm font-bold uppercase tracking-wide text-brand">{{ OfferTerms::kind($offer->kind) }}</p>
                 <h3 class="mt-1 text-2xl font-black uppercase italic ng-condensed">{{ $offer->name }}</h3>
