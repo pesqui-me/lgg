@@ -12,6 +12,7 @@ use App\Modules\Notifications\Listeners\ResolveActionItems;
 use App\Modules\Notifications\Listeners\SendNotifications;
 use App\Modules\Notifications\Livewire\Bell;
 use App\Modules\Notifications\Livewire\Inbox;
+use App\Modules\Notifications\Livewire\Preferences;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
@@ -45,6 +46,7 @@ final class NotificationsServiceProvider extends ServiceProvider
 
         Livewire::addComponent(name: 'notifications.bell', class: Bell::class);
         Livewire::addComponent(name: 'notifications.inbox', class: Inbox::class);
+        Livewire::addComponent(name: 'notifications.preferences', class: Preferences::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([SendDigestsCommand::class, EscalateCommand::class]);

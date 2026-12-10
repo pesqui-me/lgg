@@ -1,9 +1,12 @@
 <div>
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-[28px] font-bold leading-tight tracking-tight">{{ __('notifications::notifications.inbox.title') }}</h1>
-        @if ($unread > 0)
-            <x-ui.button variant="secondary" wire:click="markAllRead">{{ __('notifications::notifications.inbox.mark_all') }}</x-ui.button>
-        @endif
+        <div class="flex flex-wrap gap-2">
+            @if ($unread > 0)
+                <x-ui.button variant="secondary" wire:click="markAllRead">{{ __('notifications::notifications.inbox.mark_all') }}</x-ui.button>
+            @endif
+            <x-ui.button variant="ghost" :href="route('notifications.preferences')">{{ __('notifications::notifications.preferences.link') }}</x-ui.button>
+        </div>
     </div>
 
     <div class="mb-4 inline-flex rounded-sm border border-line-control bg-surface p-1" role="tablist">
@@ -13,7 +16,7 @@
         @endforeach
     </div>
 
-    <x-ui.card class="p-0 sm:p-0">
+    <x-ui.card flush>
         <ul class="divide-y divide-line">
             @forelse ($items as $item)
                 <li wire:key="n-{{ $item->id }}" class="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-start sm:gap-4 sm:px-6">
