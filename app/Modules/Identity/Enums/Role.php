@@ -41,6 +41,7 @@ enum Role: string
                 Permission::OrganizationManageBranchSettings,
                 Permission::IdentityViewStaff,
                 Permission::IdentityManageBranchStaff,
+                Permission::NotificationsManageBranchRules,
             ],
             self::Cashier, self::Reception, self::Coach => [
                 Permission::OrganizationViewBranch,

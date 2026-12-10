@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'module' => 'Personal',
     'identity' => [
         'staff_invited' => [
             'label' => 'Willkommensnachricht bei Kontoerstellung',

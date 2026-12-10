@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'module' => 'Staff',
     'identity' => [
         'staff_invited' => [
             'label' => 'Welcome message when my account is created',

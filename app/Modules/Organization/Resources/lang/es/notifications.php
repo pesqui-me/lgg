@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'module' => 'Organización y sucursales',
     'organization' => [
         'branch_created' => [
             'label' => 'Nueva sucursal',

@@ -122,4 +122,4 @@ Un envoi échoué est retenté, puis bascule sur un autre canal si la règle le 
 | Moments regroupé et résumé (mise de côté) | `Notify` | fait |
 | Envoi du résumé du soir, escalade, heures calmes, push PWA | — | prochaine PR |
 | Cloche, page des notifications, « Mes notifications » (canaux, couper, heures calmes) | `PersonalPreferences`, `UpdateQuietHours` | fait |
-| Écran des règles (organisation, succursale) | — | prochaine PR |
+| Écran des règles (organisation, succursale) : qui, comment, quand, activation | `RuleOverview` + `UpdateRule`, permissions `notifications.manage_rules` / `manage_branch_rules` | fait |
