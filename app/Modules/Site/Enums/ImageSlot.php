@@ -30,7 +30,7 @@ enum ImageSlot: string
             self::HeroMobile => [4, 5],
             self::About => [4, 3],
             self::Club => [3, 2],
-            self::OfferMembership, self::OfferPass, self::OfferSingle => [1, 1],
+            self::OfferMembership, self::OfferPass, self::OfferSingle => [5, 2],
             self::Share => [40, 21],
         };
     }
@@ -43,10 +43,10 @@ enum ImageSlot: string
     public function widths(): array
     {
         return match ($this) {
-            self::Hero => [1920, 1280, 768],
+            self::Hero => [1920, 1600, 1280, 768],
             self::HeroMobile => [1080, 720],
             self::About, self::Club => [1600, 800],
-            self::OfferMembership, self::OfferPass, self::OfferSingle => [800, 400],
+            self::OfferMembership, self::OfferPass, self::OfferSingle => [1000, 640],
             self::Share => [1200],
         };
     }

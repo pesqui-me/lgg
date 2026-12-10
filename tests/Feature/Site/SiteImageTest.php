@@ -33,13 +33,19 @@ it('recadre au centre aux proportions de l\'emplacement', function (): void {
 it('produit des WebP aux largeurs de l\'emplacement sans jamais agrandir', function (): void {
     $image = app(StoreSiteImage::class)->handle(ImageSlot::Hero, UploadedFile::fake()->image('h1.png', 1672, 941));
 
-    expect(array_keys($image->variants))->toBe([1280, 768])
-        ->and($image->width)->toBe(1280)
-        ->and($image->height)->toBe(720);
+    expect(array_keys($image->variants))->toBe([1600, 1280, 768])
+        ->and($image->width)->toBe(1600)
+        ->and($image->height)->toBe(900);
     foreach ($image->variants as $path) {
         Storage::disk('public')->assertExists($path);
         expect(substr((string) Storage::disk('public')->get($path), 8, 4))->toBe('WEBP');
     }
+});
+
+it('garde la pleine largeur quand elle dépasse nettement la plus grande retenue', function (): void {
+    $image = app(StoreSiteImage::class)->handle(ImageSlot::Club, UploadedFile::fake()->image('c.png', 1584, 1056), $this->branch->id);
+
+    expect(array_keys($image->variants))->toBe([1584, 800]);
 });
 
 it('remplace l\'ancienne image et supprime ses fichiers', function (): void {

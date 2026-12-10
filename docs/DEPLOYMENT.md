@@ -13,6 +13,11 @@
 
 Ces versions conviennent à Laravel 13 (PHP 8.3 minimum).
 
+Extensions PHP utilisées en plus de celles de Laravel : `sodium` (licence) et `gd` avec WebP
+(images du site, recadrées et allégées dans le Studio). Les deux sont actives chez Infomaniak.
+Les images téléversées vivent dans `shared/storage/app/public/site/`, servies par le lien
+`public/storage` (`artisan storage:link`, fait à chaque déploiement).
+
 ## 2. Environnements
 
 | Environnement | Adresse proposée | Déclencheur | Données |

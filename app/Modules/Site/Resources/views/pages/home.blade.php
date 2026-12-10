@@ -18,11 +18,11 @@
                 @endif
                 <img src="{{ ($hero ?? $heroMobile)->url() }}" srcset="{{ ($hero ?? $heroMobile)->srcset() }}" sizes="100vw" alt="" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover object-[70%_center]">
             </picture>
-            <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-ground via-ground/70 to-ground/20 sm:bg-gradient-to-r sm:from-ground sm:via-ground/75 sm:to-transparent"></div>
+            <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-b from-ground/70 via-ground/30 to-transparent sm:bg-gradient-to-r sm:from-ground sm:via-ground/75 sm:to-transparent"></div>
         @endif
         <div aria-hidden="true" class="pointer-events-none absolute -right-24 top-0 h-full w-2/3 -skew-x-12 bg-brand/10"></div>
         <div aria-hidden="true" class="pointer-events-none absolute -right-8 top-0 h-full w-3 -skew-x-12 bg-brand"></div>
-        <div class="relative mx-auto grid min-h-[70dvh] max-w-6xl content-end gap-6 px-4 py-20 sm:content-center sm:px-6">
+        <div class="relative mx-auto grid min-h-[70dvh] max-w-6xl gap-6 px-4 sm:px-6 {{ $hero || $heroMobile ? 'content-start pb-64 pt-14 sm:content-center sm:py-20' : 'content-center py-20' }}">
             <h1 class="max-w-3xl text-5xl font-black uppercase italic leading-[0.95] tracking-tight ng-condensed sm:text-7xl">{{ $texts->get('hero_title') }}</h1>
             <p class="max-w-xl text-lg sm:text-xl {{ $hero || $heroMobile ? 'text-ink' : 'text-ink-muted' }}">{{ $texts->get('hero_subtitle') }}</p>
             <div class="flex flex-wrap gap-3">

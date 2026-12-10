@@ -4,9 +4,9 @@
         @foreach ($places as $item)
             @php([$rw, $rh] = $item['slot']->ratio())
             <li class="grid content-start gap-2" wire:key="img-{{ $item['field'] }}">
-                <div class="relative overflow-hidden rounded-sm border border-line bg-surface-sunken" style="aspect-ratio: {{ $rw }} / {{ $rh }}">
+                <div class="relative aspect-[3/2] overflow-hidden rounded-sm border border-line bg-surface-sunken">
                     @if ($item['image'])
-                        <img src="{{ $item['image']->smallest() }}" alt="" class="absolute inset-0 h-full w-full object-cover" loading="lazy">
+                        <img src="{{ $item['image']->smallest() }}" alt="" class="absolute inset-0 h-full w-full bg-ink object-contain" loading="lazy">
                     @else
                         <span class="absolute inset-0 grid place-items-center text-sm text-ink-muted">{{ __('site::site.images.empty') }}</span>
                     @endif
@@ -14,7 +14,7 @@
                 </div>
                 <div>
                     <p class="font-semibold">{{ __('site::site.images.slots.'.$item['slot']->value, ['club' => $item['club']]) }}</p>
-                    <p class="text-sm text-ink-muted">{{ __('site::site.images.hints.'.$item['slot']->value) }} · {{ $rw }}:{{ $rh }}</p>
+                    <p class="text-sm text-ink-muted">{{ __('site::site.images.hints.'.$item['slot']->value) }} · {{ $item['slot'] === \App\Modules\Site\Enums\ImageSlot::Share ? '1,91:1' : $rw.':'.$rh }}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                     <label class="inline-flex h-9 w-fit cursor-pointer items-center rounded-sm border border-line-control bg-surface px-3 text-sm font-semibold hover:bg-surface-sunken">

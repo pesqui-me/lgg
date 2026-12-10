@@ -84,7 +84,12 @@ final readonly class StoreSiteImage
     {
         $widths = array_values(array_filter($slot->widths(), fn (int $w): bool => $w <= $available));
 
-        return $widths === [] ? [$available] : $widths;
+        // La pleine largeur disponible, si elle apporte nettement plus que la plus grande retenue.
+        if ($widths === [] || $available > $widths[0] * 1.15) {
+            array_unshift($widths, $available);
+        }
+
+        return $widths;
     }
 
     private function logo(): ?GdImage
