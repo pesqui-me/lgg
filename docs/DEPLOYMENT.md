@@ -91,6 +91,24 @@ fois : les membres suivants sont invités depuis l'application.
 Lien perdu ou e-mail non reçu : `/opt/php8.4/bin/php artisan identity:password-link adresse@exemple.com`
 affiche un nouveau lien (l'ancien ne marche plus).
 
+## 5 ter. Paiement en ligne (FedaPay, KkiaPay)
+
+Le paiement en ligne doit figurer dans la licence (module `online_payments`). Chaque fournisseur
+s'active ensuite dans l'application (**Paiement en ligne**) ; ses clés restent dans `shared/.env`,
+saisies par l'exploitant, puis `artisan optimize` :
+
+| Variable | Où la trouver |
+|---|---|
+| `FEDAPAY_SANDBOX` | `true` pour les essais, `false` en réel |
+| `FEDAPAY_SECRET_KEY` | Tableau de bord FedaPay → Développeurs → clé secrète (test ou réelle) |
+| `FEDAPAY_WEBHOOK_SECRET` | FedaPay → Webhooks → l'adresse affichée dans l'écran Paiement en ligne → clé secrète |
+| `KKIAPAY_SANDBOX` | `true` pour les essais, `false` en réel |
+| `KKIAPAY_PUBLIC_KEY`, `KKIAPAY_PRIVATE_KEY`, `KKIAPAY_SECRET` | Tableau de bord KkiaPay → Développeurs → clés API |
+| `KKIAPAY_WEBHOOK_SECRET` | KkiaPay → Webhooks : l'adresse affichée dans l'écran, et un secret choisi par vous |
+
+Un paiement n'est encaissé qu'après relecture de la transaction chez le fournisseur (montant,
+devise et paiement visé vérifiés). Le bouton « Faire un paiement d'essai » envoie 100 F CFA.
+
 ## 6. Vérifications après chaque déploiement
 
 - `GET /up` répond 200 (vérifié par le workflow ; s'il échoue, le workflow est rouge et on lance « Rollback »).
