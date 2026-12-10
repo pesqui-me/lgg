@@ -10,3 +10,5 @@ Route::get('/', function () {
 
     return view('welcome', ['version' => $version]);
 })->name('home');
+
+Route::middleware('admin')->get('/admin', fn () => view('admin.home'))->name('admin.home');

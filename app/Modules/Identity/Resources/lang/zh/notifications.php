@@ -6,7 +6,7 @@ return [
     'identity' => [
         'staff_invited' => [
             'title' => '欢迎加入团队',
-            'body' => ':name 您好，已为您创建账户。您将收到一个用于设置密码的链接。',
+            'body' => ':name 您好，已为您创建账户。您的通知将显示在这里。',
         ],
         'staff_role_assigned' => [
             'title' => '您的角色已变更',

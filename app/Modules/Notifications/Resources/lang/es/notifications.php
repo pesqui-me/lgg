@@ -29,4 +29,18 @@ return [
         'mandatory' => 'La regla «:code» es obligatoria y no se puede desactivar.',
         'fields' => 'La regla «:code» no se puede modificar así: :fields.',
     ],
+    'bell' => [
+        'label' => '{0} Notificaciones|{1} Notificaciones: 1 sin leer|[2,*] Notificaciones: :count sin leer',
+    ],
+    'inbox' => [
+        'title' => 'Notificaciones',
+        'mark_all' => 'Marcar todo como leído',
+        'mark_read' => 'Marcar como leído',
+        'see_all' => 'Ver todas las notificaciones',
+        'tab_all' => 'Todas',
+        'tab_todo' => 'Pendientes (:count)',
+        'open_action' => 'Pendiente',
+        'empty' => 'Todavía no hay notificaciones.',
+        'empty_todo' => 'Nada pendiente. Todo está al día.',
+    ],
 ];

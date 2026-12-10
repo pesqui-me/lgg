@@ -6,6 +6,7 @@ use App\Modules\Identity\Actions\AssignRole;
 use App\Modules\Identity\Actions\InviteStaff;
 use App\Modules\Identity\Data\NewStaff;
 use App\Modules\Identity\Enums\Role;
+use App\Modules\Identity\Mail\InvitationMail;
 use App\Modules\Identity\Models\Staff;
 use App\Modules\Notifications\Actions\MarkAsRead;
 use App\Modules\Notifications\Actions\ResetRule;
@@ -189,14 +190,16 @@ it('marque les notifications comme lues', function (): void {
         ->and(StaffNotification::query()->whereNull('read_at')->count())->toBe(0);
 });
 
-it('accueille un nouveau membre par e-mail, et le prévient quand son rôle change', function (): void {
+it('accueille un nouveau membre (lien par e-mail, mot dans la cloche), et le prévient quand son rôle change', function (): void {
     $staff = app(InviteStaff::class)->handle(new NewStaff('Coach Démo', 'coach@example.test', Role::Coach, $this->branchA));
 
-    Mail::assertSent(NotificationMail::class, 1);
-    expect(notifiedFor('identity.staff_role_assigned.subject'))->toBe([]);
+    Mail::assertSent(InvitationMail::class, fn (InvitationMail $mail): bool => $mail->hasTo('coach@example.test'));
+    Mail::assertNotSent(NotificationMail::class);
+    expect(notifiedFor('identity.staff_invited.subject'))->toBe([$staff->id])
+        ->and(notifiedFor('identity.staff_role_assigned.subject'))->toBe([]);
 
     app(AssignRole::class)->handle($staff, Role::Reception, $this->branchA);
 
     expect(notifiedFor('identity.staff_role_assigned.subject'))->toBe([$staff->id]);
-    Mail::assertSent(NotificationMail::class, 2);
+    Mail::assertSent(NotificationMail::class, 1);
 });
