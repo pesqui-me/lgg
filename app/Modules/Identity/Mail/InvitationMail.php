@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Mail;
 
+use App\Modules\Organization\Contracts\Branding;
 use App\Support\I18n\Translate;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -24,7 +25,7 @@ final class InvitationMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: Translate::text($this->key('mail_subject'), ['app' => (string) config('app.name')]));
+        return new Envelope(subject: Translate::text($this->key('mail_subject'), ['app' => app(Branding::class)->current()->name]));
     }
 
     public function content(): Content
@@ -33,7 +34,7 @@ final class InvitationMail extends Mailable
             view: 'identity::mail.invitation',
             text: 'identity::mail.invitation-text',
             with: [
-                'body' => Translate::text($this->key('mail_body'), ['name' => $this->name, 'app' => (string) config('app.name')]),
+                'body' => Translate::text($this->key('mail_body'), ['name' => $this->name, 'app' => app(Branding::class)->current()->name]),
                 'button' => Translate::text($this->key('mail_button')),
                 'url' => $this->url,
             ],
