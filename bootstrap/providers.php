@@ -7,6 +7,7 @@ use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Licensing\LicensingServiceProvider;
 use App\Modules\Notifications\NotificationsServiceProvider;
 use App\Modules\Organization\OrganizationServiceProvider;
+use App\Modules\Payments\PaymentsServiceProvider;
 use App\Providers\AppServiceProvider;
 
 return [
@@ -16,4 +17,5 @@ return [
     IdentityServiceProvider::class,
     NotificationsServiceProvider::class,
     CatalogServiceProvider::class,
+    PaymentsServiceProvider::class,
 ];
