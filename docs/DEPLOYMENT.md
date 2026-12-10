@@ -88,6 +88,9 @@ La commande affiche un lien valable 7 jours : la personne l'ouvre et choisit ell
 mot de passe (aucun mot de passe ne passe par la console). Elle refuse de servir une deuxième
 fois : les membres suivants sont invités depuis l'application.
 
+Lien perdu ou e-mail non reçu : `/opt/php8.4/bin/php artisan identity:password-link adresse@exemple.com`
+affiche un nouveau lien (l'ancien ne marche plus).
+
 ## 6. Vérifications après chaque déploiement
 
 - `GET /up` répond 200 (vérifié par le workflow ; s'il échoue, le workflow est rouge et on lance « Rollback »).
