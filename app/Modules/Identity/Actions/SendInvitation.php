@@ -11,27 +11,32 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 
 /**
- * Envoie (ou renvoie) le lien qui permet de choisir son mot de passe. Le jeton n'est stocké
- * que haché (table password_reset_tokens) ; il n'apparaît dans aucune notification.
+ * Envoie (ou renvoie) le lien qui permet de choisir son mot de passe et le retourne. Le jeton
+ * n'est stocké que haché (table password_reset_tokens) ; il n'apparaît dans aucune notification.
+ * Un nouveau lien remplace le précédent.
  */
 final readonly class SendInvitation
 {
-    public function handle(Staff $staff): void
+    public function handle(Staff $staff, bool $sendMail = true): ?string
     {
         if ($staff->isSuspended()) {
-            return;
+            return null;
         }
 
         $broker = Password::broker('invitations');
         if (! $broker instanceof PasswordBroker) {
-            return;
+            return null;
         }
 
         $token = $broker->createToken($staff);
         $url = route('invitation.show', ['token' => $token, 'email' => $staff->email]);
 
-        Mail::to($staff->email, $staff->name)
-            ->locale($staff->locale ?? (string) config('app.locale'))
-            ->send(new InvitationMail($staff->name, $url));
+        if ($sendMail) {
+            Mail::to($staff->email, $staff->name)
+                ->locale($staff->locale ?? (string) config('app.locale'))
+                ->send(new InvitationMail($staff->name, $url));
+        }
+
+        return $url;
     }
 }
