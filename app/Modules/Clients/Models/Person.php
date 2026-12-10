@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Clients\Models;
+
+use App\Modules\Clients\Enums\Gender;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/**
+ * Un client de l'organisation. Une seule fiche et un seul code, valables dans toutes les succursales.
+ *
+ * @property int $id
+ * @property string $public_id
+ * @property string|null $code
+ * @property string $first_name
+ * @property string $last_name
+ * @property string|null $phone
+ * @property string|null $phone_key
+ * @property string|null $email
+ * @property CarbonImmutable|null $birth_date
+ * @property Gender|null $gender
+ * @property int|null $home_branch_id
+ * @property string|null $notes
+ * @property int|null $merged_into_id
+ * @property int|null $created_by
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
+ * @property CarbonImmutable|null $deleted_at
+ */
+final class Person extends Model
+{
+    use HasUlids;
+    use SoftDeletes;
+
+    protected $table = 'people';
+
+    protected $fillable = [
+        'code', 'first_name', 'last_name', 'phone', 'phone_key', 'email', 'birth_date', 'gender',
+        'home_branch_id', 'notes', 'merged_into_id', 'created_by',
+    ];
+
+    /**
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
+
+    public function fullName(): string
+    {
+        return trim($this->first_name.' '.$this->last_name);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['birth_date' => 'immutable_date', 'gender' => Gender::class];
+    }
+}

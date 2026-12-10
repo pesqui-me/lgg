@@ -24,4 +24,7 @@ enum Permission: string
     case PaymentsManageProviders = 'payments.manage_providers';
     case SiteManage = 'site.manage';
     case SiteViewOrders = 'site.view_orders';
+    case ClientsView = 'clients.view';
+    case ClientsManage = 'clients.manage';
+    case ClientsMerge = 'clients.merge';
 }

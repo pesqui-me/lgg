@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Clients\Data;
+
+/**
+ * Ce que les autres modules voient d'un client.
+ */
+final readonly class ClientCard
+{
+    public function __construct(
+        public int $id,
+        public string $publicId,
+        public string $code,
+        public string $name,
+        public ?string $phone,
+        public ?string $email,
+        public ?int $homeBranchId,
+    ) {}
+}

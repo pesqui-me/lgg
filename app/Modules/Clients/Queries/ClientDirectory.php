@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Clients\Queries;
+
+use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Clients\Data\ClientCard;
+use App\Modules\Clients\Models\Person;
+use App\Modules\Clients\Support\Phone;
+use Illuminate\Database\Eloquent\Builder;
+
+final class ClientDirectory implements Clients
+{
+    public function find(string $codeOrPublicId): ?ClientCard
+    {
+        $value = trim($codeOrPublicId);
+        $person = Person::withTrashed()
+            ->where(fn (Builder $q) => $q->where('code', mb_strtoupper($value))->orWhere('public_id', strtolower($value)))
+            ->first();
+
+        return $this->follow($person);
+    }
+
+    public function findById(int $id): ?ClientCard
+    {
+        return $this->follow(Person::withTrashed()->find($id));
+    }
+
+    public function search(string $term, int $limit = 10): array
+    {
+        return array_values(self::filter(Person::query(), $term)
+            ->orderBy('last_name')->orderBy('first_name')
+            ->limit($limit)->get()
+            ->map(fn (Person $p): ClientCard => self::card($p))->all());
+    }
+
+    /**
+     * Recherche par code, nom (dans les deux ordres), téléphone ou e-mail.
+     *
+     * @param  Builder<Person>  $query
+     * @return Builder<Person>
+     */
+    public static function filter(Builder $query, string $term): Builder
+    {
+        $term = trim($term);
+        if ($term === '') {
+            return $query;
+        }
+        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], mb_strtolower($term)).'%';
+        $phoneKey = Phone::key($term);
+
+        return $query->where(function (Builder $q) use ($term, $like, $phoneKey): void {
+            $q->where('code', mb_strtoupper($term))
+                ->orWhereRaw("LOWER(CONCAT(first_name, ' ', last_name)) LIKE ?", [$like])
+                ->orWhereRaw("LOWER(CONCAT(last_name, ' ', first_name)) LIKE ?", [$like])
+                ->orWhereRaw('LOWER(email) LIKE ?', [$like]);
+            if ($phoneKey !== null) {
+                $q->orWhere('phone_key', 'like', '%'.$phoneKey);
+            }
+        });
+    }
+
+    public static function card(Person $person): ClientCard
+    {
+        return new ClientCard($person->id, $person->public_id, (string) $person->code, $person->fullName(), $person->phone, $person->email, $person->home_branch_id);
+    }
+
+    private function follow(?Person $person): ?ClientCard
+    {
+        for ($hops = 0; $person !== null && $person->merged_into_id !== null && $hops < 5; $hops++) {
+            $person = Person::withTrashed()->find($person->merged_into_id);
+        }
+
+        return $person === null || $person->trashed() ? null : self::card($person);
+    }
+}
