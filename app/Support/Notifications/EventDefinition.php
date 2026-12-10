@@ -27,6 +27,12 @@ final readonly class EventDefinition
         public array $defaultRules = [],
     ) {}
 
+    /** Nom de l'événement dans les écrans de réglages. */
+    public function labelKey(): string
+    {
+        return $this->translationNamespace.'::notifications.'.$this->key.'.label';
+    }
+
     public function titleKey(): string
     {
         return $this->translationNamespace.'::notifications.'.$this->key.'.title';

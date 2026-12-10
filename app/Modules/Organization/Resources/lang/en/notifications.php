@@ -5,6 +5,7 @@ declare(strict_types=1);
 return [
     'organization' => [
         'branch_created' => [
+            'label' => 'New branch',
             'title' => 'New branch',
             'body' => 'The branch :code has been created.',
         ],

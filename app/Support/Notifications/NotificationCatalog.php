@@ -56,6 +56,14 @@ final class NotificationCatalog
     /**
      * @return list<Rule>
      */
+    public function rules(): array
+    {
+        return array_values($this->rules);
+    }
+
+    /**
+     * @return list<Rule>
+     */
     public function rulesFor(string $eventKey): array
     {
         return array_values(array_filter($this->rules, fn (Rule $r): bool => $r->eventKey === $eventKey));

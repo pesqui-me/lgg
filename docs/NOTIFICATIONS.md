@@ -121,4 +121,5 @@ Un envoi échoué est retenté, puis bascule sur un autre canal si la règle le 
 | Éléments à traiter résolus pour tous | `ResolveActionItem` | fait |
 | Moments regroupé et résumé (mise de côté) | `Notify` | fait |
 | Envoi du résumé du soir, escalade, heures calmes, push PWA | — | prochaine PR |
-| Cloche, écrans des règles et des préférences | — | avec le design system |
+| Cloche, page des notifications, « Mes notifications » (canaux, couper, heures calmes) | `PersonalPreferences`, `UpdateQuietHours` | fait |
+| Écran des règles (organisation, succursale) | — | prochaine PR |

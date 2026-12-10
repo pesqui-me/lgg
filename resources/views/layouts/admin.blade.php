@@ -34,7 +34,8 @@
              :class="menu ? 'block' : 'hidden md:block'" aria-label="{{ __('ui.menu') }}">
             <ul class="grid gap-1">
                 <li><a href="{{ route('admin.home') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('admin.home')])>{{ __('ui.nav.home') }}</a></li>
-                <li><a href="{{ route('notifications.inbox') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('notifications.*')])>{{ __('ui.nav.notifications') }}</a></li>
+                <li><a href="{{ route('notifications.inbox') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('notifications.inbox')])>{{ __('ui.nav.notifications') }}</a></li>
+                <li><a href="{{ route('notifications.preferences') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('notifications.preferences')])>{{ __('notifications::notifications.preferences.title') }}</a></li>
             </ul>
         </nav>
 
