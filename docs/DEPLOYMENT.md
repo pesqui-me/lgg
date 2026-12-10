@@ -76,6 +76,18 @@ Pas de processus permanent sur un hébergement partagé :
    et les variables `PHP_BIN` (chemin de PHP 8.4+ en ligne de commande) et `APP_URL`.
 5. Mettre la variable de dépôt `DEPLOY_ENABLED=true`.
 
+## 5 bis. Premier propriétaire d'une installation
+
+Une fois l'application déployée, en SSH dans le dossier `current` :
+
+```bash
+/opt/php8.4/bin/php artisan identity:create-owner proprietaire@exemple.com "Nom Prénom"
+```
+
+La commande affiche un lien valable 7 jours : la personne l'ouvre et choisit elle-même son
+mot de passe (aucun mot de passe ne passe par la console). Elle refuse de servir une deuxième
+fois : les membres suivants sont invités depuis l'application.
+
 ## 6. Vérifications après chaque déploiement
 
 - `GET /up` répond 200 (vérifié par le workflow ; s'il échoue, le workflow est rouge et on lance « Rollback »).

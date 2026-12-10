@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity;
 
+use App\Modules\Identity\Console\CreateOwnerCommand;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Identity\Enums\Permission;
 use App\Modules\Identity\Events\StaffInvited;
@@ -40,6 +41,10 @@ final class IdentityServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'identity');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'identity');
         $this->loadRoutesFrom(__DIR__.'/routes/web.php');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([CreateOwnerCommand::class]);
+        }
 
         Livewire::addComponent(name: 'identity.branch-switcher', class: BranchSwitcher::class);
         // Les requêtes Livewire repassent par la succursale courante, comme la page d'origine.
