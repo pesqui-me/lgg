@@ -86,7 +86,7 @@ return [
             'about' => '关于我们',
         ],
     ],
-    'orders' => ['nav' => '在线销售', 'title' => '在线销售', 'intro' => '网站上的购买记录。客户出示代码时，开通入场权限后在此确认。', 'search' => '搜索', 'search_hint' => '代码、姓名、电话或邮箱', 'filter' => '筛选', 'filters' => ['paid' => '待接待', 'handled' => '已接待', 'pending' => '未付款', 'all' => '全部'], 'none' => '此处没有在线销售。', 'status' => ['paid' => '已付款', 'handled' => '已接待客户', 'pending' => '未付款'], 'mark_handled' => '已接待客户'],
+    'orders' => ['nav' => '在线销售', 'title' => '在线销售', 'intro' => '网站上的购买记录。客户出示代码时，在此开通权限：订单将关联到客户档案并生成入场权益。', 'search' => '搜索', 'search_hint' => '代码、姓名、电话或邮箱', 'filter' => '筛选', 'filters' => ['paid' => '待接待', 'handled' => '已接待', 'pending' => '未付款', 'all' => '全部'], 'none' => '此处没有在线销售。', 'status' => ['paid' => '已付款', 'handled' => '已接待客户', 'pending' => '未付款', 'activated' => '权限已开通'], 'mark_handled' => '已接待客户', 'activate' => '开通权限', 'activation' => ['client' => '客户档案', 'new' => '为 :name 新建档案', 'lookalikes' => '这些档案与订单的电话或邮箱相同。', 'starts_on' => '权限开始日期', 'confirm' => '开通', 'close' => '关闭']],
     'images' => [
         'title' => '网站图片',
         'intro' => '每张图片按所示比例居中裁剪，并为手机和电脑压缩。最小宽度：:min 像素。没有图片时，网站保持简洁版式。',
@@ -125,6 +125,8 @@ return [
     ],
     'errors' => [
         'not_paid' => '此订单尚未付款。',
+        'already_activated' => '此订单的权限已开通。',
+        'unknown_client' => '找不到该客户档案。',
         'offer_unavailable' => '该套餐在本店已停售。',
         'payment_unavailable' => '在线支付暂不可用。您可以到门店前台办理。',
         'too_many' => '尝试次数过多。请一小时后再试或联系门店。',

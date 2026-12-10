@@ -4,14 +4,32 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Queries;
 
+use App\Modules\Clients\Actions\RegisterClient;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
+use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Support\Phone;
 use Illuminate\Database\Eloquent\Builder;
 
 final class ClientDirectory implements Clients
 {
+    public function __construct(
+        private readonly DuplicateFinder $duplicates,
+        private readonly RegisterClient $registerClient,
+    ) {}
+
+    public function lookalikes(?string $phone, ?string $email): array
+    {
+        return array_values($this->duplicates->find('', '', $phone, $email)
+            ->map(fn (Person $p): ClientCard => self::card($p))->all());
+    }
+
+    public function register(ClientInput $input, ?int $by = null): ClientCard
+    {
+        return self::card($this->registerClient->handle($input, $by, confirmedNotDuplicate: true));
+    }
+
     public function find(string $codeOrPublicId): ?ClientCard
     {
         $value = trim($codeOrPublicId);

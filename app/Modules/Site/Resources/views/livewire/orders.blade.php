@@ -37,15 +37,46 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-3 sm:justify-end">
                             <span class="font-semibold tabular-nums">{{ $order->amount->format($locale) }}</span>
-                            @if ($order->handled_at)
-                                <x-ui.badge tone="success">{{ __('site::site.orders.status.handled') }}</x-ui.badge>
+                            @if ($order->entitlement_id)
+                                <x-ui.badge tone="success">{{ __('site::site.orders.status.activated') }}</x-ui.badge>
+                                @if ($linked[$order->person_id] ?? null)
+                                    <a href="{{ route('clients.show', $linked[$order->person_id]->publicId) }}" wire:navigate class="text-sm font-medium text-brand-ink hover:underline">{{ $linked[$order->person_id]->code }}</a>
+                                @endif
                             @elseif ($order->paid_at)
-                                <x-ui.badge tone="brand">{{ __('site::site.orders.status.paid') }}</x-ui.badge>
-                                <x-ui.button variant="secondary" wire:click="markHandled('{{ $order->public_id }}')" wire:loading.attr="disabled">{{ __('site::site.orders.mark_handled') }}</x-ui.button>
+                                <x-ui.badge tone="brand">{{ $order->handled_at ? __('site::site.orders.status.handled') : __('site::site.orders.status.paid') }}</x-ui.badge>
+                                @if ($activating !== $order->public_id)
+                                    <x-ui.button variant="secondary" wire:click="openActivation('{{ $order->public_id }}')" wire:loading.attr="disabled">{{ __('site::site.orders.activate') }}</x-ui.button>
+                                @endif
                             @else
                                 <x-ui.badge>{{ __('site::site.orders.status.pending') }}</x-ui.badge>
                             @endif
                         </div>
+                        @if ($activating === $order->public_id)
+                            <form wire:submit="activate" class="grid gap-4 rounded-sm bg-surface-sunken p-4 sm:col-span-3">
+                                <fieldset class="grid gap-2">
+                                    <legend class="mb-1 text-[13px] font-semibold tracking-wide">{{ __('site::site.orders.activation.client') }}</legend>
+                                    @foreach ($lookalikes as $c)
+                                        <label class="flex items-start gap-2">
+                                            <input type="radio" wire:model="clientChoice" value="{{ $c->publicId }}" class="mt-1 size-4 accent-[var(--ng-brand)]">
+                                            <span><span class="font-semibold">{{ $c->name }}</span> <span class="font-mono text-sm text-ink-muted">{{ $c->code }}</span>
+                                                <span class="block text-sm text-ink-muted">{{ collect([$c->phone, $c->email])->filter()->implode(' · ') }}</span></span>
+                                        </label>
+                                    @endforeach
+                                    <label class="flex items-start gap-2">
+                                        <input type="radio" wire:model="clientChoice" value="new" class="mt-1 size-4 accent-[var(--ng-brand)]">
+                                        <span>{{ __('site::site.orders.activation.new', ['name' => $order->customer_name]) }}</span>
+                                    </label>
+                                    @if ($lookalikes !== [])
+                                        <p class="text-sm text-ink-muted">{{ __('site::site.orders.activation.lookalikes') }}</p>
+                                    @endif
+                                </fieldset>
+                                <div class="grid gap-3 sm:grid-cols-[12rem_auto_auto] sm:items-end sm:justify-start">
+                                    <x-ui.input name="startsOn" type="date" wire:model="startsOn" :label="__('site::site.orders.activation.starts_on')" />
+                                    <x-ui.button type="submit" wire:loading.attr="disabled">{{ __('site::site.orders.activation.confirm') }}</x-ui.button>
+                                    <x-ui.button variant="ghost" wire:click="closeActivation">{{ __('site::site.orders.activation.close') }}</x-ui.button>
+                                </div>
+                            </form>
+                        @endif
                     </li>
                 @endforeach
             </ul>
