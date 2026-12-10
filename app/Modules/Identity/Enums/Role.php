@@ -51,6 +51,10 @@ enum Role: string
                 Permission::EntitlementsGrant,
                 Permission::EntitlementsPause,
                 Permission::EntitlementsCancel,
+                Permission::SalesView,
+                Permission::SalesSell,
+                Permission::SalesDiscount,
+                Permission::SalesRefund,
             ],
             self::Cashier, self::Reception => [
                 Permission::OrganizationViewBranch,
@@ -59,6 +63,8 @@ enum Role: string
                 Permission::ClientsManage,
                 Permission::EntitlementsView,
                 Permission::EntitlementsPause,
+                Permission::SalesView,
+                Permission::SalesSell,
             ],
             self::Coach => [
                 Permission::OrganizationViewBranch,

@@ -6,8 +6,10 @@ namespace App\Modules\Entitlements;
 
 use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Clients\Support\ClientPanels;
+use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Listeners\MoveEntitlementsOnMerge;
 use App\Modules\Entitlements\Livewire\ClientEntitlements;
+use App\Modules\Entitlements\Support\EntitlementDesk;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
@@ -18,6 +20,11 @@ use Livewire\Livewire;
 
 final class EntitlementsServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(Entitlements::class, EntitlementDesk::class);
+    }
+
     public function boot(SettingsRegistry $registry, ClientPanels $panels): void
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');

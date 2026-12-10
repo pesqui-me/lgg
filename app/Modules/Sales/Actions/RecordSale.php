@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Actions;
+
+use App\Modules\Catalog\Contracts\Offers;
+use App\Modules\Catalog\Data\OfferSummary;
+use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Entitlements\Contracts\Entitlements;
+use App\Modules\Entitlements\Data\GrantInput;
+use App\Modules\Entitlements\Enums\EntitlementSource;
+use App\Modules\Organization\Contracts\Settings;
+use App\Modules\Sales\Data\NewSale;
+use App\Modules\Sales\Data\PaymentInput;
+use App\Modules\Sales\Enums\PaymentMethod;
+use App\Modules\Sales\Events\SaleRecorded;
+use App\Modules\Sales\Exceptions\SaleRefused;
+use App\Modules\Sales\Models\Sale;
+use App\Modules\Sales\Models\SaleLine;
+use App\Modules\Sales\Models\SalePayment;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Enregistre une vente au comptoir : chaque offre vendue ouvre un droit d'accès,
+ * les encaissements sont inscrits en ajout seul. Tout ou rien.
+ */
+final readonly class RecordSale
+{
+    public function __construct(
+        private Clients $clients,
+        private Offers $offers,
+        private Entitlements $entitlements,
+        private Settings $settings,
+    ) {}
+
+    public function handle(NewSale $input, ?int $by = null): Sale
+    {
+        $client = $this->clients->findById($input->personId);
+        if ($client === null || $client->id !== $input->personId) {
+            throw SaleRefused::because('unknown_client');
+        }
+        if ($input->lines === []) {
+            throw SaleRefused::because('no_lines');
+        }
+
+        $locale = (string) config('app.locale');
+        /** @var list<OfferSummary> $offers */
+        $offers = [];
+        $currency = null;
+        $subtotal = 0;
+        foreach ($input->lines as $line) {
+            $offer = $this->offers->find($line->offerPublicId, $input->branchId, $locale);
+            if ($offer === null) {
+                throw SaleRefused::because('offer_not_sold');
+            }
+            $currency ??= $offer->price->currency->code;
+            if ($offer->price->currency->code !== $currency) {
+                throw SaleRefused::because('mixed_currencies');
+            }
+            $offers[] = $offer;
+            $subtotal += $offer->price->amountMinor;
+        }
+        /** @var string $currency */
+        $discount = $input->discountMinor;
+        $reason = trim((string) $input->discountReason);
+        if ($discount < 0 || $discount > $subtotal) {
+            throw SaleRefused::because('discount_invalid');
+        }
+        if ($discount > 0) {
+            $max = (int) $this->settings->get('sales.max_discount_percent', $input->branchId);
+            if ($discount * 100 > $subtotal * $max) {
+                throw SaleRefused::because('discount_too_high', ['max' => $max]);
+            }
+            if (mb_strlen($reason) < 3) {
+                throw SaleRefused::because('discount_reason_required');
+            }
+        }
+        $total = $subtotal - $discount;
+
+        $payments = $this->withoutChange($input->payments, $total);
+        $paid = array_sum(array_map(fn (PaymentInput $p): int => $p->amountMinor, $payments));
+        if ($paid < $total && ! (bool) $this->settings->get('sales.allow_credit', $input->branchId)) {
+            throw SaleRefused::because('must_pay_in_full');
+        }
+
+        return DB::transaction(function () use ($input, $by, $offers, $currency, $subtotal, $discount, $reason, $total, $payments): Sale {
+            $number = (int) Sale::query()->withoutGlobalScope('branch')
+                ->where('branch_id', $input->branchId)->lockForUpdate()->max('number') + 1;
+
+            $sale = Sale::query()->create([
+                'branch_id' => $input->branchId,
+                'number' => $number,
+                'person_id' => $input->personId,
+                'currency' => $currency,
+                'subtotal_minor' => $subtotal,
+                'discount_minor' => $discount,
+                'total_minor' => $total,
+                'discount_reason' => $discount > 0 ? $reason : null,
+                'note' => $input->note !== null && trim($input->note) !== '' ? trim($input->note) : null,
+                'created_by' => $by,
+            ]);
+
+            foreach ($input->lines as $i => $line) {
+                $offer = $offers[$i];
+                $entitlementId = $this->entitlements->grant(new GrantInput(
+                    $input->personId,
+                    $offer->publicId,
+                    $input->branchId,
+                    $line->startsOn,
+                    EntitlementSource::Desk,
+                    $sale->public_id,
+                ), $by);
+
+                SaleLine::query()->create([
+                    'sale_id' => $sale->id,
+                    'offer_code' => $offer->code,
+                    'label' => $offer->name,
+                    'quantity' => 1,
+                    'unit_price_minor' => $offer->price->amountMinor,
+                    'total_minor' => $offer->price->amountMinor,
+                    'starts_on' => $line->startsOn->toDateString(),
+                    'entitlement_id' => $entitlementId,
+                ]);
+            }
+
+            foreach ($payments as $payment) {
+                SalePayment::query()->create([
+                    'sale_id' => $sale->id,
+                    'branch_id' => $input->branchId,
+                    'method' => $payment->method,
+                    'amount_minor' => $payment->amountMinor,
+                    'currency' => $currency,
+                    'reference' => $payment->reference !== null && trim($payment->reference) !== '' ? trim($payment->reference) : null,
+                    'created_by' => $by,
+                ]);
+            }
+
+            SaleRecorded::dispatch($sale->id, $input->branchId);
+
+            return $sale->load(['lines', 'payments']);
+        });
+    }
+
+    /**
+     * Les espèces reçues au-delà du total sont de la monnaie rendue : on n'inscrit que ce qui
+     * reste en caisse. Un trop-perçu par un autre moyen est refusé.
+     *
+     * @param  list<PaymentInput>  $payments
+     * @return list<PaymentInput>
+     */
+    private function withoutChange(array $payments, int $total): array
+    {
+        $paid = 0;
+        $cash = 0;
+        foreach ($payments as $payment) {
+            if ($payment->amountMinor <= 0 || $payment->method === PaymentMethod::Online) {
+                throw SaleRefused::because('payment_invalid');
+            }
+            $paid += $payment->amountMinor;
+            $cash += $payment->method === PaymentMethod::Cash ? $payment->amountMinor : 0;
+        }
+        $change = $paid - $total;
+        if ($change <= 0) {
+            return $payments;
+        }
+        if ($change > $cash) {
+            throw SaleRefused::because('overpaid');
+        }
+
+        $kept = [];
+        foreach (array_reverse($payments) as $payment) {
+            if ($change > 0 && $payment->method === PaymentMethod::Cash) {
+                $cut = min($change, $payment->amountMinor);
+                $change -= $cut;
+                if ($payment->amountMinor - $cut > 0) {
+                    $kept[] = new PaymentInput($payment->method, $payment->amountMinor - $cut, $payment->reference);
+                }
+
+                continue;
+            }
+            $kept[] = $payment;
+        }
+
+        return array_reverse($kept);
+    }
+}

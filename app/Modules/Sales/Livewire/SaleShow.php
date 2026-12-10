@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Livewire;
+
+use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Sales\Actions\AddSalePayment;
+use App\Modules\Sales\Actions\RefundSale;
+use App\Modules\Sales\Data\PaymentInput;
+use App\Modules\Sales\Enums\PaymentMethod;
+use App\Modules\Sales\Exceptions\SaleRefused;
+use App\Modules\Sales\Models\Sale;
+use App\Modules\Sales\Queries\BranchClock;
+use App\Modules\Sales\Queries\BranchCodes;
+use App\Support\Money\Money;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
+use InvalidArgumentException;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/**
+ * Détail d'une vente : lignes, droits ouverts, encaissements, reste à payer et remboursement.
+ */
+#[Layout('layouts::admin')]
+final class SaleShow extends Component
+{
+    #[Locked]
+    public string $publicId = '';
+
+    public string $method = 'cash';
+
+    public string $amount = '';
+
+    public string $reference = '';
+
+    public bool $refunding = false;
+
+    public string $refundMethod = 'cash';
+
+    public string $refundReason = '';
+
+    public string $error = '';
+
+    public function mount(string $sale): void
+    {
+        abort_unless(Gate::allows('sales.view'), 403);
+        // Le cloisonnement s'applique : la vente d'une autre succursale n'est pas trouvée.
+        $this->publicId = $this->sale($sale)->public_id;
+    }
+
+    public function pay(AddSalePayment $add): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->error = '';
+        $sale = $this->sale($this->publicId);
+        try {
+            $minor = Money::fromDecimal($this->amount, $sale->currency)->amountMinor;
+            $id = auth()->id();
+            $add->handle($sale, new PaymentInput(PaymentMethod::from($this->method), $minor, $this->reference), is_int($id) ? $id : null);
+            $this->amount = '';
+            $this->reference = '';
+        } catch (SaleRefused $e) {
+            $this->error = $e->getMessage();
+        } catch (InvalidArgumentException) {
+            $this->error = __('sales::sales.errors.amount_unreadable');
+        }
+    }
+
+    public function refund(RefundSale $refund): void
+    {
+        abort_unless(Gate::allows('sales.refund'), 403);
+        $this->error = '';
+        try {
+            $id = auth()->id();
+            $refund->handle($this->sale($this->publicId), PaymentMethod::from($this->refundMethod), $this->refundReason, is_int($id) ? $id : null);
+            $this->refunding = false;
+        } catch (SaleRefused $e) {
+            $this->error = $e->getMessage();
+        }
+    }
+
+    public function render(Clients $clients, BranchCodes $codes, BranchClock $clock): View
+    {
+        $sale = $this->sale($this->publicId)->load(['lines', 'payments']);
+        $tz = $clock->timezone($sale->branch_id);
+
+        return view('sales::livewire.show', [
+            'sale' => $sale,
+            'saleRef' => $sale->reference($codes->code($sale->branch_id)),
+            'branch' => $codes->card($sale->branch_id),
+            'client' => $clients->findById($sale->person_id),
+            'status' => $sale->status(),
+            'at' => $sale->created_at->setTimezone($tz),
+            'tz' => $tz,
+            'methods' => PaymentMethod::desk(),
+            'canPay' => Gate::allows('sales.sell'),
+            'canRefund' => Gate::allows('sales.refund'),
+            'locale' => app()->getLocale(),
+        ]);
+    }
+
+    private function sale(string $publicId): Sale
+    {
+        return Sale::query()->where('public_id', $publicId)->firstOrFail();
+    }
+}

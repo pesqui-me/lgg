@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Models;
+
+use App\Modules\Sales\Enums\SaleStatus;
+use App\Support\Branches\BelongsToBranch;
+use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Vente au comptoir. Montants en unités mineures ; statut calculé à partir des paiements.
+ *
+ * @property int $id
+ * @property string $public_id
+ * @property int $branch_id
+ * @property int $number
+ * @property int $person_id
+ * @property string $currency
+ * @property int $subtotal_minor
+ * @property int $discount_minor
+ * @property int $total_minor
+ * @property string|null $discount_reason
+ * @property string|null $note
+ * @property CarbonImmutable|null $refunded_at
+ * @property string|null $refund_reason
+ * @property int|null $refunded_by
+ * @property int|null $created_by
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
+ * @property-read Collection<int, SaleLine> $lines
+ * @property-read Collection<int, SalePayment> $payments
+ */
+final class Sale extends Model
+{
+    use BelongsToBranch;
+    use HasUlids;
+
+    protected $table = 'sales';
+
+    protected $fillable = [
+        'branch_id', 'number', 'person_id', 'currency', 'subtotal_minor', 'discount_minor', 'total_minor',
+        'discount_reason', 'note', 'created_by',
+    ];
+
+    /**
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
+
+    /**
+     * @return HasMany<SaleLine, $this>
+     */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(SaleLine::class)->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<SalePayment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(SalePayment::class)->orderBy('id');
+    }
+
+    public function subtotal(): Money
+    {
+        return Money::of($this->subtotal_minor, $this->currency);
+    }
+
+    public function discount(): Money
+    {
+        return Money::of($this->discount_minor, $this->currency);
+    }
+
+    public function total(): Money
+    {
+        return Money::of($this->total_minor, $this->currency);
+    }
+
+    /** Somme nette encaissée (remboursements déduits). */
+    public function paid(): Money
+    {
+        return Money::of((int) $this->payments->sum('amount_minor'), $this->currency);
+    }
+
+    /** Reste à payer, jamais négatif. */
+    public function balance(): Money
+    {
+        $left = $this->total_minor - $this->paid()->amountMinor;
+
+        return Money::of(max(0, $left), $this->currency);
+    }
+
+    public function status(): SaleStatus
+    {
+        if ($this->refunded_at !== null) {
+            return SaleStatus::Refunded;
+        }
+        $paid = $this->paid()->amountMinor;
+
+        return match (true) {
+            $paid >= $this->total_minor => SaleStatus::Paid,
+            $paid > 0 => SaleStatus::Partial,
+            default => SaleStatus::Unpaid,
+        };
+    }
+
+    public function reference(string $branchCode): string
+    {
+        return mb_strtoupper($branchCode).'-'.str_pad((string) $this->number, 6, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'number' => 'integer',
+            'subtotal_minor' => 'integer',
+            'discount_minor' => 'integer',
+            'total_minor' => 'integer',
+            'refunded_at' => 'immutable_datetime',
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
+        ];
+    }
+}

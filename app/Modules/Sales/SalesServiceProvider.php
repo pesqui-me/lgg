@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales;
+
+use App\Modules\Clients\Support\ClientPanels;
+use App\Modules\Organization\Data\SettingDefinition;
+use App\Modules\Organization\Enums\SettingScope;
+use App\Modules\Organization\Enums\SettingType;
+use App\Modules\Organization\SettingsRegistry;
+use App\Modules\Sales\Events\SaleRefunded;
+use App\Modules\Sales\Livewire\ClientSales;
+use App\Modules\Sales\Livewire\SaleDesk;
+use App\Modules\Sales\Livewire\SaleList;
+use App\Modules\Sales\Livewire\SaleShow;
+use App\Modules\Sales\Queries\BranchCodes;
+use App\Support\Notifications\Channel;
+use App\Support\Notifications\EventDefinition;
+use App\Support\Notifications\NotificationCatalog;
+use App\Support\Notifications\Recipient;
+use App\Support\Notifications\Rule;
+use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
+
+final class SalesServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->scoped(BranchCodes::class);
+    }
+
+    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientPanels $panels): void
+    {
+        $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
+        $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'sales');
+        $this->loadViewsFrom(__DIR__.'/Resources/views', 'sales');
+        $this->loadRoutesFrom(__DIR__.'/routes/web.php');
+
+        Livewire::addComponent(name: 'sales.list', class: SaleList::class);
+        Livewire::addComponent(name: 'sales.desk', class: SaleDesk::class);
+        Livewire::addComponent(name: 'sales.show', class: SaleShow::class);
+        Livewire::addComponent(name: 'sales.client', class: ClientSales::class);
+        $panels->add('sales.client', 'sales.view');
+
+        $registry->declare(
+            // Remise maximale accordée à la caisse, en % du sous-total.
+            new SettingDefinition('sales.max_discount_percent', SettingType::Integer, 20, SettingScope::Branch, 0, 100),
+            // Autoriser une vente dont tout n'est pas encaissé tout de suite (reste à payer).
+            new SettingDefinition('sales.allow_credit', SettingType::Boolean, false, SettingScope::Branch),
+        );
+
+        $catalog->declare(
+            new EventDefinition('sales.sale_refunded', SaleRefunded::class, 'sales', ['reference', 'amount', 'reason'], ['amount_minor'], defaultRules: [
+                new Rule(
+                    'sales.sale_refunded.direction',
+                    'sales.sale_refunded',
+                    [Recipient::role('manager'), Recipient::role('director'), Recipient::role('owner')],
+                    [Channel::InApp],
+                    allBranches: true,
+                ),
+            ]),
+        );
+    }
+}

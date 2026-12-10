@@ -21,6 +21,15 @@ final readonly class OfferDirectory implements Offers
             ->all());
     }
 
+    public function forBranch(int $branchId, ?string $locale = null): array
+    {
+        return array_values($this->query($branchId)
+            ->get()
+            ->sortBy(fn (OfferPrice $p): string => sprintf('%05d-%s', $p->offer->sort_order, $p->offer->code))
+            ->map(fn (OfferPrice $p): OfferSummary => $this->present($p, $locale))
+            ->all());
+    }
+
     public function find(string $publicId, int $branchId, ?string $locale = null): ?OfferSummary
     {
         $price = $this->query($branchId)

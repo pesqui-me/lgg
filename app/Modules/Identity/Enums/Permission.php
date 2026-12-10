@@ -31,4 +31,8 @@ enum Permission: string
     case EntitlementsGrant = 'entitlements.grant';
     case EntitlementsPause = 'entitlements.pause';
     case EntitlementsCancel = 'entitlements.cancel';
+    case SalesView = 'sales.view';
+    case SalesSell = 'sales.sell';
+    case SalesDiscount = 'sales.discount';
+    case SalesRefund = 'sales.refund';
 }

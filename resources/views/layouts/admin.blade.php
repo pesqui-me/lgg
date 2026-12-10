@@ -49,6 +49,9 @@
                 @can('clients.view')
                     <li><a href="{{ route('clients.index') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('clients.*')])>{{ __('clients::clients.nav') }}</a></li>
                 @endcan
+                @can('sales.view')
+                    <li><a href="{{ route('sales.index') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('sales.*')])>{{ __('sales::sales.nav') }}</a></li>
+                @endcan
                 @can('site.view_orders')
                     <li><a href="{{ route('site.orders') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('site.orders')])>{{ __('site::site.orders.nav') }}</a></li>
                 @endcan

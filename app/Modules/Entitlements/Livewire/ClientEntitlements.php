@@ -128,7 +128,7 @@ final class ClientEntitlements extends Component
             'entitlements' => $list,
             'todayFor' => fn (int $id): CarbonImmutable => $today->handle($id),
             'branches' => $branches->names(),
-            'offers' => $branchId !== null ? $offers->publicForBranch($branchId, app()->getLocale()) : [],
+            'offers' => $branchId !== null ? $offers->forBranch($branchId, app()->getLocale()) : [],
             'currentBranch' => $context->id(),
             'canGrant' => Gate::allows('entitlements.grant'),
             'canPause' => Gate::allows('entitlements.pause'),
