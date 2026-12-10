@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Entitlements\Listeners;
+
+use App\Modules\Clients\Events\ClientsMerged;
+use App\Modules\Entitlements\Models\Entitlement;
+use App\Modules\Entitlements\Models\EntitlementEvent;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Les droits d'un doublon fusionné passent sur la fiche gardée.
+ */
+final class MoveEntitlementsOnMerge
+{
+    public function handle(ClientsMerged $event): void
+    {
+        DB::transaction(function () use ($event): void {
+            Entitlement::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)->get()
+                ->each(function (Entitlement $e) use ($event): void {
+                    $e->person_id = $event->keptId;
+                    $e->save();
+                    EntitlementEvent::query()->create([
+                        'entitlement_id' => $e->id,
+                        'type' => 'moved',
+                        'data' => ['from_person' => $event->removedId, 'to_person' => $event->keptId],
+                        'created_by' => $event->by,
+                    ]);
+                });
+        });
+    }
+}

@@ -27,4 +27,8 @@ enum Permission: string
     case ClientsView = 'clients.view';
     case ClientsManage = 'clients.manage';
     case ClientsMerge = 'clients.merge';
+    case EntitlementsView = 'entitlements.view';
+    case EntitlementsGrant = 'entitlements.grant';
+    case EntitlementsPause = 'entitlements.pause';
+    case EntitlementsCancel = 'entitlements.cancel';
 }

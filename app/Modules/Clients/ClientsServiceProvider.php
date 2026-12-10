@@ -8,6 +8,7 @@ use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientList;
 use App\Modules\Clients\Queries\ClientDirectory;
+use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
@@ -19,6 +20,7 @@ final class ClientsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Clients::class, ClientDirectory::class);
+        $this->app->singleton(ClientPanels::class);
     }
 
     public function boot(SettingsRegistry $registry): void

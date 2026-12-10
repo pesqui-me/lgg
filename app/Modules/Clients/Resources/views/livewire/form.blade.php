@@ -69,6 +69,12 @@
         </form>
     </x-ui.card>
 
+    @if ($person && ! $person->trashed())
+        @foreach ($panels as $panel)
+            @livewire($panel, ['personId' => $person->id], key('panel-'.$panel.'-'.$person->id))
+        @endforeach
+    @endif
+
     @if ($person && $canMerge && ! $person->trashed())
         <x-ui.card :title="__('clients::clients.merge.title')">
             <p class="-mt-2 mb-4 text-sm text-ink-muted">{{ __('clients::clients.merge.intro', ['code' => $person->code]) }}</p>
