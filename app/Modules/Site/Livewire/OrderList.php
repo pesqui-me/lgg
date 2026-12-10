@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Site\Livewire;
 
+use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Clients\Exceptions\ClientRefused;
+use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Organization\Contracts\Branches;
+use App\Modules\Site\Actions\ActivateOrder;
 use App\Modules\Site\Actions\MarkOrderHandled;
 use App\Modules\Site\Exceptions\OrderRefused;
 use App\Modules\Site\Models\SiteOrder;
 use App\Support\I18n\Translate;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
@@ -29,6 +34,14 @@ final class OrderList extends Component
     public string $filter = 'paid';
 
     public string $error = '';
+
+    /** Commande dont on active l'accès. */
+    public ?string $activating = null;
+
+    /** Fiche choisie : code ou identifiant public, « new » pour créer la fiche. */
+    public string $clientChoice = 'new';
+
+    public string $startsOn = '';
 
     public function mount(): void
     {
@@ -53,7 +66,46 @@ final class OrderList extends Component
         }
     }
 
-    public function render(Branches $branches): View
+    public function openActivation(string $publicId, Clients $clients, Branches $branches): void
+    {
+        abort_unless(Gate::allows('site.view_orders'), 403);
+        $this->error = '';
+        $order = SiteOrder::query()->where('public_id', $publicId)->first();
+        if ($order === null) {
+            return;
+        }
+        $this->activating = $order->public_id;
+        $match = $clients->lookalikes($order->customer_phone, $order->customer_email)[0] ?? null;
+        $this->clientChoice = $match !== null ? $match->publicId : 'new';
+        $tz = $branches->timezone($order->branch_id) ?? (string) config('app.timezone');
+        $this->startsOn = CarbonImmutable::now($tz)->toDateString();
+    }
+
+    public function closeActivation(): void
+    {
+        $this->activating = null;
+    }
+
+    public function activate(ActivateOrder $activate): void
+    {
+        abort_unless(Gate::allows('site.view_orders'), 403);
+        $this->error = '';
+        $this->validate(['startsOn' => ['required', 'date']]);
+        $order = SiteOrder::query()->where('public_id', (string) $this->activating)->first();
+        if ($order === null) {
+            return;
+        }
+
+        try {
+            $id = auth()->id();
+            $activate->handle($order, $this->clientChoice === 'new' ? null : $this->clientChoice, CarbonImmutable::parse($this->startsOn), is_int($id) ? $id : null);
+            $this->activating = null;
+        } catch (OrderRefused|EntitlementRefused|ClientRefused $e) {
+            $this->error = $e->getMessage();
+        }
+    }
+
+    public function render(Branches $branches, Clients $clients): View
     {
         $term = trim($this->search);
         $orders = SiteOrder::query()
@@ -69,8 +121,13 @@ final class OrderList extends Component
             ->limit(50)
             ->get();
 
+        $current = $this->activating !== null ? $orders->firstWhere('public_id', $this->activating) : null;
+
         return view('site::livewire.orders', [
             'orders' => $orders,
+            'lookalikes' => $current !== null ? $clients->lookalikes($current->customer_phone, $current->customer_email) : [],
+            'linked' => $orders->pluck('person_id')->filter()->unique()
+                ->mapWithKeys(fn ($id): array => [(int) $id => $clients->findById((int) $id)])->all(),
             'branchNames' => $branches->names(),
             'timezones' => collect($branches->directory())->mapWithKeys(fn ($b): array => [$b->id => $b->timezone])->all(),
             'locale' => app()->getLocale(),

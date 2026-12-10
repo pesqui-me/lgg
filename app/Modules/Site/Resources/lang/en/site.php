@@ -86,7 +86,7 @@ return [
             'about' => 'About',
         ],
     ],
-    'orders' => ['nav' => 'Online sales', 'title' => 'Online sales', 'intro' => 'Purchases made on the website. When a customer shows their code, confirm it here once their access is activated.', 'search' => 'Search', 'search_hint' => 'Code, name, phone or email', 'filter' => 'Filter', 'filters' => ['paid' => 'To welcome', 'handled' => 'Welcomed', 'pending' => 'Unpaid', 'all' => 'All'], 'none' => 'No online sales here.', 'status' => ['paid' => 'Paid', 'handled' => 'Customer welcomed', 'pending' => 'Unpaid'], 'mark_handled' => 'Customer welcomed'],
+    'orders' => ['nav' => 'Online sales', 'title' => 'Online sales', 'intro' => 'Purchases made on the website. When a customer shows their code, activate their access here: it is linked to their client record with an access right.', 'search' => 'Search', 'search_hint' => 'Code, name, phone or email', 'filter' => 'Filter', 'filters' => ['paid' => 'To welcome', 'handled' => 'Welcomed', 'pending' => 'Unpaid', 'all' => 'All'], 'none' => 'No online sales here.', 'status' => ['paid' => 'Paid', 'handled' => 'Customer welcomed', 'pending' => 'Unpaid', 'activated' => 'Access activated'], 'mark_handled' => 'Customer welcomed', 'activate' => 'Activate access', 'activation' => ['client' => 'Client record', 'new' => 'Create a record for :name', 'lookalikes' => 'These records have the same phone or e-mail as the order.', 'starts_on' => 'Access starts', 'confirm' => 'Activate', 'close' => 'Close']],
     'images' => [
         'title' => 'Site images',
         'intro' => 'Each image is center-cropped to the ratio shown, then made lighter for phones and computers. Minimum width: :min pixels. Without an image, the site keeps its plain layout.',
@@ -125,6 +125,8 @@ return [
     ],
     'errors' => [
         'not_paid' => 'This order is not paid.',
+        'already_activated' => 'Access for this order is already activated.',
+        'unknown_client' => 'This client record cannot be found.',
         'offer_unavailable' => 'This offer is no longer sold at this club.',
         'payment_unavailable' => 'Online payment is not available right now. You can sign up at the club\'s front desk.',
         'too_many' => 'Too many attempts. Try again in an hour or contact the club.',

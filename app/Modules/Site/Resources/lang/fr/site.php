@@ -86,7 +86,7 @@ return [
             'about' => 'À propos',
         ],
     ],
-    'orders' => ['nav' => 'Ventes en ligne', 'title' => 'Ventes en ligne', 'intro' => 'Les achats faits sur le site. Quand un client se présente avec son code, confirmez-le ici après avoir activé son accès.', 'search' => 'Rechercher', 'search_hint' => 'Code, nom, téléphone ou e-mail', 'filter' => 'Filtrer', 'filters' => ['paid' => 'À recevoir', 'handled' => 'Reçus', 'pending' => 'Non payés', 'all' => 'Toutes'], 'none' => 'Aucune vente en ligne ici.', 'status' => ['paid' => 'Payé', 'handled' => 'Client reçu', 'pending' => 'Non payé'], 'mark_handled' => 'Client reçu'],
+    'orders' => ['nav' => 'Ventes en ligne', 'title' => 'Ventes en ligne', 'intro' => 'Les achats faits sur le site. Quand un client se présente avec son code, activez son accès ici : il est rattaché à sa fiche client avec son droit d\'accès.', 'search' => 'Rechercher', 'search_hint' => 'Code, nom, téléphone ou e-mail', 'filter' => 'Filtrer', 'filters' => ['paid' => 'À recevoir', 'handled' => 'Reçus', 'pending' => 'Non payés', 'all' => 'Toutes'], 'none' => 'Aucune vente en ligne ici.', 'status' => ['paid' => 'Payé', 'handled' => 'Client reçu', 'pending' => 'Non payé', 'activated' => 'Accès activé'], 'mark_handled' => 'Client reçu', 'activate' => 'Activer l\'accès', 'activation' => ['client' => 'Fiche du client', 'new' => 'Créer une fiche pour :name', 'lookalikes' => 'Ces fiches ont le même téléphone ou le même e-mail que la commande.', 'starts_on' => 'Début de l\'accès', 'confirm' => 'Activer', 'close' => 'Fermer']],
     'images' => [
         'title' => 'Images du site',
         'intro' => 'Chaque image est recadrée au centre aux proportions indiquées, puis allégée pour le téléphone et l\'ordinateur. Largeur minimale : :min pixels. Sans image, le site garde sa présentation sobre.',
@@ -125,6 +125,8 @@ return [
     ],
     'errors' => [
         'not_paid' => 'Cette commande n\'est pas payée.',
+        'already_activated' => 'L\'accès de cette commande est déjà activé.',
+        'unknown_client' => 'Cette fiche client est introuvable.',
         'offer_unavailable' => 'Cette offre n\'est plus en vente dans ce club.',
         'payment_unavailable' => 'Le paiement en ligne n\'est pas disponible pour le moment. Vous pouvez vous abonner à l\'accueil du club.',
         'too_many' => 'Trop de tentatives. Réessayez dans une heure ou contactez le club.',
