@@ -28,4 +28,20 @@ return [
         'label' => 'Sucursal',
         'all' => 'Todas las sucursales',
     ],
+    'forgot' => [
+        'link' => '¿Olvidó su contraseña?',
+        'title' => 'Contraseña olvidada',
+        'intro' => 'Indique su correo electrónico: recibirá un enlace para elegir una nueva contraseña.',
+        'submit' => 'Enviar el enlace',
+        'sent' => 'Si existe una cuenta con esta dirección, se acaba de enviar un enlace. Revise también el correo no deseado.',
+        'back' => 'Volver al inicio de sesión',
+    ],
+    'reset' => [
+        'title' => 'Nueva contraseña',
+        'intro' => 'Hola :name. Elija su nueva contraseña.',
+        'submit' => 'Guardar la contraseña',
+        'mail_subject' => 'Nueva contraseña para :app',
+        'mail_body' => 'Hola :name, pidió cambiar su contraseña en :app. Elíjala con este enlace, válido 7 días. Si no pidió nada, ignore este correo.',
+        'mail_button' => 'Elegir una nueva contraseña',
+    ],
 ];

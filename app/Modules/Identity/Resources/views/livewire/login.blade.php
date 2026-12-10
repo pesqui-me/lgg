@@ -9,4 +9,5 @@
         </label>
         <x-ui.button type="submit" class="w-full" wire:loading.attr="disabled">{{ __('identity::auth.login.submit') }}</x-ui.button>
     </form>
+    <p class="mt-4 text-center text-sm"><a href="{{ route('password.request') }}" class="font-medium text-brand-ink hover:underline">{{ __('identity::auth.forgot.link') }}</a></p>
 </x-ui.card>

@@ -28,4 +28,20 @@ return [
         'label' => 'Filiale',
         'all' => 'Alle Filialen',
     ],
+    'forgot' => [
+        'link' => 'Passwort vergessen?',
+        'title' => 'Passwort vergessen',
+        'intro' => 'Geben Sie Ihre E-Mail-Adresse ein: Sie erhalten einen Link, um ein neues Passwort zu wählen.',
+        'submit' => 'Link senden',
+        'sent' => 'Falls ein Konto mit dieser Adresse existiert, wurde soeben ein Link gesendet. Prüfen Sie auch den Spam-Ordner.',
+        'back' => 'Zurück zur Anmeldung',
+    ],
+    'reset' => [
+        'title' => 'Neues Passwort',
+        'intro' => 'Hallo :name. Wählen Sie Ihr neues Passwort.',
+        'submit' => 'Passwort speichern',
+        'mail_subject' => 'Neues Passwort für :app',
+        'mail_body' => 'Hallo :name, Sie haben eine Änderung Ihres Passworts für :app angefordert. Wählen Sie es über diesen Link, 7 Tage gültig. Falls Sie nichts angefordert haben, ignorieren Sie diese E-Mail.',
+        'mail_button' => 'Neues Passwort wählen',
+    ],
 ];

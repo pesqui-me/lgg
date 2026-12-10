@@ -25,6 +25,9 @@ final class AcceptInvitationPage extends Component
 
     public string $name = '';
 
+    #[Locked]
+    public bool $reset = false;
+
     public string $password = '';
 
     public string $password_confirmation = '';
@@ -33,6 +36,7 @@ final class AcceptInvitationPage extends Component
     {
         $this->token = $token;
         $this->email = (string) request()->query('email', '');
+        $this->reset = request()->query('oubli') !== null;
         $this->name = (string) Staff::query()->where('email', mb_strtolower($this->email))->value('name');
     }
 
@@ -57,6 +61,6 @@ final class AcceptInvitationPage extends Component
 
     public function render(): View
     {
-        return view('identity::livewire.accept-invitation')->title(Translate::text('identity::auth.invitation.title'));
+        return view('identity::livewire.accept-invitation')->title(Translate::text($this->reset ? 'identity::auth.reset.title' : 'identity::auth.invitation.title'));
     }
 }
