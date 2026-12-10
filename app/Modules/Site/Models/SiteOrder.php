@@ -30,6 +30,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $locale
  * @property string|null $payment_public_id
  * @property CarbonImmutable|null $paid_at
+ * @property CarbonImmutable|null $handled_at
+ * @property int|null $handled_by
  * @property CarbonImmutable $created_at
  */
 final class SiteOrder extends Model
@@ -41,7 +43,7 @@ final class SiteOrder extends Model
 
     protected $fillable = [
         'code', 'branch_id', 'offer_public_id', 'offer_code', 'offer_name', 'amount', 'customer_name',
-        'customer_email', 'customer_phone', 'locale', 'payment_public_id', 'paid_at',
+        'customer_email', 'customer_phone', 'locale', 'payment_public_id', 'paid_at', 'handled_at', 'handled_by',
     ];
 
     /**
@@ -72,6 +74,8 @@ final class SiteOrder extends Model
             'amount_minor' => 'integer',
             'amount' => MoneyCast::class.':amount_minor,currency',
             'paid_at' => 'immutable_datetime',
+            'handled_at' => 'immutable_datetime',
+            'handled_by' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

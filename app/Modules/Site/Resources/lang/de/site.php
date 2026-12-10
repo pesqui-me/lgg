@@ -86,7 +86,9 @@ return [
             'about' => 'Über uns',
         ],
     ],
+    'orders' => ['nav' => 'Online-Verkäufe', 'title' => 'Online-Verkäufe', 'intro' => 'Käufe über die Website. Wenn ein Kunde seinen Code zeigt, bestätigen Sie hier, sobald sein Zugang aktiviert ist.', 'search' => 'Suchen', 'search_hint' => 'Code, Name, Telefon oder E-Mail', 'filter' => 'Filtern', 'filters' => ['paid' => 'Zu empfangen', 'handled' => 'Empfangen', 'pending' => 'Unbezahlt', 'all' => 'Alle'], 'none' => 'Hier keine Online-Verkäufe.', 'status' => ['paid' => 'Bezahlt', 'handled' => 'Kunde empfangen', 'pending' => 'Unbezahlt'], 'mark_handled' => 'Kunde empfangen'],
     'errors' => [
+        'not_paid' => 'Diese Bestellung ist nicht bezahlt.',
         'offer_unavailable' => 'Dieses Angebot wird in diesem Club nicht mehr verkauft.',
         'payment_unavailable' => 'Online-Zahlung ist derzeit nicht verfügbar. Sie können sich am Empfang anmelden.',
         'too_many' => 'Zu viele Versuche. Versuchen Sie es in einer Stunde erneut oder kontaktieren Sie den Club.',

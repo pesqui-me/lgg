@@ -17,10 +17,13 @@ use App\Modules\Payments\Actions\UpdatePaymentProviders;
 use App\Modules\Payments\Data\GatewayStatus;
 use App\Modules\Payments\Enums\Provider;
 use App\Modules\Payments\Models\Payment;
+use App\Modules\Site\Livewire\OrderList;
 use App\Modules\Site\Livewire\Purchase;
 use App\Modules\Site\Livewire\Studio;
 use App\Modules\Site\Mail\OrderReceiptMail;
 use App\Modules\Site\Models\SiteOrder;
+use App\Support\Branches\BranchContext;
+use App\Support\Money\Money;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 
@@ -113,4 +116,38 @@ it('laisse la direction modifier les textes du site, langue par langue', functio
 
     $manager = app(InviteStaff::class)->handle(new NewStaff('Gérant Démo', 'gerant@example.test', Role::Manager, $this->branch->id));
     $this->actingAs($manager)->get(route('site.studio'))->assertForbidden();
+});
+
+it('montre les ventes en ligne à l\'accueil de la succursale et confirme le client reçu', function (): void {
+    app(UpdatePaymentProviders::class)->handle(['fedapay' => true]);
+    $other = app(CreateBranch::class)->handle(new NewBranch('FDS', 'Club Démo Fidjrossè', 'Africa/Porto-Novo'));
+    app(SetOfferPrice::class)->handle($this->offer, $other->id, '12000');
+
+    $paid = SiteOrder::query()->create([
+        'code' => 'ABC234', 'branch_id' => $this->branch->id, 'offer_public_id' => $this->offer->public_id, 'offer_code' => 'MENSUEL',
+        'offer_name' => 'Mensuel', 'amount' => Money::of(15000, 'XOF'), 'customer_name' => 'Client Démo',
+        'customer_email' => 'client@example.test', 'customer_phone' => '0100000000', 'locale' => 'fr', 'paid_at' => now(),
+    ]);
+    SiteOrder::query()->create([
+        'code' => 'XYZ789', 'branch_id' => $other->id, 'offer_public_id' => $this->offer->public_id, 'offer_code' => 'MENSUEL',
+        'offer_name' => 'Mensuel', 'amount' => Money::of(12000, 'XOF'), 'customer_name' => 'Autre Client',
+        'customer_email' => 'autre@example.test', 'customer_phone' => '0200000000', 'locale' => 'fr', 'paid_at' => now(),
+    ]);
+
+    $reception = app(InviteStaff::class)->handle(new NewStaff('Accueil Démo', 'accueil@example.test', Role::Reception, $this->branch->id));
+    $coach = app(InviteStaff::class)->handle(new NewStaff('Coach Démo', 'coach@example.test', Role::Coach, $this->branch->id));
+    $this->actingAs($coach)->get(route('site.orders'))->assertForbidden();
+
+    app(BranchContext::class)->set($this->branch->id);
+    Livewire::actingAs($reception)->test(OrderList::class)
+        ->assertSee('ABC234')
+        ->assertDontSee('XYZ789')
+        ->set('search', 'abc234')
+        ->assertSee('Client Démo')
+        ->call('markHandled', $paid->public_id)
+        ->assertDontSee('ABC234')
+        ->set('filter', 'handled')
+        ->assertSee('ABC234');
+
+    expect($paid->refresh()->handled_at)->not->toBeNull()->and($paid->handled_by)->toBe($reception->id);
 });

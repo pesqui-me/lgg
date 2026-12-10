@@ -7,6 +7,7 @@ namespace App\Modules\Site;
 use App\Modules\Payments\Events\PaymentSucceeded;
 use App\Modules\Site\Http\SetSiteLocale;
 use App\Modules\Site\Listeners\MarkOrderPaidOnPayment;
+use App\Modules\Site\Livewire\OrderList;
 use App\Modules\Site\Livewire\Purchase;
 use App\Modules\Site\Livewire\Studio;
 use App\Modules\Site\Queries\SiteTexts;
@@ -30,6 +31,7 @@ final class SiteServiceProvider extends ServiceProvider
 
         Livewire::addComponent(name: 'site.purchase', class: Purchase::class);
         Livewire::addComponent(name: 'site.studio', class: Studio::class);
+        Livewire::addComponent(name: 'site.orders', class: OrderList::class);
         // La langue choisie sur le site suit le client dans les requêtes Livewire.
         Livewire::addPersistentMiddleware([SetSiteLocale::class]);
 

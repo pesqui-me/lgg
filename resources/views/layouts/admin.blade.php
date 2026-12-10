@@ -46,6 +46,9 @@
                 @if (\Illuminate\Support\Facades\Gate::any(['catalog.manage_offers', 'catalog.manage_branch_prices']))
                     <li><a href="{{ route('catalog.offers') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('catalog.*')])>{{ __('catalog::catalog.nav') }}</a></li>
                 @endif
+                @can('site.view_orders')
+                    <li><a href="{{ route('site.orders') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('site.orders')])>{{ __('site::site.orders.nav') }}</a></li>
+                @endcan
                 @can('site.manage')
                     <li><a href="{{ route('site.studio') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('site.studio')])>{{ __('site::site.studio.nav') }}</a></li>
                 @endcan

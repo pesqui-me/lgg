@@ -63,7 +63,7 @@
                     <li wire:key="payment-{{ $p->public_id }}" class="grid gap-1 px-4 py-3 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6">
                         <div class="min-w-0">
                             <p class="truncate font-medium">{{ $p->description }}</p>
-                            <p class="text-sm text-ink-muted">{{ $p->created_at->format('d/m/Y H:i') }} · {{ $p->provider?->label() ?? '—' }}@if ($p->customer['name'] ?? null) · {{ $p->customer['name'] }}@endif</p>
+                            <p class="text-sm text-ink-muted">{{ $p->created_at->setTimezone($timezone)->format('d/m/Y H:i') }} · {{ $p->provider?->label() ?? '—' }}@if ($p->customer['name'] ?? null) · {{ $p->customer['name'] }}@endif</p>
                         </div>
                         <div class="flex items-center gap-3 sm:justify-end">
                             <span class="font-semibold tabular-nums">{{ $p->amount->format($locale) }}</span>
