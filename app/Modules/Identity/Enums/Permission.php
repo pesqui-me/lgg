@@ -22,4 +22,5 @@ enum Permission: string
     case CatalogManageOffers = 'catalog.manage_offers';
     case CatalogManageBranchPrices = 'catalog.manage_branch_prices';
     case PaymentsManageProviders = 'payments.manage_providers';
+    case SiteManage = 'site.manage';
 }

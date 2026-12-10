@@ -11,6 +11,7 @@ final readonly class Brand
 {
     /**
      * @param  array<string, string>  $palette  variables CSS --ng-brand* dérivées de la couleur
+     * @param  array<string, string>  $nightPalette  les mêmes pour le thème nuit (site public)
      */
     public function __construct(
         public string $name,
@@ -19,16 +20,27 @@ final readonly class Brand
         public array $palette,
         public string $contactEmail,
         public string $contactPhone,
+        public array $nightPalette = [],
     ) {}
 
-    /** Bloc CSS qui remplace la couleur de marque du thème clair. */
+    /** Bloc CSS qui remplace la couleur de marque des thèmes clair et nuit. */
     public function css(): string
     {
+        $css = ":root:not([data-theme='night']){".self::vars($this->palette).'}';
+
+        return $this->nightPalette === [] ? $css : $css."[data-theme='night']{".self::vars($this->nightPalette).'}';
+    }
+
+    /**
+     * @param  array<string, string>  $palette
+     */
+    private static function vars(array $palette): string
+    {
         $vars = '';
-        foreach ($this->palette as $name => $value) {
+        foreach ($palette as $name => $value) {
             $vars .= $name.':'.$value.';';
         }
 
-        return ":root:not([data-theme='night']){".$vars.'}';
+        return $vars;
     }
 }

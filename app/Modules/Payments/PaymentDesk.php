@@ -7,6 +7,7 @@ namespace App\Modules\Payments;
 use App\Modules\Payments\Actions\StartPayment;
 use App\Modules\Payments\Contracts\Payments;
 use App\Modules\Payments\Data\NewPayment;
+use App\Modules\Payments\Data\StartedPayment;
 use App\Modules\Payments\Queries\ProviderDirectory;
 
 final readonly class PaymentDesk implements Payments
@@ -21,8 +22,15 @@ final readonly class PaymentDesk implements Payments
         return $this->providers->usable($currency) !== [];
     }
 
-    public function start(NewPayment $request): string
+    public function start(NewPayment $request): StartedPayment
     {
-        return route('payments.checkout', $this->start->handle($request));
+        $payment = $this->start->handle($request);
+
+        return new StartedPayment($payment->public_id, $this->checkoutUrl($payment->public_id));
+    }
+
+    public function checkoutUrl(string $publicId): string
+    {
+        return route('payments.checkout', ['payment' => $publicId]);
     }
 }

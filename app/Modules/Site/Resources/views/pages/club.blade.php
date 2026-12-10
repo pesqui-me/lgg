@@ -1,0 +1,30 @@
+@extends('site::layout', ['title' => $club->name])
+
+@section('content')
+    <section class="border-b border-line">
+        <div class="mx-auto grid max-w-6xl gap-3 px-4 py-14 sm:px-6">
+            <a href="{{ route('home') }}#clubs" class="text-sm font-semibold text-ink-muted hover:text-brand">← {{ __('site::site.nav.clubs') }}</a>
+            <h1 class="text-5xl font-black uppercase italic ng-condensed sm:text-6xl">{{ $club->name }}</h1>
+            <div class="flex flex-wrap gap-x-6 gap-y-1 text-ink-muted">
+                @if ($club->address || $club->city)
+                    <span>{{ collect([$club->address, $club->city])->filter()->implode(', ') }}</span>
+                @endif
+                @if ($club->phone)
+                    <a href="tel:{{ preg_replace('/[^0-9+]/', '', $club->phone) }}" class="hover:text-brand">{{ $club->phone }}</a>
+                @endif
+            </div>
+        </div>
+    </section>
+
+    <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6">
+        <h2 class="text-3xl font-black uppercase italic ng-condensed">{{ __('site::site.club.offers_title') }}</h2>
+        @if ($offers === [])
+            <p class="mt-4 text-ink-muted">{{ __('site::site.home.no_offer') }}</p>
+        @else
+            @unless ($canBuy)
+                <p class="mt-2 text-ink-muted">{{ __('site::site.club.buy_at_desk') }}</p>
+            @endunless
+            @include('site::partials.offers', ['offers' => $offers, 'club' => $club, 'canBuy' => $canBuy])
+        @endif
+    </section>
+@endsection

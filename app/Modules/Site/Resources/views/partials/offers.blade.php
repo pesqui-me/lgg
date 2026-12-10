@@ -1,0 +1,24 @@
+@php use App\Modules\Catalog\Presenters\OfferTerms; @endphp
+<ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    @foreach ($offers as $offer)
+        <li class="flex min-w-0 flex-col gap-4 rounded-md border border-line bg-surface p-6">
+            <div>
+                <p class="text-sm font-bold uppercase tracking-wide text-brand">{{ OfferTerms::kind($offer->kind) }}</p>
+                <h3 class="mt-1 text-2xl font-black uppercase italic ng-condensed">{{ $offer->name }}</h3>
+                <p class="mt-1 text-ink-muted">{{ OfferTerms::describe($offer->kind, $offer->durationValue, $offer->durationUnit, $offer->sessions) }}</p>
+                @if ($offer->allBranchesAccess)
+                    <p class="mt-1 text-sm text-ink-muted">{{ __('site::site.offer.all_clubs') }}</p>
+                @endif
+            </div>
+            @if ($offer->description !== '')
+                <p class="text-sm text-ink-muted">{{ $offer->description }}</p>
+            @endif
+            <div class="mt-auto flex flex-wrap items-end justify-between gap-3">
+                <p class="text-3xl font-black tabular-nums">{{ $offer->price->format($locale) }}</p>
+                @if ($canBuy)
+                    <a href="{{ route('site.purchase', ['club' => strtolower($club->code), 'offer' => $offer->publicId]) }}" class="inline-flex h-11 items-center rounded-sm bg-brand px-5 font-bold uppercase tracking-wide text-on-brand hover:bg-brand-strong">{{ __('site::site.offer.buy') }}</a>
+                @endif
+            </div>
+        </li>
+    @endforeach
+</ul>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Organization\Queries;
 
 use App\Modules\Organization\Contracts\Branches;
+use App\Modules\Organization\Data\BranchCard;
 use App\Modules\Organization\Models\Branch;
 
 final readonly class BranchDirectory implements Branches
@@ -34,5 +35,22 @@ final readonly class BranchDirectory implements Branches
         }
 
         return $names;
+    }
+
+    public function directory(): array
+    {
+        return array_values(Branch::query()->orderBy('name')->get()->map($this->card(...))->all());
+    }
+
+    public function findByCode(string $code): ?BranchCard
+    {
+        $branch = Branch::query()->where('code', strtoupper(trim($code)))->first();
+
+        return $branch === null ? null : $this->card($branch);
+    }
+
+    private function card(Branch $branch): BranchCard
+    {
+        return new BranchCard($branch->id, $branch->code, $branch->name, $branch->city, $branch->address, $branch->phone, $branch->timezone);
     }
 }
