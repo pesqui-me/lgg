@@ -19,4 +19,6 @@ enum Permission: string
     case IdentityManageBranchStaff = 'identity.manage_branch_staff';
     case NotificationsManageRules = 'notifications.manage_rules';
     case NotificationsManageBranchRules = 'notifications.manage_branch_rules';
+    case CatalogManageOffers = 'catalog.manage_offers';
+    case CatalogManageBranchPrices = 'catalog.manage_branch_prices';
 }

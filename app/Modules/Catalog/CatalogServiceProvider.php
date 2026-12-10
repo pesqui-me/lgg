@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Catalog;
+
+use App\Modules\Catalog\Contracts\Offers;
+use App\Modules\Catalog\Events\OfferPriceChanged;
+use App\Modules\Catalog\Livewire\OfferForm;
+use App\Modules\Catalog\Livewire\OfferList;
+use App\Modules\Catalog\Queries\OfferDirectory;
+use App\Support\Notifications\Channel;
+use App\Support\Notifications\EventDefinition;
+use App\Support\Notifications\NotificationCatalog;
+use App\Support\Notifications\Recipient;
+use App\Support\Notifications\Rule;
+use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
+
+final class CatalogServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(Offers::class, OfferDirectory::class);
+    }
+
+    public function boot(NotificationCatalog $catalog): void
+    {
+        $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
+        $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'catalog');
+        $this->loadViewsFrom(__DIR__.'/Resources/views', 'catalog');
+        $this->loadRoutesFrom(__DIR__.'/routes/web.php');
+
+        Livewire::addComponent(name: 'catalog.offer-list', class: OfferList::class);
+        Livewire::addComponent(name: 'catalog.offer-form', class: OfferForm::class);
+
+        $catalog->declare(
+            new EventDefinition('catalog.price_changed', OfferPriceChanged::class, 'catalog', ['code', 'name', 'price', 'previous'], defaultRules: [
+                // La direction voit chaque changement de tarif, quelle que soit la succursale.
+                new Rule(
+                    'catalog.price_changed.direction',
+                    'catalog.price_changed',
+                    [Recipient::role('owner'), Recipient::role('director')],
+                    [Channel::InApp],
+                    allBranches: true,
+                ),
+            ]),
+        );
+    }
+}
