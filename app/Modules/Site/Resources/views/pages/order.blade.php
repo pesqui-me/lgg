@@ -1,0 +1,30 @@
+@extends('site::layout', ['title' => __('site::site.order.title')])
+
+@section('content')
+    <section class="mx-auto grid max-w-xl gap-6 px-4 py-16 sm:px-6">
+        @if ($order->isPaid())
+            <div class="grid gap-3 rounded-md border border-line bg-surface p-6 text-center sm:p-10">
+                <p class="text-sm font-bold uppercase tracking-wide text-success">{{ __('site::site.order.paid') }}</p>
+                <h1 class="text-4xl font-black uppercase italic ng-condensed">{{ __('site::site.order.thanks', ['name' => $order->customer_name]) }}</h1>
+                <p class="text-ink-muted">{{ __('site::site.order.code_label') }}</p>
+                <p class="font-mono text-4xl font-bold tracking-[0.3em] text-brand">{{ $order->code }}</p>
+                <p class="text-ink-muted">{{ __('site::site.order.next', ['club' => $club?->name ?? '']) }}</p>
+                <p class="text-sm text-ink-muted">{{ __('site::site.order.email_sent', ['email' => $order->customer_email]) }}</p>
+            </div>
+        @else
+            <div class="grid gap-3 rounded-md border border-line bg-surface p-6 text-center sm:p-10">
+                <p class="text-sm font-bold uppercase tracking-wide text-warning">{{ __('site::site.order.pending') }}</p>
+                <h1 class="text-3xl font-black uppercase italic ng-condensed">{{ __('site::site.order.pending_title') }}</h1>
+                <p class="text-ink-muted">{{ __('site::site.order.pending_hint') }}</p>
+                @if ($payUrl)
+                    <a href="{{ $payUrl }}" class="mx-auto mt-2 inline-flex h-12 items-center rounded-sm bg-brand px-6 font-bold uppercase tracking-wide text-on-brand hover:bg-brand-strong">{{ __('site::site.order.pay') }}</a>
+                @endif
+            </div>
+        @endif
+        <dl class="grid gap-2 rounded-md border border-line p-6 text-sm">
+            <div class="flex justify-between gap-4"><dt class="text-ink-muted">{{ __('site::site.order.offer') }}</dt><dd class="text-right font-semibold">{{ $order->offer_name }}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-ink-muted">{{ __('site::site.order.club') }}</dt><dd class="text-right font-semibold">{{ $club?->name }}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-ink-muted">{{ __('site::site.order.amount') }}</dt><dd class="text-right font-semibold tabular-nums">{{ $order->amount->format($locale) }}</dd></div>
+        </dl>
+    </section>
+@endsection

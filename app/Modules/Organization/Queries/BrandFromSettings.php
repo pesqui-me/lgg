@@ -34,6 +34,7 @@ final class BrandFromSettings implements Branding
             self::palette($color),
             (string) $this->settings->get('organization.contact_email'),
             (string) $this->settings->get('organization.contact_phone'),
+            self::nightPalette($color),
         );
     }
 
@@ -55,6 +56,38 @@ final class BrandFromSettings implements Branding
             '--ng-brand-ink' => self::mix([$r, $g, $b], [0, 0, 0], 0.4),
             '--ng-brand-soft' => self::mix([$r, $g, $b], [255, 255, 255], 0.84),
         ];
+    }
+
+    /**
+     * Palette du thème nuit (site public) : la couleur est éclaircie si elle manque de
+     * contraste sur fond sombre.
+     *
+     * @return array<string, string>
+     */
+    public static function nightPalette(string $hex): array
+    {
+        $rgb = self::rgb($hex);
+        $base = self::luminance($rgb) < 0.18 ? self::rgb(self::mix($rgb, [255, 255, 255], 0.35)) : $rgb;
+
+        return [
+            '--ng-brand' => self::mix($base, $base, 0.0),
+            '--ng-brand-strong' => self::mix($base, [255, 255, 255], 0.2),
+            '--ng-on-brand' => self::luminance($base) > 0.179 ? '#1d1d1b' : '#ffffff',
+            '--ng-brand-ink' => self::mix($base, [255, 255, 255], 0.3),
+            '--ng-brand-soft' => self::mix($base, [14, 14, 13], 0.78),
+        ];
+    }
+
+    /**
+     * Luminance relative (WCAG).
+     *
+     * @param  array{int, int, int}  $rgb
+     */
+    private static function luminance(array $rgb): float
+    {
+        $lin = fn (int $c): float => ($v = $c / 255) <= 0.03928 ? $v / 12.92 : (($v + 0.055) / 1.055) ** 2.4;
+
+        return 0.2126 * $lin($rgb[0]) + 0.7152 * $lin($rgb[1]) + 0.0722 * $lin($rgb[2]);
     }
 
     /**

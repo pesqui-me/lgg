@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Organization\Contracts;
 
+use App\Modules\Organization\Data\BranchCard;
+
 /**
  * Ce que les autres modules ont le droit de savoir des succursales.
  */
@@ -29,4 +31,14 @@ interface Branches
      * @return array<int, string>
      */
     public function names(?array $ids = null): array;
+
+    /**
+     * Succursales actives avec leurs coordonnées, par nom.
+     *
+     * @return list<BranchCard>
+     */
+    public function directory(): array;
+
+    /** Une succursale active par son code (insensible à la casse). */
+    public function findByCode(string $code): ?BranchCard;
 }

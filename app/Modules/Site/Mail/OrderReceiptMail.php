@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Site\Mail;
+
+use App\Modules\Organization\Contracts\Branches;
+use App\Modules\Organization\Contracts\Branding;
+use App\Modules\Site\Models\SiteOrder;
+use App\Support\I18n\Translate;
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+
+/**
+ * Reçu envoyé au client après le paiement en ligne.
+ */
+final class OrderReceiptMail extends Mailable
+{
+    public function __construct(public readonly SiteOrder $order) {}
+
+    public function envelope(): Envelope
+    {
+        return new Envelope(subject: Translate::text('site::site.receipt.subject', [
+            'brand' => app(Branding::class)->current()->name,
+            'code' => $this->order->code,
+        ]));
+    }
+
+    public function content(): Content
+    {
+        $branch = app(Branches::class)->directory();
+        $card = collect($branch)->firstWhere('id', $this->order->branch_id);
+
+        return new Content(markdown: 'site::mail.receipt', with: [
+            'order' => $this->order,
+            'branch' => $card,
+            'brandName' => app(Branding::class)->current()->name,
+            'amount' => $this->order->amount->format($this->order->locale),
+            'url' => route('site.order', $this->order),
+        ]);
+    }
+}

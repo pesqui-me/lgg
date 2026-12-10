@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Site\Http;
+
+use App\Modules\Catalog\Contracts\Offers;
+use App\Modules\Organization\Contracts\Branches;
+use App\Modules\Organization\Contracts\Settings;
+use App\Modules\Payments\Contracts\Payments;
+use App\Modules\Site\Models\SiteOrder;
+use App\Modules\Site\Queries\SiteTexts;
+use Illuminate\Contracts\View\View;
+
+/**
+ * Pages publiques : accueil, page d'un club, suivi d'une commande.
+ */
+final class SiteController
+{
+    public function home(Branches $branches, SiteTexts $texts, Offers $offers): View
+    {
+        $clubs = $branches->directory();
+        $locale = app()->getLocale();
+
+        // Offres mises en avant : celles du premier club, l'accueil renvoie vers chaque club.
+        $featured = $clubs === [] ? [] : array_slice($offers->publicForBranch($clubs[0]->id, $locale), 0, 3);
+
+        return view('site::pages.home', [
+            'texts' => $texts,
+            'clubs' => $clubs,
+            'featured' => $featured,
+            'featuredClub' => $clubs[0] ?? null,
+            'locale' => $locale,
+        ]);
+    }
+
+    public function club(string $code, Branches $branches, Offers $offers, Payments $payments, Settings $settings): View
+    {
+        $club = $branches->findByCode($code);
+        abort_if($club === null, 404);
+        $locale = app()->getLocale();
+
+        return view('site::pages.club', [
+            'club' => $club,
+            'offers' => $offers->publicForBranch($club->id, $locale),
+            'canBuy' => $payments->isAvailable((string) $settings->get('organization.currency', $club->id)),
+            'locale' => $locale,
+        ]);
+    }
+
+    public function order(SiteOrder $order, Branches $branches, Payments $payments): View
+    {
+        return view('site::pages.order', [
+            'order' => $order,
+            'payUrl' => ! $order->isPaid() && $order->payment_public_id !== null ? $payments->checkoutUrl($order->payment_public_id) : null,
+            'club' => collect($branches->directory())->firstWhere('id', $order->branch_id),
+            'locale' => app()->getLocale(),
+        ]);
+    }
+}

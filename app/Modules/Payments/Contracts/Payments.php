@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payments\Contracts;
 
 use App\Modules\Payments\Data\NewPayment;
+use App\Modules\Payments\Data\StartedPayment;
 use App\Modules\Payments\Exceptions\PaymentRefused;
 
 /**
@@ -17,9 +18,12 @@ interface Payments
     public function isAvailable(string $currency): bool;
 
     /**
-     * Ouvre la demande et renvoie l'adresse de la page de paiement du client.
+     * Ouvre la demande ; le client est ensuite envoyé sur sa page de paiement.
      *
      * @throws PaymentRefused
      */
-    public function start(NewPayment $request): string;
+    public function start(NewPayment $request): StartedPayment;
+
+    /** Adresse de la page de paiement d'une demande. */
+    public function checkoutUrl(string $publicId): string;
 }

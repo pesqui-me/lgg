@@ -8,6 +8,7 @@ use App\Modules\Licensing\LicensingServiceProvider;
 use App\Modules\Notifications\NotificationsServiceProvider;
 use App\Modules\Organization\OrganizationServiceProvider;
 use App\Modules\Payments\PaymentsServiceProvider;
+use App\Modules\Site\SiteServiceProvider;
 use App\Providers\AppServiceProvider;
 
 return [
@@ -18,4 +19,5 @@ return [
     NotificationsServiceProvider::class,
     CatalogServiceProvider::class,
     PaymentsServiceProvider::class,
+    SiteServiceProvider::class,
 ];
