@@ -44,13 +44,19 @@ enum Role: string
                 Permission::NotificationsManageBranchRules,
                 Permission::CatalogManageBranchPrices,
                 Permission::SiteViewOrders,
+                Permission::ClientsView,
+                Permission::ClientsManage,
+                Permission::ClientsMerge,
             ],
             self::Cashier, self::Reception => [
                 Permission::OrganizationViewBranch,
                 Permission::SiteViewOrders,
+                Permission::ClientsView,
+                Permission::ClientsManage,
             ],
             self::Coach => [
                 Permission::OrganizationViewBranch,
+                Permission::ClientsView,
             ],
         };
     }

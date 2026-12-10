@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Catalog\CatalogServiceProvider;
+use App\Modules\Clients\ClientsServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Licensing\LicensingServiceProvider;
 use App\Modules\Notifications\NotificationsServiceProvider;
@@ -18,6 +19,7 @@ return [
     IdentityServiceProvider::class,
     NotificationsServiceProvider::class,
     CatalogServiceProvider::class,
+    ClientsServiceProvider::class,
     PaymentsServiceProvider::class,
     SiteServiceProvider::class,
 ];

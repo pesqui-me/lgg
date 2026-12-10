@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Clients\Actions;
+
+use App\Modules\Clients\Data\ClientInput;
+use App\Modules\Clients\Exceptions\ClientRefused;
+use App\Modules\Clients\Exceptions\PossibleDuplicates;
+use App\Modules\Clients\Models\Person;
+use App\Modules\Clients\Queries\DuplicateFinder;
+use App\Modules\Organization\Contracts\Branches;
+use App\Modules\Organization\Contracts\Settings;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Crée une fiche client et lui donne son code (préfixe réglable + numéro sur 6 chiffres).
+ * Refuse si une fiche ressemble déjà beaucoup, sauf confirmation explicite.
+ */
+final readonly class RegisterClient
+{
+    public function __construct(
+        private NormalizeClient $normalize,
+        private DuplicateFinder $duplicates,
+        private Branches $branches,
+        private Settings $settings,
+    ) {}
+
+    public function handle(ClientInput $input, ?int $by = null, bool $confirmedNotDuplicate = false): Person
+    {
+        $data = $this->normalize->handle($input);
+        if ($input->homeBranchId !== null && ! $this->branches->exists($input->homeBranchId)) {
+            throw ClientRefused::because('unknown_branch');
+        }
+
+        if (! $confirmedNotDuplicate) {
+            $matches = $this->duplicates->find($data['first_name'], $data['last_name'], $data['phone'], $data['email'], $data['birth_date']);
+            if ($matches->isNotEmpty()) {
+                throw new PossibleDuplicates($matches);
+            }
+        }
+
+        $prefix = mb_strtoupper(trim((string) $this->settings->get('clients.code_prefix')));
+
+        return DB::transaction(function () use ($data, $by, $prefix): Person {
+            $person = Person::query()->create($data + ['created_by' => $by]);
+            $person->code = $prefix.str_pad((string) $person->id, 6, '0', STR_PAD_LEFT);
+            $person->save();
+
+            return $person;
+        });
+    }
+}
