@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'module' => 'Personnel',
     'identity' => [
         'staff_invited' => [
             'label' => 'Mot d\'accueil à la création de mon compte',

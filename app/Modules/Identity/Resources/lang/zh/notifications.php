@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'module' => '员工',
     'identity' => [
         'staff_invited' => [
             'label' => '账户创建时的欢迎消息',
