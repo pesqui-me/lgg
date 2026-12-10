@@ -91,6 +91,24 @@ fois : les membres suivants sont invités depuis l'application.
 Lien perdu ou e-mail non reçu : `/opt/php8.4/bin/php artisan identity:password-link adresse@exemple.com`
 affiche un nouveau lien (l'ancien ne marche plus).
 
+## 5 bis bis. Clé de licence
+
+La licence se génère sur le poste de l'éditeur, jamais sur un serveur client, avec
+`tools/licence/nogym-licence.php` (PHP 8.3+ avec sodium) :
+
+```bash
+# Une seule fois : paire de clés de l'éditeur (la clé privée reste dans ~/.nogym, chmod 600)
+php tools/licence/nogym-licence.php keygen ~/.nogym
+# Pour chaque installation
+php tools/licence/nogym-licence.php sign --secret ~/.nogym/editeur.secret \
+  --installation letsgogym-prod --domain letsgogyms.com --branches 2 \
+  --expires 2027-12-31 --modules online_payments
+```
+
+Les trois lignes affichées (`LICENCE_PUBLIC_KEY`, `LICENCE_INSTALLATION_ID`, `LICENCE_KEY`) vont dans
+`shared/.env`, puis `artisan optimize`. Perdre la clé privée oblige à refaire toutes les licences :
+en garder une copie hors ligne.
+
 ## 5 ter. Paiement en ligne (FedaPay, KkiaPay)
 
 Le paiement en ligne doit figurer dans la licence (module `online_payments`). Chaque fournisseur
