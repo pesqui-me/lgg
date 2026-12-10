@@ -9,6 +9,7 @@ use App\Modules\Identity\Enums\Role;
 use App\Modules\Identity\Http\Middleware\SetBranchContext;
 use App\Modules\Identity\Livewire\AcceptInvitationPage;
 use App\Modules\Identity\Livewire\BranchSwitcher;
+use App\Modules\Identity\Livewire\ForgotPassword;
 use App\Modules\Identity\Livewire\Login;
 use App\Modules\Identity\Mail\InvitationMail;
 use App\Modules\Identity\Models\Staff;
@@ -145,4 +146,26 @@ it('déconnecte un compte suspendu à la requête suivante', function (): void {
 it('déconnecte sur demande', function (): void {
     $this->actingAs($this->owner)->post('/deconnexion')->assertRedirect('/connexion');
     $this->assertGuest();
+});
+
+it('envoie un lien « mot de passe oublié » sans dire si le compte existe', function (): void {
+    Livewire::test(ForgotPassword::class)->set('email', 'Owner@example.test')->call('send')->assertSet('sent', true);
+    Mail::assertSent(InvitationMail::class, fn (InvitationMail $mail): bool => $mail->reset && $mail->hasTo('owner@example.test') && str_contains($mail->url, 'oubli=1'));
+
+    Mail::fake();
+    Livewire::test(ForgotPassword::class)->set('email', 'inconnu@example.test')->call('send')->assertSet('sent', true);
+    Mail::assertNothingSent();
+});
+
+it('limite les demandes de lien à 3 par heure', function (): void {
+    $component = Livewire::test(ForgotPassword::class)->set('email', 'owner@example.test');
+    foreach (range(1, 3) as $ignored) {
+        $component->call('send')->assertHasNoErrors();
+    }
+    $component->call('send')->assertHasErrors('email');
+});
+
+it('affiche la page « mot de passe oublié » et le lien depuis la connexion', function (): void {
+    $this->get('/connexion')->assertSee(route('password.request'));
+    $this->get('/mot-de-passe-oublie')->assertOk()->assertSee(__('identity::auth.forgot.title'));
 });

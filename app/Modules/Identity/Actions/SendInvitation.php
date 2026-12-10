@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Password;
  */
 final readonly class SendInvitation
 {
-    public function handle(Staff $staff, bool $sendMail = true): ?string
+    public function handle(Staff $staff, bool $sendMail = true, bool $reset = false): ?string
     {
         if ($staff->isSuspended()) {
             return null;
@@ -29,12 +29,12 @@ final readonly class SendInvitation
         }
 
         $token = $broker->createToken($staff);
-        $url = route('invitation.show', ['token' => $token, 'email' => $staff->email]);
+        $url = route('invitation.show', ['token' => $token, 'email' => $staff->email, ...($reset ? ['oubli' => 1] : [])]);
 
         if ($sendMail) {
             Mail::to($staff->email, $staff->name)
                 ->locale($staff->locale ?? (string) config('app.locale'))
-                ->send(new InvitationMail($staff->name, $url));
+                ->send(new InvitationMail($staff->name, $url, $reset));
         }
 
         return $url;

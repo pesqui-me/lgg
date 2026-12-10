@@ -14,11 +14,17 @@ final class InvitationMail extends Mailable
     public function __construct(
         public readonly string $name,
         public readonly string $url,
+        public readonly bool $reset = false,
     ) {}
+
+    private function key(string $name): string
+    {
+        return 'identity::auth.'.($this->reset ? 'reset' : 'invitation').'.'.$name;
+    }
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: Translate::text('identity::auth.invitation.mail_subject', ['app' => (string) config('app.name')]));
+        return new Envelope(subject: Translate::text($this->key('mail_subject'), ['app' => (string) config('app.name')]));
     }
 
     public function content(): Content
@@ -27,8 +33,8 @@ final class InvitationMail extends Mailable
             view: 'identity::mail.invitation',
             text: 'identity::mail.invitation-text',
             with: [
-                'body' => Translate::text('identity::auth.invitation.mail_body', ['name' => $this->name, 'app' => (string) config('app.name')]),
-                'button' => Translate::text('identity::auth.invitation.mail_button'),
+                'body' => Translate::text($this->key('mail_body'), ['name' => $this->name, 'app' => (string) config('app.name')]),
+                'button' => Translate::text($this->key('mail_button')),
                 'url' => $this->url,
             ],
         );

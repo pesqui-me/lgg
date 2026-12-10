@@ -28,4 +28,20 @@ return [
         'label' => 'Succursale',
         'all' => 'Toutes les succursales',
     ],
+    'forgot' => [
+        'link' => 'Mot de passe oublié ?',
+        'title' => 'Mot de passe oublié',
+        'intro' => 'Indiquez votre adresse e-mail : vous recevrez un lien pour choisir un nouveau mot de passe.',
+        'submit' => 'Envoyer le lien',
+        'sent' => 'Si un compte existe avec cette adresse, un lien vient de partir. Pensez à regarder dans les indésirables.',
+        'back' => 'Retour à la connexion',
+    ],
+    'reset' => [
+        'title' => 'Nouveau mot de passe',
+        'intro' => 'Bonjour :name. Choisissez votre nouveau mot de passe.',
+        'submit' => 'Enregistrer le mot de passe',
+        'mail_subject' => 'Nouveau mot de passe pour :app',
+        'mail_body' => 'Bonjour :name, vous avez demandé à changer votre mot de passe sur :app. Choisissez-le avec ce lien, valable 7 jours. Si vous n\'avez rien demandé, ignorez cet e-mail.',
+        'mail_button' => 'Choisir un nouveau mot de passe',
+    ],
 ];
