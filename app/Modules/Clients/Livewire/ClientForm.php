@@ -14,6 +14,7 @@ use App\Modules\Clients\Enums\Gender;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Clients\Exceptions\PossibleDuplicates;
 use App\Modules\Clients\Models\Person;
+use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
 use App\Support\I18n\Translate;
@@ -182,7 +183,7 @@ final class ClientForm extends Component
         $this->redirect(route('clients.show', (string) $this->publicId), navigate: true);
     }
 
-    public function render(Branches $branches): View
+    public function render(Branches $branches, ClientPanels $panels): View
     {
         $person = $this->publicId !== null ? Person::withTrashed()->where('public_id', $this->publicId)->first() : null;
 
@@ -192,6 +193,7 @@ final class ClientForm extends Component
             'genders' => Gender::cases(),
             'canManage' => Gate::allows('clients.manage'),
             'canMerge' => Gate::allows('clients.merge'),
+            'panels' => array_keys(array_filter($panels->all(), fn (string $permission): bool => Gate::allows($permission))),
         ])->title($person !== null ? $person->fullName() : Translate::text('clients::clients.form.new'));
     }
 

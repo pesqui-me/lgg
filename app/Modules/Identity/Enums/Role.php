@@ -47,16 +47,23 @@ enum Role: string
                 Permission::ClientsView,
                 Permission::ClientsManage,
                 Permission::ClientsMerge,
+                Permission::EntitlementsView,
+                Permission::EntitlementsGrant,
+                Permission::EntitlementsPause,
+                Permission::EntitlementsCancel,
             ],
             self::Cashier, self::Reception => [
                 Permission::OrganizationViewBranch,
                 Permission::SiteViewOrders,
                 Permission::ClientsView,
                 Permission::ClientsManage,
+                Permission::EntitlementsView,
+                Permission::EntitlementsPause,
             ],
             self::Coach => [
                 Permission::OrganizationViewBranch,
                 Permission::ClientsView,
+                Permission::EntitlementsView,
             ],
         };
     }

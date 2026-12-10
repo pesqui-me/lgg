@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Entitlements;
+
+use App\Modules\Clients\Events\ClientsMerged;
+use App\Modules\Clients\Support\ClientPanels;
+use App\Modules\Entitlements\Listeners\MoveEntitlementsOnMerge;
+use App\Modules\Entitlements\Livewire\ClientEntitlements;
+use App\Modules\Organization\Data\SettingDefinition;
+use App\Modules\Organization\Enums\SettingScope;
+use App\Modules\Organization\Enums\SettingType;
+use App\Modules\Organization\SettingsRegistry;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
+
+final class EntitlementsServiceProvider extends ServiceProvider
+{
+    public function boot(SettingsRegistry $registry, ClientPanels $panels): void
+    {
+        $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
+        $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'entitlements');
+        $this->loadViewsFrom(__DIR__.'/Resources/views', 'entitlements');
+
+        Livewire::addComponent(name: 'entitlements.client', class: ClientEntitlements::class);
+        $panels->add('entitlements.client', 'entitlements.view');
+
+        // Règles de pause, propres à chaque succursale si besoin.
+        $registry->declare(new SettingDefinition('entitlements.pause_min_days', SettingType::Integer, 7, SettingScope::Branch, 1, 365));
+        $registry->declare(new SettingDefinition('entitlements.pause_max_days', SettingType::Integer, 30, SettingScope::Branch, 0, 365));
+
+        Event::listen(ClientsMerged::class, MoveEntitlementsOnMerge::class);
+    }
+}
