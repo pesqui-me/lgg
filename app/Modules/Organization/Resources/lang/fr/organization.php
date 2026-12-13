@@ -23,6 +23,7 @@ return [
         'branch_licence_limit' => 'Votre licence permet :max succursale(s). Contactez l\'éditeur pour en ajouter.',
     ],
     'profile' => [
+        'nav_description' => 'Nom, logo, couleur et coordonnées de l\'entreprise.',
         'title' => 'Organisation',
         'intro' => 'L\'identité de votre entreprise : elle apparaît dans l\'application, les e-mails et, plus tard, le site public.',
         'nav' => 'Organisation',

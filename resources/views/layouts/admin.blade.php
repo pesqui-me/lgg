@@ -1,3 +1,9 @@
+@inject('shell', \App\Modules\Shell\View\Shell::class)
+@php
+    $mainEntries = $shell->main();
+    $settingsEntries = $shell->settings();
+    $person = $shell->person();
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -8,71 +14,109 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="min-h-dvh bg-ground font-sans text-ink" x-data="{ menu: false }">
-    <a href="#contenu" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-sm focus:bg-surface focus:px-4 focus:py-2">{{ __('ui.skip_to_content') }}</a>
+<body class="min-h-dvh bg-ground font-sans text-ink" x-data="{ menu: false }" x-on:keydown.escape.window="menu = false">
+    <a href="#contenu" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-sm focus:bg-surface focus:px-4 focus:py-2">{{ __('ui.skip_to_content') }}</a>
 
-    <header class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface px-4">
-        <button type="button" class="rounded-sm p-2 md:hidden" x-on:click="menu = !menu" :aria-expanded="menu" aria-controls="navigation">
-            <span class="sr-only">{{ __('ui.menu') }}</span>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-        </button>
-        <a href="{{ route('admin.home') }}" class="flex min-w-0 items-center text-lg font-black italic tracking-tight ng-condensed">
-            @if ($brand->logoUrl)
-                <img src="{{ $brand->logoUrl }}" alt="{{ $brand->name }}" class="h-8 max-w-[9rem] object-contain">
-            @else
-                <span class="truncate">{{ $brand->name }}</span>
-            @endif
-        </a>
-        <div class="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
-            <livewire:identity.branch-switcher />
-            <livewire:notifications.bell />
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <x-ui.button variant="ghost" type="submit" class="h-9 px-2 text-sm sm:px-3" :title="__('ui.logout')">
-                    <svg class="sm:hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
-                    <span class="max-sm:sr-only">{{ __('ui.logout') }}</span>
-                </x-ui.button>
-            </form>
-        </div>
-    </header>
+    <div class="lg:flex">
+        {{-- Voile derrière le menu ouvert sur téléphone et tablette. --}}
+        <div x-cloak x-show="menu" x-transition.opacity.duration.150ms x-on:click="menu = false" class="fixed inset-0 z-40 bg-scrim lg:hidden" aria-hidden="true"></div>
 
-    <div class="mx-auto flex max-w-[1280px]">
-        <nav id="navigation" class="fixed inset-y-14 left-0 z-30 w-60 border-r border-line bg-surface p-3 md:sticky md:top-14 md:block md:h-[calc(100dvh-3.5rem)]"
-             :class="menu ? 'block' : 'hidden md:block'" aria-label="{{ __('ui.menu') }}">
-            <ul class="grid gap-1">
-                <li><a href="{{ route('admin.home') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('admin.home')])>{{ __('ui.nav.home') }}</a></li>
-                <li><a href="{{ route('notifications.inbox') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('notifications.inbox')])>{{ __('ui.nav.notifications') }}</a></li>
-                <li><a href="{{ route('notifications.preferences') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('notifications.preferences')])>{{ __('notifications::notifications.preferences.title') }}</a></li>
-                @if (\Illuminate\Support\Facades\Gate::any(['catalog.manage_offers', 'catalog.manage_branch_prices']))
-                    <li><a href="{{ route('catalog.offers') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('catalog.*')])>{{ __('catalog::catalog.nav') }}</a></li>
-                @endif
-                @can('clients.view')
-                    <li><a href="{{ route('clients.index') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('clients.*')])>{{ __('clients::clients.nav') }}</a></li>
-                @endcan
-                @can('sales.view')
-                    <li><a href="{{ route('sales.index') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('sales.*')])>{{ __('sales::sales.nav') }}</a></li>
-                @endcan
-                @can('site.view_orders')
-                    <li><a href="{{ route('site.orders') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('site.orders')])>{{ __('site::site.orders.nav') }}</a></li>
-                @endcan
-                @can('site.manage')
-                    <li><a href="{{ route('site.studio') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('site.studio')])>{{ __('site::site.studio.nav') }}</a></li>
-                @endcan
-                @can('payments.manage_providers')
-                    <li><a href="{{ route('payments.settings') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('payments.settings')])>{{ __('payments::payments.settings.nav') }}</a></li>
-                @endcan
-                @can('organization.manage_settings')
-                    <li><a href="{{ route('organization.profile') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('organization.profile')])>{{ __('organization::organization.profile.nav') }}</a></li>
-                @endcan
-                @if (\Illuminate\Support\Facades\Gate::any(['notifications.manage_rules', 'notifications.manage_branch_rules']))
-                    <li><a href="{{ route('notifications.rules') }}" @class(['block rounded-sm px-3 py-2 text-[15px] font-medium hover:bg-surface-sunken', 'bg-brand-soft text-brand-ink' => request()->routeIs('notifications.rules')])>{{ __('notifications::notifications.rules.title') }}</a></li>
-                @endif
+        <nav id="navigation" aria-label="{{ __('ui.menu') }}"
+             class="fixed inset-y-0 left-0 z-50 flex w-[248px] -translate-x-full flex-col gap-6 overflow-y-auto bg-chrome px-3.5 py-5 text-on-chrome transition-transform duration-200 ease-[var(--ease-out-ng)] lg:sticky lg:top-0 lg:z-auto lg:h-dvh lg:w-[232px] lg:shrink-0 lg:translate-x-0"
+             x-bind:style="menu ? 'translate: 0 0' : ''">
+            <div class="flex items-center gap-2">
+                <a href="{{ route('admin.home') }}" class="flex h-11 min-w-0 flex-1 items-center rounded-sm">
+                    @if ($brand->logoUrl)
+                        {{-- Le logo reste lisible sur le menu sombre : il est posé sur une pastille claire. --}}
+                        <span class="flex h-11 max-w-full items-center rounded-sm bg-surface px-2.5"><img src="{{ $brand->logoUrl }}" alt="{{ $brand->name }}" class="h-8 max-w-[10rem] object-contain"></span>
+                    @else
+                        <span class="truncate text-xl font-black italic tracking-tight ng-condensed">{{ $brand->name }}</span>
+                    @endif
+                </a>
+                <button type="button" class="ng-press flex size-11 items-center justify-center rounded-sm text-on-chrome-muted hover:bg-on-chrome/8 hover:text-on-chrome lg:hidden" x-on:click="menu = false">
+                    <span class="sr-only">{{ __('shell::shell.menu.close') }}</span>
+                    <x-ui.icon name="x" />
+                </button>
+            </div>
+
+            <livewire:identity.branch-switcher variant="chrome" />
+
+            <ul class="grid gap-0.5">
+                @foreach ($mainEntries as $entry)
+                    <li>
+                        <a href="{{ $entry->url }}" @if ($entry->active) aria-current="page" @endif
+                           @class([
+                               'ng-press relative flex h-11 items-center gap-3 rounded-sm px-3 text-[15px]',
+                               'bg-brand/15 font-bold text-on-chrome' => $entry->active,
+                               'font-semibold text-on-chrome-muted hover:bg-on-chrome/8 hover:text-on-chrome' => ! $entry->active,
+                           ])>
+                            @if ($entry->active)
+                                <span class="ng-trait absolute -left-0.5 top-2.5 h-6 w-1 bg-brand" aria-hidden="true"></span>
+                            @endif
+                            <x-ui.icon :name="$entry->icon" @class(['text-brand' => $entry->active]) />
+                            <span class="min-w-0 flex-1 truncate">{{ $entry->label }}</span>
+                            @if ($entry->badge)
+                                <span class="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-brand px-1.5 text-xs font-extrabold text-on-brand ng-tabular">{{ $entry->badge > 99 ? '99+' : $entry->badge }}</span>
+                            @endif
+                        </a>
+                    </li>
+                @endforeach
             </ul>
+
+            <div class="mt-auto grid gap-2.5">
+                @if ($settingsEntries !== [])
+                    <a href="{{ route('settings.index') }}" @if ($shell->settingsActive()) aria-current="page" @endif
+                       @class([
+                           'ng-press relative flex h-11 items-center gap-3 rounded-sm px-3 text-[15px]',
+                           'bg-brand/15 font-bold text-on-chrome' => $shell->settingsActive(),
+                           'font-semibold text-on-chrome-muted hover:bg-on-chrome/8 hover:text-on-chrome' => ! $shell->settingsActive(),
+                       ])>
+                        @if ($shell->settingsActive())
+                            <span class="ng-trait absolute -left-0.5 top-2.5 h-6 w-1 bg-brand" aria-hidden="true"></span>
+                        @endif
+                        <x-ui.icon name="sliders-horizontal" @class(['text-brand' => $shell->settingsActive()]) />
+                        {{ __('shell::shell.nav.settings') }}
+                    </a>
+                @endif
+
+                @if ($person)
+                    <div class="flex items-center gap-2.5 border-t border-on-chrome/12 pt-3">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-extrabold text-on-brand" aria-hidden="true">{{ $person['initials'] }}</span>
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate text-sm font-bold">{{ $person['name'] }}</p>
+                            @if ($person['role'] !== '')
+                                <p class="truncate text-xs text-on-chrome-subtle">{{ $person['role'] }}</p>
+                            @endif
+                        </div>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="ng-press flex size-11 items-center justify-center rounded-sm text-on-chrome-muted hover:bg-on-chrome/8 hover:text-on-chrome" title="{{ __('shell::shell.user.logout') }}">
+                                <span class="sr-only">{{ __('shell::shell.user.logout') }}</span>
+                                <x-ui.icon name="log-out" />
+                            </button>
+                        </form>
+                    </div>
+                @endif
+            </div>
         </nav>
 
-        <main id="contenu" class="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-            {{ $slot }}
-        </main>
+        <div class="min-w-0 flex-1">
+            <header class="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-surface px-3 sm:px-4 lg:h-16 lg:px-7">
+                <button type="button" class="ng-press flex size-11 items-center justify-center rounded-sm hover:bg-surface-sunken lg:hidden" x-on:click="menu = true" x-bind:aria-expanded="menu" aria-controls="navigation">
+                    <span class="sr-only">{{ __('shell::shell.menu.open') }}</span>
+                    <x-ui.icon name="menu" />
+                </button>
+                <a href="{{ route('admin.home') }}" class="min-w-0 truncate text-lg font-black italic tracking-tight ng-condensed lg:hidden">{{ $brand->name }}</a>
+                <p class="hidden min-w-0 truncate text-sm text-ink-muted lg:block">{{ $shell->context() }}</p>
+                <div class="ml-auto flex items-center gap-1">
+                    <livewire:notifications.bell />
+                </div>
+            </header>
+
+            <main id="contenu" class="mx-auto w-full max-w-[1200px] p-4 sm:p-6 lg:px-7 lg:py-6">
+                {{ $slot }}
+            </main>
+        </div>
     </div>
     @livewireScripts
 </body>

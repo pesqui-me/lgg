@@ -23,6 +23,7 @@ return [
         'branch_licence_limit' => 'Ihre Lizenz erlaubt :max Filiale(n). Wenden Sie sich an den Anbieter, um weitere hinzuzufügen.',
     ],
     'profile' => [
+        'nav_description' => 'Name, Logo, Farbe und Kontaktdaten des Unternehmens.',
         'title' => 'Organisation',
         'intro' => 'Die Identität Ihres Unternehmens: Sie erscheint in der App, in E-Mails und später auf der öffentlichen Website.',
         'nav' => 'Organisation',

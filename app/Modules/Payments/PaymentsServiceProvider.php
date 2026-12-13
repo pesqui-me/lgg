@@ -12,6 +12,9 @@ use App\Modules\Payments\Enums\Provider;
 use App\Modules\Payments\Events\PaymentSucceeded;
 use App\Modules\Payments\Livewire\Checkout;
 use App\Modules\Payments\Livewire\ProviderSettings;
+use App\Support\Navigation\Navigation;
+use App\Support\Navigation\NavItem;
+use App\Support\Navigation\NavSection;
 use App\Support\Notifications\Channel;
 use App\Support\Notifications\EventDefinition;
 use App\Support\Notifications\NotificationCatalog;
@@ -27,8 +30,10 @@ final class PaymentsServiceProvider extends ServiceProvider
         $this->app->bind(Payments::class, PaymentDesk::class);
     }
 
-    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog): void
+    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, Navigation $navigation): void
     {
+        $navigation->add(new NavItem('payments', 'payments::payments.settings.nav', 'payments.settings', 'credit-card', ['payments.manage_providers'], NavSection::Settings, 30, description: 'payments::payments.settings.nav_description'));
+
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'payments');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'payments');

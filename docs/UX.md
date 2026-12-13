@@ -20,6 +20,25 @@ la gestion, thème nuit pour le site public, marque en 5 jetons (`brand`, `brand
 6. **Accessibilité et langues.** Contraste AA sur la couleur de marque, caisse entièrement au
    clavier, libellés qui tiennent en allemand, police de repli pour le chinois.
 
+## Coquille de gestion (module 0, 13 déc. 2026)
+
+Direction visuelle retenue : **A « Atelier »**, clair et calme, menu noir. Maquettes cliquables :
+canevas « NOGYM module 0 ».
+
+- **Menu principal : au plus 7 entrées par rôle.** Chaque module déclare ses entrées dans le
+  registre `App\Support\Navigation\Navigation` (clé, libellé, route, icône, capacités, ordre,
+  compteur facultatif). Un test vérifie le plafond pour chaque rôle.
+- **Réglages à part.** Les réglages (organisation, site, paiement en ligne, règles de
+  notification…) ne sont pas dans le menu : une seule entrée « Réglages » mène à une page qui ne
+  montre que ce que la personne a le droit de régler. L'accueil, la caisse et les coachs n'y ont
+  pas accès.
+- **Qui et où, toujours visibles.** En bas du menu : la personne connectée et son rôle. En haut :
+  la succursale, le jour et l'heure sur place.
+- **Chaque clic répond.** Tout ce qui se presse a un retour immédiat (`ng-press` : léger
+  enfoncement) ; l'entrée active porte le trait incliné de la marque.
+- **Téléphone et tablette** : le menu devient un tiroir (bouton en haut à gauche, Échap ou un
+  toucher sur le voile pour le fermer).
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

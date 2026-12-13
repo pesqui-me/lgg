@@ -62,6 +62,7 @@ return [
         'link' => 'Ajustes',
     ],
     'rules' => [
+        'nav_description' => 'Quién recibe avisos, de qué y por qué canal.',
         'title' => 'Reglas de notificación',
         'link' => 'Reglas',
         'organization' => 'Toda la organización',

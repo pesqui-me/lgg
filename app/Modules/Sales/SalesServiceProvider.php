@@ -15,6 +15,8 @@ use App\Modules\Sales\Livewire\SaleDesk;
 use App\Modules\Sales\Livewire\SaleList;
 use App\Modules\Sales\Livewire\SaleShow;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Support\Navigation\Navigation;
+use App\Support\Navigation\NavItem;
 use App\Support\Notifications\Channel;
 use App\Support\Notifications\EventDefinition;
 use App\Support\Notifications\NotificationCatalog;
@@ -30,8 +32,10 @@ final class SalesServiceProvider extends ServiceProvider
         $this->app->scoped(BranchCodes::class);
     }
 
-    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientPanels $panels): void
+    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientPanels $panels, Navigation $navigation): void
     {
+        $navigation->add(new NavItem('sales', 'sales::sales.nav', 'sales.index', 'shopping-bag', ['sales.view'], order: 20, activeRoutes: 'sales.*'));
+
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'sales');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'sales');

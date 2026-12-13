@@ -26,6 +26,7 @@ return [
         'unavailable' => 'Online-Zahlung ist derzeit nicht verfügbar.',
     ],
     'settings' => [
+        'nav_description' => 'Online-Zahlungsarten für Kundinnen und Kunden.',
         'nav' => 'Online-Zahlung',
         'title' => 'Online-Zahlung',
         'intro' => 'Aktivieren Sie die Zahlungsarten für Ihre Kunden auf der Website. Sind mehrere aktiv, wählt der Kunde.',

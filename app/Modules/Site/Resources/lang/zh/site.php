@@ -73,6 +73,7 @@ return [
         'powered' => '由 NOGYM 提供支持',
     ],
     'studio' => [
+        'nav_description' => '公开网站的文字和图片。',
         'nav' => '网站工作室',
         'title' => '网站工作室',
         'intro' => '首页各语言的文字。留空则使用默认文字。',

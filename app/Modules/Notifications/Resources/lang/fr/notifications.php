@@ -62,6 +62,7 @@ return [
         'link' => 'Réglages',
     ],
     'rules' => [
+        'nav_description' => 'Qui est prévenu, de quoi, et par quel canal.',
         'title' => 'Règles des notifications',
         'link' => 'Règles',
         'organization' => 'Toute l\'organisation',

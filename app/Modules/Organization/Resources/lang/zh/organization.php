@@ -23,6 +23,7 @@ return [
         'branch_licence_limit' => '您的许可证允许 :max 家分店。如需增加，请联系发行方。',
     ],
     'profile' => [
+        'nav_description' => '企业名称、标志、颜色和联系方式。',
         'title' => '组织',
         'intro' => '您公司的形象：显示在应用、电子邮件中，以后也会显示在公开网站上。',
         'nav' => '组织',

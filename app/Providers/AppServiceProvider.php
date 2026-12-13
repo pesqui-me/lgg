@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Support\Branches\BranchContext;
+use App\Support\Navigation\Navigation;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -16,6 +17,9 @@ final class AppServiceProvider extends ServiceProvider
     {
         // Une succursale courante par requête (scoped : remise à zéro entre deux requêtes).
         $this->app->scoped(BranchContext::class);
+
+        // Les modules y déclarent leurs entrées de menu au démarrage.
+        $this->app->singleton(Navigation::class);
     }
 
     public function boot(): void

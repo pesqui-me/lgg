@@ -26,6 +26,7 @@ return [
         'unavailable' => 'El pago en línea no está disponible por el momento.',
     ],
     'settings' => [
+        'nav_description' => 'Medios de pago en línea ofrecidos a los clientes.',
         'nav' => 'Pago en línea',
         'title' => 'Pago en línea',
         'intro' => 'Active los medios de pago ofrecidos a sus clientes en el sitio web. Si hay varios activos, el cliente elige.',

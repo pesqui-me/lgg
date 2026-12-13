@@ -73,6 +73,7 @@ return [
         'powered' => 'Funciona con NOGYM',
     ],
     'studio' => [
+        'nav_description' => 'Textos e imágenes del sitio público.',
         'nav' => 'Estudio del sitio',
         'title' => 'Estudio del sitio',
         'intro' => 'Los textos de la página de inicio en cada idioma. Un campo vacío usa el texto por defecto.',

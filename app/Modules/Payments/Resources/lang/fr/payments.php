@@ -26,6 +26,7 @@ return [
         'unavailable' => 'Le paiement en ligne n\'est pas disponible pour le moment.',
     ],
     'settings' => [
+        'nav_description' => 'Moyens de paiement en ligne proposés aux clients.',
         'nav' => 'Paiement en ligne',
         'title' => 'Paiement en ligne',
         'intro' => 'Activez les moyens de paiement proposés à vos clients sur le site. Si plusieurs sont actifs, le client choisit.',

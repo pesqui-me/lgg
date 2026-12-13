@@ -9,6 +9,8 @@ use App\Modules\Catalog\Events\OfferPriceChanged;
 use App\Modules\Catalog\Livewire\OfferForm;
 use App\Modules\Catalog\Livewire\OfferList;
 use App\Modules\Catalog\Queries\OfferDirectory;
+use App\Support\Navigation\Navigation;
+use App\Support\Navigation\NavItem;
 use App\Support\Notifications\Channel;
 use App\Support\Notifications\EventDefinition;
 use App\Support\Notifications\NotificationCatalog;
@@ -24,8 +26,10 @@ final class CatalogServiceProvider extends ServiceProvider
         $this->app->bind(Offers::class, OfferDirectory::class);
     }
 
-    public function boot(NotificationCatalog $catalog): void
+    public function boot(NotificationCatalog $catalog, Navigation $navigation): void
     {
+        $navigation->add(new NavItem('catalog', 'catalog::catalog.nav', 'catalog.offers', 'tag', ['catalog.manage_offers', 'catalog.manage_branch_prices'], order: 40, activeRoutes: 'catalog.*'));
+
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'catalog');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'catalog');
