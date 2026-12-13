@@ -62,6 +62,7 @@ return [
         'link' => 'Settings',
     ],
     'rules' => [
+        'nav_description' => 'Who is notified, about what, and through which channel.',
         'title' => 'Notification rules',
         'link' => 'Rules',
         'organization' => 'The whole organisation',

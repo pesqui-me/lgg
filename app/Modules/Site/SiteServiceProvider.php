@@ -11,8 +11,12 @@ use App\Modules\Site\Livewire\ImageStudio;
 use App\Modules\Site\Livewire\OrderList;
 use App\Modules\Site\Livewire\Purchase;
 use App\Modules\Site\Livewire\Studio;
+use App\Modules\Site\Models\SiteOrder;
 use App\Modules\Site\Queries\SiteImages;
 use App\Modules\Site\Queries\SiteTexts;
+use App\Support\Navigation\Navigation;
+use App\Support\Navigation\NavItem;
+use App\Support\Navigation\NavSection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -25,8 +29,15 @@ final class SiteServiceProvider extends ServiceProvider
         $this->app->scoped(SiteImages::class);
     }
 
-    public function boot(): void
+    public function boot(Navigation $navigation): void
     {
+        $navigation->add(
+            new NavItem('site-orders', 'site::site.orders.nav', 'site.orders', 'shopping-cart', ['site.view_orders'], order: 25,
+                // Ventes payées en ligne dont le client n'a pas encore été reçu.
+                badge: fn (): int => SiteOrder::query()->whereNotNull('paid_at')->whereNull('handled_at')->count()),
+            new NavItem('site-studio', 'site::site.studio.nav', 'site.studio', 'panels-top-left', ['site.manage'], NavSection::Settings, 20, description: 'site::site.studio.nav_description'),
+        );
+
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'site');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'site');

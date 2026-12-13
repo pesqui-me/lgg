@@ -15,6 +15,9 @@ use App\Modules\Organization\Livewire\OrganizationProfile;
 use App\Modules\Organization\Queries\BranchDirectory;
 use App\Modules\Organization\Queries\BrandFromSettings;
 use App\Modules\Organization\Queries\CascadingSettings;
+use App\Support\Navigation\Navigation;
+use App\Support\Navigation\NavItem;
+use App\Support\Navigation\NavSection;
 use App\Support\Notifications\Channel;
 use App\Support\Notifications\EventDefinition;
 use App\Support\Notifications\NotificationCatalog;
@@ -37,8 +40,10 @@ final class OrganizationServiceProvider extends ServiceProvider
         $this->app->scoped(Branding::class, BrandFromSettings::class);
     }
 
-    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog): void
+    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, Navigation $navigation): void
     {
+        $navigation->add(new NavItem('organization', 'organization::organization.profile.nav', 'organization.profile', 'building', ['organization.manage_settings'], NavSection::Settings, 10, description: 'organization::organization.profile.nav_description'));
+
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'organization');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'organization');

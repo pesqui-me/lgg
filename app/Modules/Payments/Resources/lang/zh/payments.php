@@ -26,6 +26,7 @@ return [
         'unavailable' => '在线支付暂不可用。',
     ],
     'settings' => [
+        'nav_description' => '向客户提供的在线支付方式。',
         'nav' => '在线支付',
         'title' => '在线支付',
         'intro' => '启用网站上向客户提供的支付方式。如启用多个，由客户选择。',

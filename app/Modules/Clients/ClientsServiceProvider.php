@@ -12,6 +12,8 @@ use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Navigation\Navigation;
+use App\Support\Navigation\NavItem;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -23,8 +25,10 @@ final class ClientsServiceProvider extends ServiceProvider
         $this->app->singleton(ClientPanels::class);
     }
 
-    public function boot(SettingsRegistry $registry): void
+    public function boot(SettingsRegistry $registry, Navigation $navigation): void
     {
+        $navigation->add(new NavItem('clients', 'clients::clients.nav', 'clients.index', 'users', ['clients.view'], order: 10, activeRoutes: 'clients.*'));
+
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'clients');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'clients');

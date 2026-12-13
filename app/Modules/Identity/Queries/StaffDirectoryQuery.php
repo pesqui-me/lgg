@@ -54,4 +54,21 @@ final readonly class StaffDirectoryQuery implements StaffDirectory
             $staff->isSuspended(),
         );
     }
+
+    public function rolesIn(int $staffId, ?int $branchId): array
+    {
+        $roles = StaffAssignment::query()
+            ->where('staff_id', $staffId)
+            ->where(fn ($q) => $q->whereNull('branch_id')->when(
+                $branchId !== null,
+                fn ($w) => $w->orWhere('branch_id', $branchId),
+            ))
+            ->get()
+            ->map(fn (StaffAssignment $a): Role => $a->role)
+            ->unique()
+            ->all();
+
+        // Ordre de l'énumération : propriétaire, direction, gérant, caisse, accueil, coach.
+        return array_values(array_filter(Role::cases(), fn (Role $r): bool => in_array($r, $roles, true)));
+    }
 }

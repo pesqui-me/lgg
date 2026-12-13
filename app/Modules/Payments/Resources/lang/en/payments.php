@@ -26,6 +26,7 @@ return [
         'unavailable' => 'Online payment is not available at the moment.',
     ],
     'settings' => [
+        'nav_description' => 'Online payment methods offered to customers.',
         'nav' => 'Online payment',
         'title' => 'Online payment',
         'intro' => 'Turn on the payment methods offered to your customers on the website. If several are on, the customer chooses.',

@@ -24,4 +24,12 @@ interface StaffDirectory
     public function canSeeBranch(int $staffId, ?int $branchId): bool;
 
     public function contact(int $staffId): ?StaffContact;
+
+    /**
+     * Rôles du membre qui s'appliquent dans cette succursale (ceux d'organisation compris),
+     * du plus large au plus restreint. $branchId null = rôles d'organisation seuls.
+     *
+     * @return list<Role>
+     */
+    public function rolesIn(int $staffId, ?int $branchId): array;
 }

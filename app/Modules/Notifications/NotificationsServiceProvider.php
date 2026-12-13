@@ -18,6 +18,9 @@ use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Navigation\Navigation;
+use App\Support\Navigation\NavItem;
+use App\Support\Navigation\NavSection;
 use App\Support\Notifications\NotifiableEvent;
 use App\Support\Notifications\NotificationCatalog;
 use App\Support\Notifications\ResolvesActionItem;
@@ -38,8 +41,10 @@ final class NotificationsServiceProvider extends ServiceProvider
         });
     }
 
-    public function boot(SettingsRegistry $settings): void
+    public function boot(SettingsRegistry $settings, Navigation $navigation): void
     {
+        $navigation->add(new NavItem('notification-rules', 'notifications::notifications.rules.title', 'notifications.rules', 'bell-ring', ['notifications.manage_rules', 'notifications.manage_branch_rules'], NavSection::Settings, 40, description: 'notifications::notifications.rules.nav_description'));
+
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'notifications');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'notifications');

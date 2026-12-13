@@ -62,6 +62,7 @@ return [
         'link' => '设置',
     ],
     'rules' => [
+        'nav_description' => '谁会收到通知、通知内容以及通知渠道。',
         'title' => '通知规则',
         'link' => '规则',
         'organization' => '整个组织',

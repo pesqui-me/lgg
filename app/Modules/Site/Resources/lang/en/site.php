@@ -73,6 +73,7 @@ return [
         'powered' => 'Powered by NOGYM',
     ],
     'studio' => [
+        'nav_description' => 'Texts and images of the public website.',
         'nav' => 'Website studio',
         'title' => 'Website studio',
         'intro' => 'The home page texts, in each language. An empty field uses the default text.',

@@ -23,6 +23,7 @@ return [
         'branch_licence_limit' => 'Your licence allows :max branch(es). Contact the publisher to add more.',
     ],
     'profile' => [
+        'nav_description' => 'Company name, logo, colour and contact details.',
         'title' => 'Organisation',
         'intro' => 'Your company\'s identity: it appears in the app, in emails and, later, on the public website.',
         'nav' => 'Organisation',

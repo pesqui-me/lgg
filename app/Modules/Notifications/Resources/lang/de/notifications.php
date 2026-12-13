@@ -62,6 +62,7 @@ return [
         'link' => 'Einstellungen',
     ],
     'rules' => [
+        'nav_description' => 'Wer worüber und auf welchem Kanal benachrichtigt wird.',
         'title' => 'Benachrichtigungsregeln',
         'link' => 'Regeln',
         'organization' => 'Die gesamte Organisation',

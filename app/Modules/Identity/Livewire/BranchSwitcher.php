@@ -19,6 +19,9 @@ final class BranchSwitcher extends Component
 {
     public string $selected = '';
 
+    /** « chrome » : dans le menu sombre de la gestion. */
+    public string $variant = 'default';
+
     public function mount(BranchContext $context): void
     {
         $this->selected = (string) ($context->id() ?? '');
@@ -51,6 +54,7 @@ final class BranchSwitcher extends Component
         return view('identity::livewire.branch-switcher', [
             'branches' => $branches->names($visible),
             'canSeeAll' => $visible === null,
+            'chrome' => $this->variant === 'chrome',
         ]);
     }
 }
