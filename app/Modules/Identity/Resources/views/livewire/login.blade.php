@@ -55,8 +55,6 @@
             </span>
         </button>
 
-        @if ($codeNote)
-            <p class="text-[13px] leading-[1.45] text-ink-muted">{{ __('identity::auth.login.code_note', ['days' => $days]) }}</p>
-        @endif
+        <p class="text-[13px] leading-[1.45] text-ink-muted">{{ __('identity::auth.login.code_note', ['days' => $days]) }}</p>
     </form>
 </div>

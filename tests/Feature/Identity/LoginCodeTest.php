@@ -165,7 +165,7 @@ describe('TrustDevice et TrustedDevices', function (): void {
 });
 
 describe('LoginPolicy', function (): void {
-    it('demande un code à la direction et aux gérants seulement', function (Role $role, bool $expected): void {
+    it('demande un code aux admins et aux gérants seulement', function (Role $role, bool $expected): void {
         $staff = teamMember('personne@example.test', $role, $role === Role::Director ? null : $this->branch);
 
         expect(app(LoginPolicy::class)->needsCode($staff))->toBe($expected);
@@ -176,10 +176,12 @@ describe('LoginPolicy', function (): void {
         'coach' => [Role::Coach, false],
     ]);
 
-    it('se désactive par le réglage identity.login_code', function (): void {
-        app(UpdateSetting::class)->handle('identity.login_code', false, SettingScope::Organization);
+    it('reste obligatoire pour les admins quand le réglage des gérants est coupé', function (): void {
+        $manager = teamMember('gerant@example.test', Role::Manager, $this->branch);
+        app(UpdateSetting::class)->handle('identity.manager_login_code', false, SettingScope::Organization);
 
-        expect(app(LoginPolicy::class)->needsCode($this->owner))->toBeFalse();
+        expect(app(LoginPolicy::class)->needsCode($manager))->toBeFalse()
+            ->and(app(LoginPolicy::class)->needsCode($this->owner))->toBeTrue();
     });
 });
 

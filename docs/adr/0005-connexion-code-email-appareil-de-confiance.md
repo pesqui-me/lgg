@@ -16,7 +16,9 @@ garder ce code, en mieux, sans ajouter de dépendance.
 - **Deux étapes pour la direction et les gérants** (rôles propriétaire, direction, gérant) :
   mot de passe, puis code à 6 chiffres reçu par e-mail. L'accueil, la caisse et les coachs se
   connectent avec le mot de passe seul (le poste partagé, PR 3, leur ajoute un code personnel).
-- Le réglage d'organisation `identity.login_code` (oui par défaut) coupe l'étape du code.
+- Le code est **obligatoire pour les admins** (propriétaire, direction) et **réglable pour les
+  gérants** : réglage d'organisation `identity.manager_login_code` (oui par défaut), décision D1
+  de la fiche du module 0.
 - **Le code** : valable 10 minutes, 3 essais, un nouvel envoi au plus toutes les 60 secondes. Le
   cache ne garde que son empreinte HMAC (clé de l'application), jamais le code en clair. Au 3e
   code faux, le code est annulé : il faut se reconnecter.

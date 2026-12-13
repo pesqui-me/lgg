@@ -9,8 +9,9 @@ use App\Modules\Identity\Models\Staff;
 use App\Modules\Organization\Contracts\Settings;
 
 /**
- * Qui doit confirmer sa connexion par un code e-mail : la direction et les gérants, tant que
- * le réglage identity.login_code est actif (comme nogymv2).
+ * Qui doit confirmer sa connexion par un code e-mail sur un nouvel appareil : toujours le
+ * propriétaire et la direction (admins) ; les gérants tant que le réglage
+ * identity.manager_login_code est actif (oui par défaut, comme nogymv2).
  */
 final readonly class LoginPolicy
 {
@@ -18,16 +19,11 @@ final readonly class LoginPolicy
 
     public function needsCode(Staff $staff): bool
     {
-        if ($this->settings->get('identity.login_code') !== true) {
-            return false;
+        if ($this->access->hasRole($staff, Role::Owner) || $this->access->hasRole($staff, Role::Director)) {
+            return true;
         }
 
-        foreach ([Role::Owner, Role::Director, Role::Manager] as $role) {
-            if ($this->access->hasRole($staff, $role)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->access->hasRole($staff, Role::Manager)
+            && $this->settings->get('identity.manager_login_code') === true;
     }
 }

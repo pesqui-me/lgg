@@ -12,7 +12,6 @@ use App\Modules\Identity\Http\PendingLogin;
 use App\Modules\Identity\Queries\LoginPolicy;
 use App\Modules\Identity\Queries\TrustedDevices;
 use App\Modules\Organization\Contracts\Branches;
-use App\Modules\Organization\Contracts\Settings;
 use App\Support\I18n\Translate;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -61,7 +60,7 @@ final class Login extends Component
         $this->redirectIntended(route('admin.home'), navigate: false);
     }
 
-    public function render(Branches $branches, Settings $settings): View
+    public function render(Branches $branches): View
     {
         $ids = $branches->activeIds();
         $names = $branches->names();
@@ -72,7 +71,6 @@ final class Login extends Component
             'greeting' => Translate::text($hour >= 5 && $hour < 18 ? 'identity::auth.login.greeting_day' : 'identity::auth.login.greeting_evening'),
             // Une seule succursale : on la nomme, comme sur un panneau à l'entrée.
             'place' => count($names) === 1 ? (string) reset($names) : null,
-            'codeNote' => $settings->get('identity.login_code') === true,
             'days' => TrustedDevices::DAYS,
         ])->title(Translate::text('identity::auth.login.title'));
     }

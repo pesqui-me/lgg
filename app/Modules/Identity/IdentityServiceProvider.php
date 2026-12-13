@@ -69,8 +69,9 @@ final class IdentityServiceProvider extends ServiceProvider
             return app(StaffAccess::class)->allows($user, $permission, app(BranchContext::class)->id());
         });
 
-        // Code à 6 chiffres par e-mail pour la direction et les gérants sur un nouvel appareil.
-        $settings->declare(new SettingDefinition('identity.login_code', SettingType::Boolean, true));
+        // Code à 6 chiffres par e-mail sur un nouvel appareil : toujours pour les admins,
+        // pour les gérants tant que ce réglage reste actif.
+        $settings->declare(new SettingDefinition('identity.manager_login_code', SettingType::Boolean, true));
 
         $catalog->declare(
             new EventDefinition('identity.staff_invited', StaffInvited::class, 'identity', defaultRules: [
