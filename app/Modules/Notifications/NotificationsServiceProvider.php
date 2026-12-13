@@ -11,6 +11,7 @@ use App\Modules\Notifications\Console\SendDigestsCommand;
 use App\Modules\Notifications\Listeners\ResolveActionItems;
 use App\Modules\Notifications\Listeners\SendNotifications;
 use App\Modules\Notifications\Livewire\Bell;
+use App\Modules\Notifications\Livewire\HomeDecide;
 use App\Modules\Notifications\Livewire\Inbox;
 use App\Modules\Notifications\Livewire\Preferences;
 use App\Modules\Notifications\Livewire\Rules;
@@ -18,6 +19,10 @@ use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Home\HomeColumn;
+use App\Support\Home\HomeKind;
+use App\Support\Home\HomePanel;
+use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Navigation\NavSection;
@@ -41,7 +46,7 @@ final class NotificationsServiceProvider extends ServiceProvider
         });
     }
 
-    public function boot(SettingsRegistry $settings, Navigation $navigation): void
+    public function boot(SettingsRegistry $settings, Navigation $navigation, HomeRegistry $home): void
     {
         $navigation->add(new NavItem('notification-rules', 'notifications::notifications.rules.title', 'notifications.rules', 'bell-ring', ['notifications.manage_rules', 'notifications.manage_branch_rules'], NavSection::Settings, 40, description: 'notifications::notifications.rules.nav_description'));
 
@@ -54,6 +59,8 @@ final class NotificationsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'notifications.inbox', class: Inbox::class);
         Livewire::addComponent(name: 'notifications.preferences', class: Preferences::class);
         Livewire::addComponent(name: 'notifications.rules', class: Rules::class);
+        Livewire::addComponent(name: 'notifications.home-decide', class: HomeDecide::class);
+        $home->panel(new HomePanel('notifications.decide', 'notifications.home-decide', [HomeKind::Manager, HomeKind::Owner], HomeColumn::Side, 10));
 
         if ($this->app->runningInConsole()) {
             $this->commands([SendDigestsCommand::class, EscalateCommand::class]);

@@ -9,11 +9,19 @@ use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Listeners\MoveEntitlementsOnMerge;
 use App\Modules\Entitlements\Livewire\ClientEntitlements;
+use App\Modules\Entitlements\Livewire\HomeRenewals;
+use App\Modules\Entitlements\Livewire\Renewals;
+use App\Modules\Entitlements\Queries\EntitlementFigures;
+use App\Modules\Entitlements\Queries\EntitlementTodos;
 use App\Modules\Entitlements\Support\EntitlementDesk;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Home\HomeColumn;
+use App\Support\Home\HomeKind;
+use App\Support\Home\HomePanel;
+use App\Support\Home\HomeRegistry;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -25,14 +33,21 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $this->app->bind(Entitlements::class, EntitlementDesk::class);
     }
 
-    public function boot(SettingsRegistry $registry, ClientPanels $panels): void
+    public function boot(SettingsRegistry $registry, ClientPanels $panels, HomeRegistry $home): void
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'entitlements');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'entitlements');
+        $this->loadRoutesFrom(__DIR__.'/routes/web.php');
 
         Livewire::addComponent(name: 'entitlements.client', class: ClientEntitlements::class);
         $panels->add('entitlements.client', 'entitlements.view');
+
+        Livewire::addComponent(name: 'entitlements.home-renewals', class: HomeRenewals::class);
+        Livewire::addComponent(name: 'entitlements.renewals', class: Renewals::class);
+        $home->panel(new HomePanel('entitlements.renewals', 'entitlements.home-renewals', [HomeKind::Desk, HomeKind::Manager], HomeColumn::Side, 30, ['entitlements.view']));
+        $home->figures(EntitlementFigures::class);
+        $home->todos(EntitlementTodos::class);
 
         // Règles de pause, propres à chaque succursale si besoin.
         $registry->declare(new SettingDefinition('entitlements.pause_min_days', SettingType::Integer, 7, SettingScope::Branch, 1, 365));

@@ -67,6 +67,33 @@ canevas « NOGYM module 0 ».
 - **Postes d'accueil** (réglages) : les admins déclarent ou retirent un poste ; les gérants
   débloquent une personne ou effacent un code oublié.
 
+## Accueils par métier (module 0, 13 déc. 2026)
+
+Chaque personne arrive sur l'accueil de son métier (ADR 0007). Les blocs viennent des modules
+et s'ajoutent sans toucher aux autres : l'accès apportera « En salle », la caisse le fond de
+caisse, etc.
+
+- **Comptoir** (accueil, caisse, et tout le monde sur un poste partagé) : recherche d'un client
+  en grand, « Nouvelle vente » et « Nouveau client », « À faire aujourd'hui » (commandes en
+  ligne à activer, abonnements qui finissent aujourd'hui), les dernières ventes du jour, « Ma
+  journée » (mes ventes, ce que j'ai encaissé) et « À relancer ».
+- **Gérant** : la journée du club comparée à un même jour habituel, à la même heure (moyenne du
+  même jour des 4 semaines passées, en ne gardant que les semaines qui ont eu de l'activité),
+  l'encaissé par heure face au jour habituel, « À décider », « À faire », « À relancer » et le
+  point du jour prêt à copier ou à envoyer dans WhatsApp.
+- **Propriétaire et direction** : une carte par club (encaissé, ventes, nouveaux clients,
+  abonnés, choses à faire), le total en tête quand il y a plusieurs clubs, la période au choix
+  (aujourd'hui, semaine, mois) et « Voir … » pour ouvrir la journée d'un club ; « Toutes les
+  succursales » ramène à la vue d'ensemble. Lisible sur un téléphone de 360 px.
+- **Un chiffre est toujours comparé** : pastille verte ou orange avec l'écart en %, et la valeur
+  habituelle en clair. Sans historique, on montre le chiffre seul. Le nombre d'abonnés n'est pas
+  comparé (c'est un stock, pas un flux).
+- **Relances** (`/admin/relances`) : aujourd'hui, les 7 prochains jours, ou finis depuis 7
+  jours sans renouvellement ; un geste par ligne : WhatsApp avec le message prêt (numéro au
+  format international), sinon « Copier le message », l'appel, et « Renouveler » qui ouvre la
+  vente sur ce client. Un client déjà renouvelé d'avance n'y figure pas, ni une séance à l'unité.
+- **Les chiffres se rafraîchissent seuls** toutes les 1 à 2 minutes quand l'onglet est visible.
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

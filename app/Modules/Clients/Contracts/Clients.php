@@ -19,6 +19,15 @@ interface Clients
     public function findById(int $id): ?ClientCard;
 
     /**
+     * Plusieurs fiches en une requête, par identifiant ; les fiches archivées ou fusionnées
+     * sont absentes du résultat.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, ClientCard>
+     */
+    public function findMany(array $ids): array;
+
+    /**
      * Fiches qui ressemblent à ce contact (même téléphone ou même e-mail), pour éviter un doublon.
      *
      * @return list<ClientCard>

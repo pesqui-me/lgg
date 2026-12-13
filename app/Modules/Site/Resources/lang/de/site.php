@@ -136,4 +136,5 @@ return [
         'payment_unavailable' => 'Online-Zahlung ist derzeit nicht verfügbar. Sie können sich am Empfang anmelden.',
         'too_many' => 'Zu viele Versuche. Versuchen Sie es in einer Stunde erneut oder kontaktieren Sie den Club.',
     ],
+    'desk' => ['todo_orders' => '{1} :count Online-Bestellung zu aktivieren|[2,*] :count Online-Bestellungen zu aktivieren'],
 ];

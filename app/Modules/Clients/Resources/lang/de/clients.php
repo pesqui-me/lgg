@@ -67,4 +67,7 @@ return [
         'merge_archived' => 'Beide Datensätze müssen aktiv sein.',
         'not_found' => 'Kein aktiver Datensatz mit diesem Code.',
     ],
+    'home' => [
+        'figure_new' => 'Neue Kunden',
+    ],
 ];

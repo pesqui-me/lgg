@@ -11,10 +11,18 @@ use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Modules\Sales\Events\SaleRefunded;
 use App\Modules\Sales\Livewire\ClientSales;
+use App\Modules\Sales\Livewire\HomeHourly;
+use App\Modules\Sales\Livewire\HomeMyDay;
+use App\Modules\Sales\Livewire\HomeRecent;
 use App\Modules\Sales\Livewire\SaleDesk;
 use App\Modules\Sales\Livewire\SaleList;
 use App\Modules\Sales\Livewire\SaleShow;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\SalesFigures;
+use App\Support\Home\HomeColumn;
+use App\Support\Home\HomeKind;
+use App\Support\Home\HomePanel;
+use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Notifications\Channel;
@@ -32,7 +40,7 @@ final class SalesServiceProvider extends ServiceProvider
         $this->app->scoped(BranchCodes::class);
     }
 
-    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientPanels $panels, Navigation $navigation): void
+    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientPanels $panels, Navigation $navigation, HomeRegistry $home): void
     {
         $navigation->add(new NavItem('sales', 'sales::sales.nav', 'sales.index', 'shopping-bag', ['sales.view'], order: 20, activeRoutes: 'sales.*'));
 
@@ -46,6 +54,16 @@ final class SalesServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'sales.show', class: SaleShow::class);
         Livewire::addComponent(name: 'sales.client', class: ClientSales::class);
         $panels->add('sales.client', 'sales.view');
+
+        Livewire::addComponent(name: 'sales.home-my-day', class: HomeMyDay::class);
+        Livewire::addComponent(name: 'sales.home-hourly', class: HomeHourly::class);
+        Livewire::addComponent(name: 'sales.home-recent', class: HomeRecent::class);
+        $home->panel(
+            new HomePanel('sales.my-day', 'sales.home-my-day', [HomeKind::Desk], HomeColumn::Side, 20, ['sales.sell']),
+            new HomePanel('sales.hourly', 'sales.home-hourly', [HomeKind::Manager], HomeColumn::Main, 20, ['sales.view']),
+            new HomePanel('sales.recent', 'sales.home-recent', [HomeKind::Desk], HomeColumn::Main, 20, ['sales.view']),
+        );
+        $home->figures(SalesFigures::class);
 
         $registry->declare(
             // Remise maximale accordée à la caisse, en % du sous-total.

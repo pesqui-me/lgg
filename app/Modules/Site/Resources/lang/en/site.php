@@ -136,4 +136,5 @@ return [
         'payment_unavailable' => 'Online payment is not available right now. You can sign up at the club\'s front desk.',
         'too_many' => 'Too many attempts. Try again in an hour or contact the club.',
     ],
+    'desk' => ['todo_orders' => '{1} :count online order to activate|[2,*] :count online orders to activate'],
 ];

@@ -84,4 +84,9 @@ return [
         'need_recipient' => 'Keep at least one recipient.',
         'need_channel' => 'Keep at least one channel.',
     ],
+    'home' => [
+        'decide_title' => 'Needs your decision',
+        'decide_none' => 'Nothing is waiting for your decision.',
+        'decide_all' => 'See all (:count)',
+    ],
 ];

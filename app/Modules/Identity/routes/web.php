@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Identity\Http\Controllers\LogoutController;
 use App\Modules\Identity\Http\Controllers\StationLockController;
+use App\Modules\Identity\Http\Controllers\SwitchBranchController;
 use App\Modules\Identity\Http\Middleware\SetGuestLocale;
 use App\Modules\Identity\Livewire\AcceptInvitationPage;
 use App\Modules\Identity\Livewire\Account;
@@ -30,4 +31,5 @@ Route::middleware('web')->group(function (): void {
 Route::middleware('admin')->group(function (): void {
     Route::livewire('/admin/mon-compte', Account::class)->name('account.show');
     Route::livewire('/admin/postes', Stations::class)->name('stations.index');
+    Route::post('/admin/succursale', SwitchBranchController::class)->name('branch.switch');
 });

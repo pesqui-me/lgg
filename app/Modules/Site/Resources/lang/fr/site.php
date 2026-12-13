@@ -136,4 +136,5 @@ return [
         'payment_unavailable' => 'Le paiement en ligne n\'est pas disponible pour le moment. Vous pouvez vous abonner à l\'accueil du club.',
         'too_many' => 'Trop de tentatives. Réessayez dans une heure ou contactez le club.',
     ],
+    'desk' => ['todo_orders' => '{1} :count commande en ligne à activer|[2,*] :count commandes en ligne à activer'],
 ];
