@@ -14,7 +14,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-#[Layout('layouts::guest')]
+#[Layout('layouts::auth')]
 final class AcceptInvitationPage extends Component
 {
     #[Locked]

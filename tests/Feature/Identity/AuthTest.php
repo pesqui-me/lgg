@@ -7,11 +7,13 @@ use App\Modules\Identity\Actions\SuspendStaff;
 use App\Modules\Identity\Data\NewStaff;
 use App\Modules\Identity\Enums\Role;
 use App\Modules\Identity\Http\Middleware\SetBranchContext;
+use App\Modules\Identity\Http\PendingLogin;
 use App\Modules\Identity\Livewire\AcceptInvitationPage;
 use App\Modules\Identity\Livewire\BranchSwitcher;
 use App\Modules\Identity\Livewire\ForgotPassword;
 use App\Modules\Identity\Livewire\Login;
 use App\Modules\Identity\Mail\InvitationMail;
+use App\Modules\Identity\Mail\LoginCodeMail;
 use App\Modules\Identity\Models\Staff;
 use App\Modules\Organization\Actions\CreateBranch;
 use App\Modules\Organization\Data\NewBranch;
@@ -45,15 +47,31 @@ it('affiche la page de connexion et renvoie les invités vers elle', function ()
     $this->get('/admin/notifications')->assertRedirect('/connexion');
 });
 
-it('connecte un membre du personnel et l\'envoie vers la gestion', function (): void {
+it('connecte directement l\'accueil et l\'envoie vers la gestion', function (): void {
+    $reception = staffWithPassword('accueil@example.test', Role::Reception, $this->branchA);
+
     Livewire::test(Login::class)
-        ->set('email', 'OWNER@example.test')
+        ->set('email', 'ACCUEIL@example.test')
         ->set('password', 'mot-de-passe-solide')
         ->call('login')
         ->assertHasNoErrors()
         ->assertRedirect(route('admin.home'));
 
-    expect(auth()->id())->toBe($this->owner->id);
+    expect(auth()->id())->toBe($reception->id);
+    Mail::assertNotSent(LoginCodeMail::class);
+});
+
+it('demande un code e-mail au propriétaire sur un nouvel appareil', function (): void {
+    Livewire::test(Login::class)
+        ->set('email', 'OWNER@example.test')
+        ->set('password', 'mot-de-passe-solide')
+        ->call('login')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('login.code'));
+
+    expect(auth()->check())->toBeFalse()
+        ->and(PendingLogin::staff()?->id)->toBe($this->owner->id);
+    Mail::assertSent(LoginCodeMail::class, fn (LoginCodeMail $mail): bool => $mail->hasTo('owner@example.test'));
 });
 
 it('refuse un mauvais mot de passe puis bloque après 5 essais', function (): void {

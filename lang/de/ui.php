@@ -17,4 +17,12 @@ return [
         'next_title' => 'Demnächst',
         'next_body' => 'Kunden, Verkauf, Kasse und Zutritt folgen in den nächsten Phasen.',
     ],
+    // Nom de chaque langue dans sa propre langue (sélecteurs de langue).
+    'locales' => [
+        'fr' => 'Français',
+        'en' => 'English',
+        'zh' => '中文（简体）',
+        'de' => 'Deutsch',
+        'es' => 'Español',
+    ],
 ];

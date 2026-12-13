@@ -17,4 +17,12 @@ return [
         'next_title' => 'Bientôt',
         'next_body' => 'Clients, ventes, caisse et accès arrivent dans les prochaines phases.',
     ],
+    // Nom de chaque langue dans sa propre langue (sélecteurs de langue).
+    'locales' => [
+        'fr' => 'Français',
+        'en' => 'English',
+        'zh' => '中文（简体）',
+        'de' => 'Deutsch',
+        'es' => 'Español',
+    ],
 ];

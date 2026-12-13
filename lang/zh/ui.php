@@ -17,4 +17,12 @@ return [
         'next_title' => '即将推出',
         'next_body' => '客户、销售、收银和门禁将在后续阶段推出。',
     ],
+    // Nom de chaque langue dans sa propre langue (sélecteurs de langue).
+    'locales' => [
+        'fr' => 'Français',
+        'en' => 'English',
+        'zh' => '中文（简体）',
+        'de' => 'Deutsch',
+        'es' => 'Español',
+    ],
 ];

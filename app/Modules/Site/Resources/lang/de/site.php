@@ -14,6 +14,7 @@ return [
         'hero_title' => 'Trainieren. Bewegen. Leben.',
         'hero_subtitle' => 'Gut ausgestattete Clubs, Trainer vor Ort und einfache Mitgliedschaften. Wählen Sie Ihren Club und starten Sie heute.',
         'about' => 'Wir begrüßen alle Niveaus, vom ersten Training bis zur Wettkampfvorbereitung. Unsere Teams begleiten Sie bei jedem Training.',
+        'login_quote' => 'Der Unterschied zwischen dem, was du hast, und dem, was du willst, ist das, was du tust.',
     ],
     'home' => [
         'cta_offers' => 'Angebote ansehen',
@@ -85,6 +86,7 @@ return [
             'hero_title' => 'Haupttitel',
             'hero_subtitle' => 'Untertitel',
             'about' => 'Über uns',
+            'login_quote' => 'Zitat auf der Anmeldeseite',
         ],
     ],
     'orders' => ['nav' => 'Online-Verkäufe', 'title' => 'Online-Verkäufe', 'intro' => 'Käufe über die Website. Wenn ein Kunde seinen Code zeigt, aktivieren Sie hier seinen Zugang: Er wird mit seiner Kundenkarte und einem Zugangsrecht verknüpft.', 'search' => 'Suchen', 'search_hint' => 'Code, Name, Telefon oder E-Mail', 'filter' => 'Filtern', 'filters' => ['paid' => 'Zu empfangen', 'handled' => 'Empfangen', 'pending' => 'Unbezahlt', 'all' => 'Alle'], 'none' => 'Hier keine Online-Verkäufe.', 'status' => ['paid' => 'Bezahlt', 'handled' => 'Kunde empfangen', 'pending' => 'Unbezahlt', 'activated' => 'Zugang aktiviert'], 'mark_handled' => 'Kunde empfangen', 'activate' => 'Zugang aktivieren', 'activation' => ['client' => 'Kundenkarte', 'new' => 'Kundenkarte für :name anlegen', 'lookalikes' => 'Diese Karten haben dieselbe Telefonnummer oder E-Mail wie die Bestellung.', 'starts_on' => 'Beginn des Zugangs', 'confirm' => 'Aktivieren', 'close' => 'Schließen']],
@@ -107,6 +109,7 @@ return [
             'offer_pass' => 'Angebote: Karten',
             'offer_single' => 'Angebote: Einzeltrainings',
             'share' => 'Vorschau beim Teilen',
+            'login' => 'Anmeldeseite',
         ],
         'hints' => [
             'hero' => 'Motiv rechts, links dunkel für den Titel',
@@ -117,6 +120,7 @@ return [
             'offer_pass' => 'Banner der Angebotskarten',
             'offer_single' => 'Banner der Angebotskarten',
             'share' => 'WhatsApp, Facebook; das Logo wird links eingefügt',
+            'login' => 'Hochformat, Motiv in der Mitte; unten abgedunkelt für das Zitat',
         ],
         'errors' => [
             'unreadable' => 'Dieses Bild kann nicht gelesen werden. Versuchen Sie PNG, JPG oder WebP.',

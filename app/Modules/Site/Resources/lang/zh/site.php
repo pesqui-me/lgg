@@ -14,6 +14,7 @@ return [
         'hero_title' => '训练。运动。生活。',
         'hero_subtitle' => '设备齐全的门店、专业教练和简单的会员方案。选择您的门店，今天就开始。',
         'about' => '我们欢迎各个水平的会员，从第一次训练到赛前准备。我们的团队会陪伴您的每一次训练。',
+        'login_quote' => '你拥有的与你想要的之间，差的就是你的行动。',
     ],
     'home' => [
         'cta_offers' => '查看套餐',
@@ -85,6 +86,7 @@ return [
             'hero_title' => '主标题',
             'hero_subtitle' => '副标题',
             'about' => '关于我们',
+            'login_quote' => '登录页面语录',
         ],
     ],
     'orders' => ['nav' => '在线销售', 'title' => '在线销售', 'intro' => '网站上的购买记录。客户出示代码时，在此开通权限：订单将关联到客户档案并生成入场权益。', 'search' => '搜索', 'search_hint' => '代码、姓名、电话或邮箱', 'filter' => '筛选', 'filters' => ['paid' => '待接待', 'handled' => '已接待', 'pending' => '未付款', 'all' => '全部'], 'none' => '此处没有在线销售。', 'status' => ['paid' => '已付款', 'handled' => '已接待客户', 'pending' => '未付款', 'activated' => '权限已开通'], 'mark_handled' => '已接待客户', 'activate' => '开通权限', 'activation' => ['client' => '客户档案', 'new' => '为 :name 新建档案', 'lookalikes' => '这些档案与订单的电话或邮箱相同。', 'starts_on' => '权限开始日期', 'confirm' => '开通', 'close' => '关闭']],
@@ -107,6 +109,7 @@ return [
             'offer_pass' => '套餐：次卡',
             'offer_single' => '套餐：单次',
             'share' => '分享预览',
+            'login' => '登录页面',
         ],
         'hints' => [
             'hero' => '主体在右，左侧暗色留给标题',
@@ -117,6 +120,7 @@ return [
             'offer_pass' => '套餐卡片横幅',
             'offer_single' => '套餐卡片横幅',
             'share' => 'WhatsApp、Facebook；标志加在左侧',
+            'login' => '竖幅，主体居中；底部加暗以显示语录',
         ],
         'errors' => [
             'unreadable' => '无法读取此图片。请使用 PNG、JPG 或 WebP 文件。',

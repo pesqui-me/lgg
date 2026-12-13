@@ -14,7 +14,7 @@ use App\Support\I18n\Translate;
 final class SiteTexts
 {
     /** Textes modifiables dans le Studio. */
-    public const array KEYS = ['hero_title', 'hero_subtitle', 'about'];
+    public const array KEYS = ['hero_title', 'hero_subtitle', 'about', 'login_quote'];
 
     /** @var array<string, TranslatableText>|null */
     private ?array $loaded = null;

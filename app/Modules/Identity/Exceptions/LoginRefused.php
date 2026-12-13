@@ -28,4 +28,24 @@ final class LoginRefused extends DomainException
     {
         return new self(Translate::text('identity::auth.invitation.invalid'));
     }
+
+    public static function codeInvalid(int $remaining): self
+    {
+        return new self(Translate::text('identity::auth.code.invalid', ['count' => $remaining]));
+    }
+
+    public static function codeExpired(): self
+    {
+        return new self(Translate::text('identity::auth.code.expired'));
+    }
+
+    public static function codeLocked(): self
+    {
+        return new self(Translate::text('identity::auth.code.locked'));
+    }
+
+    public static function codeTooSoon(int $seconds): self
+    {
+        return new self(Translate::text('identity::auth.code.too_soon', ['seconds' => $seconds]));
+    }
 }

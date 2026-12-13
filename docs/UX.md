@@ -39,6 +39,19 @@ canevas « NOGYM module 0 ».
 - **Téléphone et tablette** : le menu devient un tiroir (bouton en haut à gauche, Échap ou un
   toucher sur le voile pour le fermer).
 
+## Connexion de l'équipe (module 0, 13 déc. 2026)
+
+- **Deux moitiés** : à gauche la vitrine de l'entreprise (image « Page de connexion » et citation,
+  réglées dans le Studio du site ; sans image, un fond sombre et le trait de la marque), à droite
+  le formulaire. Sur téléphone, la vitrine devient un bandeau en haut.
+- **Accueil qui parle** : nom de l'entreprise (et de la succursale s'il n'y en a qu'une),
+  « Bonjour » ou « Bonsoir » selon l'heure sur place.
+- **Langue** au choix en haut à droite (les 5 langues), sinon celle du navigateur.
+- **Code par e-mail** pour la direction et les gérants sur un nouvel appareil (ADR 0005) : six
+  cases, collage accepté, validation dès le 6e chiffre, « Faire confiance à cet appareil
+  30 jours » cochée par défaut. Erreurs dites en clair, avec le nombre d'essais restants.
+- **Retour immédiat** : bouton « Connexion… » avec indicateur pendant la vérification.
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

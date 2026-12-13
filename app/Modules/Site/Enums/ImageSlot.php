@@ -17,6 +17,7 @@ enum ImageSlot: string
     case OfferPass = 'offer_pass';
     case OfferSingle = 'offer_single';
     case Share = 'share';
+    case Login = 'login';
 
     /**
      * Proportions largeur:hauteur du recadrage.
@@ -32,6 +33,7 @@ enum ImageSlot: string
             self::Club => [3, 2],
             self::OfferMembership, self::OfferPass, self::OfferSingle => [5, 2],
             self::Share => [40, 21],
+            self::Login => [4, 5],
         };
     }
 
@@ -48,6 +50,7 @@ enum ImageSlot: string
             self::About, self::Club => [1600, 800],
             self::OfferMembership, self::OfferPass, self::OfferSingle => [1000, 640],
             self::Share => [1200],
+            self::Login => [1200, 800],
         };
     }
 

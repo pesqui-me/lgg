@@ -12,11 +12,15 @@ use App\Modules\Identity\Events\StaffInvited;
 use App\Modules\Identity\Events\StaffRoleAssigned;
 use App\Modules\Identity\Events\StaffSuspended;
 use App\Modules\Identity\Http\Middleware\SetBranchContext;
+use App\Modules\Identity\Http\Middleware\SetGuestLocale;
 use App\Modules\Identity\Listeners\SendInvitationOnInvite;
 use App\Modules\Identity\Livewire\BranchSwitcher;
 use App\Modules\Identity\Models\Staff;
 use App\Modules\Identity\Queries\StaffAccess;
 use App\Modules\Identity\Queries\StaffDirectoryQuery;
+use App\Modules\Organization\Data\SettingDefinition;
+use App\Modules\Organization\Enums\SettingType;
+use App\Modules\Organization\SettingsRegistry;
 use App\Support\Branches\BranchContext;
 use App\Support\Notifications\Channel;
 use App\Support\Notifications\Condition;
@@ -36,7 +40,7 @@ final class IdentityServiceProvider extends ServiceProvider
         $this->app->bind(StaffDirectory::class, StaffDirectoryQuery::class);
     }
 
-    public function boot(NotificationCatalog $catalog): void
+    public function boot(NotificationCatalog $catalog, SettingsRegistry $settings): void
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'identity');
@@ -49,7 +53,7 @@ final class IdentityServiceProvider extends ServiceProvider
 
         Livewire::addComponent(name: 'identity.branch-switcher', class: BranchSwitcher::class);
         // Les requêtes Livewire repassent par la succursale courante, comme la page d'origine.
-        Livewire::addPersistentMiddleware([SetBranchContext::class]);
+        Livewire::addPersistentMiddleware([SetBranchContext::class, SetGuestLocale::class]);
 
         // Le lien d'invitation est un e-mail technique (jeton), hors du moteur de notifications.
         Event::listen(StaffInvited::class, SendInvitationOnInvite::class);
@@ -64,6 +68,9 @@ final class IdentityServiceProvider extends ServiceProvider
 
             return app(StaffAccess::class)->allows($user, $permission, app(BranchContext::class)->id());
         });
+
+        // Code à 6 chiffres par e-mail pour la direction et les gérants sur un nouvel appareil.
+        $settings->declare(new SettingDefinition('identity.login_code', SettingType::Boolean, true));
 
         $catalog->declare(
             new EventDefinition('identity.staff_invited', StaffInvited::class, 'identity', defaultRules: [

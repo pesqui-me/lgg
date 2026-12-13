@@ -12,7 +12,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
-#[Layout('layouts::guest')]
+#[Layout('layouts::auth')]
 final class ForgotPassword extends Component
 {
     #[Validate('required|email|max:190')]

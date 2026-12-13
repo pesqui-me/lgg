@@ -1,0 +1,6 @@
+{{ $intro }}
+
+{{ $code }}
+
+{{ $validity }}
+{{ $warning }}

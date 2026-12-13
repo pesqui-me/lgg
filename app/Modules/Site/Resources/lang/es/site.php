@@ -14,6 +14,7 @@ return [
         'hero_title' => 'Entrena. Muévete. Vive.',
         'hero_subtitle' => 'Clubes bien equipados, entrenadores presentes y abonos sencillos. Elija su club y empiece hoy.',
         'about' => 'Acogemos todos los niveles, del primer entrenamiento a la preparación para competir. Nuestros equipos le acompañan en cada sesión.',
+        'login_quote' => 'La diferencia entre lo que tienes y lo que quieres es lo que haces.',
     ],
     'home' => [
         'cta_offers' => 'Ver ofertas',
@@ -85,6 +86,7 @@ return [
             'hero_title' => 'Título principal',
             'hero_subtitle' => 'Subtítulo',
             'about' => 'Acerca de',
+            'login_quote' => 'Cita de la página de inicio de sesión',
         ],
     ],
     'orders' => ['nav' => 'Ventas en línea', 'title' => 'Ventas en línea', 'intro' => 'Las compras hechas en el sitio. Cuando un cliente muestre su código, active aquí su acceso: queda vinculado a su ficha de cliente con un derecho de acceso.', 'search' => 'Buscar', 'search_hint' => 'Código, nombre, teléfono o correo', 'filter' => 'Filtrar', 'filters' => ['paid' => 'Por recibir', 'handled' => 'Recibidos', 'pending' => 'Sin pagar', 'all' => 'Todas'], 'none' => 'No hay ventas en línea aquí.', 'status' => ['paid' => 'Pagado', 'handled' => 'Cliente recibido', 'pending' => 'Sin pagar', 'activated' => 'Acceso activado'], 'mark_handled' => 'Cliente recibido', 'activate' => 'Activar el acceso', 'activation' => ['client' => 'Ficha del cliente', 'new' => 'Crear una ficha para :name', 'lookalikes' => 'Estas fichas tienen el mismo teléfono o correo que el pedido.', 'starts_on' => 'Inicio del acceso', 'confirm' => 'Activar', 'close' => 'Cerrar']],
@@ -107,6 +109,7 @@ return [
             'offer_pass' => 'Ofertas: bonos',
             'offer_single' => 'Ofertas: sesiones',
             'share' => 'Vista previa al compartir',
+            'login' => 'Página de inicio de sesión',
         ],
         'hints' => [
             'hero' => 'Sujeto a la derecha, izquierda oscura para el título',
@@ -117,6 +120,7 @@ return [
             'offer_pass' => 'Banda de las tarjetas de oferta',
             'offer_single' => 'Banda de las tarjetas de oferta',
             'share' => 'WhatsApp, Facebook; el logo se añade a la izquierda',
+            'login' => 'Vertical, sujeto en el centro; la parte inferior se oscurece para la cita',
         ],
         'errors' => [
             'unreadable' => 'No se puede leer esta imagen. Pruebe con PNG, JPG o WebP.',

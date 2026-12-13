@@ -21,7 +21,8 @@ actions sans rechargement et une recherche dès 2 caractères.
   (licence OFL, `resources/fonts/OFL-Archivo.txt`). Le chinois utilise la police du système.
 - Pas de Fortify ni de Breeze : connexion, invitation et déconnexion tiennent en trois Actions du
   module Identity et réutilisent le courtier de mots de passe de Laravel. La double
-  authentification fera l'objet de sa propre ADR (bibliothèque TOTP).
+  authentification fera l'objet de sa propre ADR : voir l'ADR 0005 (code par e-mail et appareil
+  de confiance, sans TOTP).
 
 ## Conséquences
 
