@@ -14,6 +14,7 @@ return [
         'hero_title' => 'Train. Move. Live.',
         'hero_subtitle' => 'Well-equipped clubs, coaches on hand and simple memberships. Pick your club and start today.',
         'about' => 'We welcome every level, from your first workout to competition prep. Our teams support you at every session.',
+        'login_quote' => 'The difference between what you have and what you want is what you do.',
     ],
     'home' => [
         'cta_offers' => 'See offers',
@@ -85,6 +86,7 @@ return [
             'hero_title' => 'Main title',
             'hero_subtitle' => 'Subtitle',
             'about' => 'About',
+            'login_quote' => 'Login page quote',
         ],
     ],
     'orders' => ['nav' => 'Online sales', 'title' => 'Online sales', 'intro' => 'Purchases made on the website. When a customer shows their code, activate their access here: it is linked to their client record with an access right.', 'search' => 'Search', 'search_hint' => 'Code, name, phone or email', 'filter' => 'Filter', 'filters' => ['paid' => 'To welcome', 'handled' => 'Welcomed', 'pending' => 'Unpaid', 'all' => 'All'], 'none' => 'No online sales here.', 'status' => ['paid' => 'Paid', 'handled' => 'Customer welcomed', 'pending' => 'Unpaid', 'activated' => 'Access activated'], 'mark_handled' => 'Customer welcomed', 'activate' => 'Activate access', 'activation' => ['client' => 'Client record', 'new' => 'Create a record for :name', 'lookalikes' => 'These records have the same phone or e-mail as the order.', 'starts_on' => 'Access starts', 'confirm' => 'Activate', 'close' => 'Close']],
@@ -107,6 +109,7 @@ return [
             'offer_pass' => 'Offers: passes',
             'offer_single' => 'Offers: single sessions',
             'share' => 'Share preview',
+            'login' => 'Login page',
         ],
         'hints' => [
             'hero' => 'Subject on the right, dark left side for the title',
@@ -117,6 +120,7 @@ return [
             'offer_pass' => 'Banner of offer cards',
             'offer_single' => 'Banner of offer cards',
             'share' => 'WhatsApp, Facebook; the logo is added on the left',
+            'login' => 'Portrait, subject in the centre; the bottom is darkened for the quote',
         ],
         'errors' => [
             'unreadable' => 'This image cannot be read. Try a PNG, JPG or WebP file.',

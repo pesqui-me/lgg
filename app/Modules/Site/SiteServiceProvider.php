@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Site;
 
 use App\Modules\Payments\Events\PaymentSucceeded;
+use App\Modules\Site\Contracts\Showcase;
 use App\Modules\Site\Http\SetSiteLocale;
 use App\Modules\Site\Listeners\MarkOrderPaidOnPayment;
 use App\Modules\Site\Livewire\ImageStudio;
@@ -12,6 +13,7 @@ use App\Modules\Site\Livewire\OrderList;
 use App\Modules\Site\Livewire\Purchase;
 use App\Modules\Site\Livewire\Studio;
 use App\Modules\Site\Models\SiteOrder;
+use App\Modules\Site\Queries\ShowcaseQuery;
 use App\Modules\Site\Queries\SiteImages;
 use App\Modules\Site\Queries\SiteTexts;
 use App\Support\Navigation\Navigation;
@@ -27,6 +29,7 @@ final class SiteServiceProvider extends ServiceProvider
     {
         $this->app->scoped(SiteTexts::class);
         $this->app->scoped(SiteImages::class);
+        $this->app->bind(Showcase::class, ShowcaseQuery::class);
     }
 
     public function boot(Navigation $navigation): void

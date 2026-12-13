@@ -14,6 +14,7 @@ return [
         'hero_title' => 'Entraînez-vous. Bougez. Vivez.',
         'hero_subtitle' => 'Des clubs équipés, des coachs présents et des abonnements simples. Choisissez votre club et commencez dès aujourd\'hui.',
         'about' => 'Nous accueillons tous les niveaux, du premier entraînement à la préparation de compétition. Nos équipes vous accompagnent à chaque séance.',
+        'login_quote' => 'La différence entre ce que tu as et ce que tu veux, c\'est ce que tu fais.',
     ],
     'home' => [
         'cta_offers' => 'Voir les offres',
@@ -85,6 +86,7 @@ return [
             'hero_title' => 'Grand titre',
             'hero_subtitle' => 'Sous-titre',
             'about' => 'À propos',
+            'login_quote' => 'Citation de la page de connexion',
         ],
     ],
     'orders' => ['nav' => 'Ventes en ligne', 'title' => 'Ventes en ligne', 'intro' => 'Les achats faits sur le site. Quand un client se présente avec son code, activez son accès ici : il est rattaché à sa fiche client avec son droit d\'accès.', 'search' => 'Rechercher', 'search_hint' => 'Code, nom, téléphone ou e-mail', 'filter' => 'Filtrer', 'filters' => ['paid' => 'À recevoir', 'handled' => 'Reçus', 'pending' => 'Non payés', 'all' => 'Toutes'], 'none' => 'Aucune vente en ligne ici.', 'status' => ['paid' => 'Payé', 'handled' => 'Client reçu', 'pending' => 'Non payé', 'activated' => 'Accès activé'], 'mark_handled' => 'Client reçu', 'activate' => 'Activer l\'accès', 'activation' => ['client' => 'Fiche du client', 'new' => 'Créer une fiche pour :name', 'lookalikes' => 'Ces fiches ont le même téléphone ou le même e-mail que la commande.', 'starts_on' => 'Début de l\'accès', 'confirm' => 'Activer', 'close' => 'Fermer']],
@@ -107,6 +109,7 @@ return [
             'offer_pass' => 'Offres : pass et carnets',
             'offer_single' => 'Offres : séances',
             'share' => 'Aperçu de partage',
+            'login' => 'Page de connexion',
         ],
         'hints' => [
             'hero' => 'Sujet à droite, gauche sombre pour le titre',
@@ -117,6 +120,7 @@ return [
             'offer_pass' => 'Bandeau des cartes d\'offre',
             'offer_single' => 'Bandeau des cartes d\'offre',
             'share' => 'WhatsApp, Facebook ; le logo est ajouté à gauche',
+            'login' => 'Portrait, sujet au centre ; le bas est assombri pour la citation',
         ],
         'errors' => [
             'unreadable' => 'Cette image ne peut pas être lue. Essayez un fichier PNG, JPG ou WebP.',
