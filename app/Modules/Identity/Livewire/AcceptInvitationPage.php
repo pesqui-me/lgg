@@ -7,6 +7,7 @@ namespace App\Modules\Identity\Livewire;
 use App\Modules\Identity\Actions\AcceptInvitation;
 use App\Modules\Identity\Exceptions\LoginRefused;
 use App\Modules\Identity\Models\Staff;
+use App\Modules\Identity\Queries\StaffAccess;
 use App\Support\I18n\Translate;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -56,7 +57,10 @@ final class AcceptInvitationPage extends Component
 
         Auth::login($staff);
         session()->regenerate();
-        $this->redirect(route('admin.home'));
+        // Premier jour : l'équipe d'une succursale choisit tout de suite son code de poste.
+        $this->redirect(app(StaffAccess::class)->branchIds($staff) === null
+            ? route('admin.home')
+            : route('account.show', ['bienvenue' => 1]));
     }
 
     public function render(): View

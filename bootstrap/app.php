@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Identity\Http\Middleware\EnforceStation;
 use App\Modules\Identity\Http\Middleware\SetBranchContext;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -15,8 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Espace de gestion : connecté, avec la succursale courante fixée.
-        $middleware->group('admin', ['web', 'auth', SetBranchContext::class]);
+        // Espace de gestion : connecté, avec la succursale courante fixée (celle du poste
+        // d'accueil partagé, qui se verrouille seul, quand la session est ouverte sur un poste).
+        $middleware->group('admin', ['web', 'auth', SetBranchContext::class, EnforceStation::class]);
         $middleware->redirectGuestsTo(fn (): string => route('login'));
         $middleware->redirectUsersTo(fn (): string => route('admin.home'));
     })

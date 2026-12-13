@@ -112,7 +112,8 @@ it('envoie le lien d\'invitation et laisse choisir son mot de passe', function (
         ->set('password_confirmation', 'un-mot-de-passe-long')
         ->call('accept')
         ->assertHasNoErrors()
-        ->assertRedirect(route('admin.home'));
+        // Premier jour : une personne d'une succursale choisit d'abord son code de poste.
+        ->assertRedirect(route('account.show', ['bienvenue' => 1]));
 
     expect(auth()->id())->toBe($coach->id);
 });

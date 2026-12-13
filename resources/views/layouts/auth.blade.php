@@ -23,7 +23,12 @@
 </head>
 <body class="min-h-dvh bg-ground font-sans text-ink">
     <div class="flex min-h-dvh flex-wrap">
-        <aside class="relative flex min-h-[232px] flex-[1_1_440px] flex-col justify-between gap-6 overflow-hidden bg-chrome p-6 text-on-chrome sm:min-h-[420px] sm:p-10">
+        {{-- $compact : la vitrine se fait petite quand elle passe au-dessus (tablette en portrait), pour garder le formulaire visible sans défiler. --}}
+        <aside @class([
+            'relative flex flex-[1_1_440px] flex-col justify-between gap-6 overflow-hidden bg-chrome p-6 text-on-chrome sm:p-10',
+            'min-h-[232px] sm:min-h-[420px]' => ! isset($compact),
+            'min-[960px]:min-h-[420px]' => isset($compact),
+        ])>
             @if ($image)
                 <img src="{{ $image->url() }}" srcset="{{ $image->srcset() }}" sizes="(min-width: 960px) 45vw, 100vw"
                      width="{{ $image->width }}" height="{{ $image->height }}" alt=""
@@ -35,7 +40,7 @@
                 <span aria-hidden="true" class="ng-trait absolute right-28 top-0 h-full w-6 bg-brand/20"></span>
             @endif
 
-            <div class="relative">
+            <div class="relative flex flex-wrap items-center justify-between gap-4">
                 <a href="{{ route('home') }}" class="ng-press inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-chrome">
                     @if ($brand->logoUrl)
                         <span class="inline-flex items-center rounded-sm bg-white px-3 py-2">
@@ -45,14 +50,19 @@
                         <span class="text-2xl font-black italic tracking-tight ng-condensed">{{ $brand->name }}</span>
                     @endif
                 </a>
+                {{ $asideBadge ?? '' }}
             </div>
 
+            @isset($aside)
+                {{ $aside }}
+            @else
             <figure class="relative flex max-w-[460px] flex-col gap-4 sm:gap-5">
                 <span aria-hidden="true" class="ng-trait block h-1.5 w-14 bg-brand"></span>
                 <blockquote class="text-[22px] font-extrabold leading-[1.05] tracking-[-0.01em] ng-condensed sm:text-[34px]">
                     {{ __('identity::auth.login.quote', ['quote' => $quote]) }}
                 </blockquote>
             </figure>
+            @endisset
         </aside>
 
         <main class="flex min-w-0 flex-[999_1_520px] flex-col px-5 py-4 sm:px-10 sm:py-5">

@@ -77,6 +77,32 @@ final readonly class StaffAccess
             && $this->allows($actor, Permission::IdentityManageBranchStaff, $branchId);
     }
 
+    /**
+     * L'acteur peut-il agir sur le compte de cette personne (débloquer, effacer son code de
+     * poste) ? Direction et propriétaire : tout le monde ; gérant : la caisse, l'accueil et les
+     * coachs de ses succursales.
+     */
+    public function canManagePerson(Staff $actor, Staff $target): bool
+    {
+        if ($actor->isSuspended() || $actor->id === $target->id) {
+            return false;
+        }
+
+        if ($this->allows($actor, Permission::IdentityManageStaff)) {
+            return ! $this->hasRole($target, Role::Owner) || $this->hasRole($actor, Role::Owner);
+        }
+
+        foreach ($this->assignments($target) as $assignment) {
+            if ($assignment->branch_id !== null
+                && in_array($assignment->role, [Role::Cashier, Role::Reception, Role::Coach], true)
+                && $this->allows($actor, Permission::IdentityManageBranchStaff, $assignment->branch_id)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function hasRole(Staff $staff, Role $role): bool
     {
         if ($staff->isSuspended()) {
