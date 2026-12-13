@@ -3,6 +3,7 @@
     $mainEntries = $shell->main();
     $settingsEntries = $shell->settings();
     $person = $shell->person();
+    $station = $shell->station();
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -80,21 +81,33 @@
                 @endif
 
                 @if ($person)
-                    <div class="flex items-center gap-2.5 border-t border-on-chrome/12 pt-3">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-extrabold text-on-brand" aria-hidden="true">{{ $person['initials'] }}</span>
-                        <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-bold">{{ $person['name'] }}</p>
-                            @if ($person['role'] !== '')
-                                <p class="truncate text-xs text-on-chrome-subtle">{{ $person['role'] }}</p>
-                            @endif
-                        </div>
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button type="submit" class="ng-press flex size-11 items-center justify-center rounded-sm text-on-chrome-muted hover:bg-on-chrome/8 hover:text-on-chrome" title="{{ __('shell::shell.user.logout') }}">
-                                <span class="sr-only">{{ __('shell::shell.user.logout') }}</span>
-                                <x-ui.icon name="log-out" />
-                            </button>
-                        </form>
+                    <div class="flex items-center gap-1 border-t border-on-chrome/12 pt-3">
+                        <a href="{{ route('account.show') }}" @if (request()->routeIs('account.show')) aria-current="page" @endif
+                           class="ng-press flex min-w-0 flex-1 items-center gap-2.5 rounded-sm p-1 hover:bg-on-chrome/8"
+                           title="{{ __('identity::station.account.nav') }}">
+                            <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-extrabold text-on-brand" aria-hidden="true">{{ $person['initials'] }}</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate text-sm font-bold">{{ $person['name'] }}</span>
+                                <span class="block truncate text-xs text-on-chrome-subtle">{{ $person['role'] !== '' ? $person['role'] : __('identity::station.account.nav') }}</span>
+                            </span>
+                        </a>
+                        @if ($station)
+                            <form method="POST" action="{{ route('station.lock_now') }}">
+                                @csrf
+                                <button type="submit" class="ng-press flex size-11 items-center justify-center rounded-sm text-on-chrome-muted hover:bg-on-chrome/8 hover:text-on-chrome" title="{{ __('identity::station.shell.lock') }}">
+                                    <span class="sr-only">{{ __('identity::station.shell.lock') }}</span>
+                                    <x-ui.icon name="lock" />
+                                </button>
+                            </form>
+                        @else
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" class="ng-press flex size-11 items-center justify-center rounded-sm text-on-chrome-muted hover:bg-on-chrome/8 hover:text-on-chrome" title="{{ __('shell::shell.user.logout') }}">
+                                    <span class="sr-only">{{ __('shell::shell.user.logout') }}</span>
+                                    <x-ui.icon name="log-out" />
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 @endif
             </div>
@@ -109,6 +122,21 @@
                 <a href="{{ route('admin.home') }}" class="min-w-0 truncate text-lg font-black italic tracking-tight ng-condensed lg:hidden">{{ $brand->name }}</a>
                 <p class="hidden min-w-0 truncate text-sm text-ink-muted lg:block">{{ $shell->context() }}</p>
                 <div class="ml-auto flex items-center gap-1">
+                    @if ($station)
+                        {{-- Poste partagé : verrouillage d'un geste, et tout seul après quelques minutes sans activité. --}}
+                        <form method="POST" action="{{ route('station.lock_now') }}" class="flex items-center gap-2"
+                              x-data="{ limit: {{ $station->lockSeconds }} }"
+                              x-init="setInterval(() => { if (window.ngIdleSeconds && window.ngIdleSeconds() >= limit) { $refs.idle.value = '1'; $el.submit() } }, 5000)">
+                            @csrf
+                            <input type="hidden" name="idle" value="0" x-ref="idle">
+                            <span class="hidden items-center gap-1.5 rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-bold text-ink-muted sm:inline-flex">
+                                <x-ui.icon name="monitor-smartphone" :size="14" :stroke="2" />{{ __('identity::station.shell.badge') }} · {{ $station->name }}
+                            </span>
+                            <button type="submit" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm bg-chrome px-3.5 text-sm font-semibold text-on-chrome hover:bg-[#3a3a37]">
+                                <x-ui.icon name="lock" :size="18" />{{ __('identity::station.shell.lock') }}
+                            </button>
+                        </form>
+                    @endif
                     <livewire:notifications.bell />
                 </div>
             </header>

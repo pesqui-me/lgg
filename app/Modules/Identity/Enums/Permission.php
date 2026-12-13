@@ -17,6 +17,7 @@ enum Permission: string
     case IdentityViewStaff = 'identity.view_staff';
     case IdentityManageStaff = 'identity.manage_staff';
     case IdentityManageBranchStaff = 'identity.manage_branch_staff';
+    case IdentityManageStations = 'identity.manage_stations';
     case NotificationsManageRules = 'notifications.manage_rules';
     case NotificationsManageBranchRules = 'notifications.manage_branch_rules';
     case CatalogManageOffers = 'catalog.manage_offers';
@@ -35,4 +36,27 @@ enum Permission: string
     case SalesSell = 'sales.sell';
     case SalesDiscount = 'sales.discount';
     case SalesRefund = 'sales.refund';
+
+    /**
+     * Ce qu'un poste d'accueil partagé permet, quel que soit le rôle de la personne qui l'ouvre
+     * (accueil et caisse seulement, jamais les réglages) : décision D2 du module 0.
+     *
+     * @return list<self>
+     */
+    public static function station(): array
+    {
+        return [
+            self::OrganizationViewBranch,
+            self::SiteViewOrders,
+            self::ClientsView,
+            self::ClientsManage,
+            self::EntitlementsView,
+            self::EntitlementsGrant,
+            self::EntitlementsPause,
+            self::SalesView,
+            self::SalesSell,
+            self::SalesDiscount,
+            self::SalesRefund,
+        ];
+    }
 }

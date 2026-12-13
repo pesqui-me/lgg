@@ -21,6 +21,8 @@ use Illuminate\Notifications\Notifiable;
  * @property string $name
  * @property string $email
  * @property string|null $password null tant que l'invitation n'est pas acceptée
+ * @property string|null $station_pin empreinte du code de poste
+ * @property CarbonImmutable|null $station_pin_set_at
  * @property string|null $locale
  * @property CarbonImmutable|null $suspended_at
  * @property CarbonImmutable $created_at
@@ -37,7 +39,7 @@ final class Staff extends Authenticatable
 
     protected $fillable = ['name', 'email', 'password', 'locale'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'station_pin'];
 
     /**
      * @return list<string>
@@ -68,6 +70,8 @@ final class Staff extends Authenticatable
         return [
             'password' => 'hashed',
             'suspended_at' => 'immutable_datetime',
+            'station_pin' => 'hashed',
+            'station_pin_set_at' => 'immutable_datetime',
         ];
     }
 }

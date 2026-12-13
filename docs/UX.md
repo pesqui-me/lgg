@@ -52,6 +52,21 @@ canevas « NOGYM module 0 ».
   30 jours » cochée par défaut. Erreurs dites en clair, avec le nombre d'essais restants.
 - **Retour immédiat** : bouton « Connexion… » avec indicateur pendant la vérification.
 
+## Poste d'accueil partagé (module 0, 13 déc. 2026)
+
+- **On touche son nom, on tape son code** (ADR 0006) : tuiles avec initiales et prénom, la
+  dernière personne en premier ; pavé numérique de grande taille pour la tablette, clavier
+  accepté sur ordinateur ; « Ouvrir » s'active dès 4 chiffres.
+- **L'écran dit où l'on est** : heure en grand, date, « Verrouillé à … », nom du poste.
+- **Erreur visible tout de suite** : le pavé tremble, le message dit le nombre d'essais restants
+  ou le temps de blocage.
+- **Un poste se voit** : pastille « Poste partagé · nom » en haut, bouton « Verrouiller le
+  poste » toujours à portée ; le menu ne garde que l'accueil et la caisse.
+- **Mon compte** : chacun choisit ou change son code en trois cases ; une nouvelle personne y
+  arrive dès son invitation acceptée.
+- **Postes d'accueil** (réglages) : les admins déclarent ou retirent un poste ; les gérants
+  débloquent une personne ou effacent un code oublié.
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

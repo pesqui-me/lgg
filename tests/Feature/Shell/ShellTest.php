@@ -62,13 +62,15 @@ it('réserve la page des réglages à qui peut régler quelque chose', function 
         ->assertSee(__('organization::organization.profile.nav'))
         ->assertSee(__('payments::payments.settings.nav'))
         ->assertSee(__('site::site.studio.nav'))
-        ->assertSee(__('notifications::notifications.rules.title'));
+        ->assertSee(__('notifications::notifications.rules.title'))
+        ->assertSee(__('identity::station.admin.title'));
 
-    // Le gérant ne règle que les notifications de sa succursale.
+    // Le gérant règle les notifications de sa succursale et les codes de poste de son équipe.
     $manager = member(Role::Manager, $this->branchA, 'gerant@example.test');
     $this->actingAs($manager)->get('/admin/reglages')
         ->assertOk()
         ->assertSee(__('notifications::notifications.rules.title'))
+        ->assertSee(__('identity::station.admin.title'))
         ->assertDontSee(__('payments::payments.settings.nav'));
 
     $reception = member(Role::Reception, $this->branchA, 'accueil@example.test');

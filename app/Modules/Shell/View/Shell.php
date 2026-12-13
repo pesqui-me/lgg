@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Shell\View;
 
 use App\Modules\Identity\Contracts\StaffDirectory;
+use App\Modules\Identity\Contracts\StationMode;
+use App\Modules\Identity\Data\StationView;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Shell\Data\MenuEntry;
 use App\Support\Branches\BranchContext;
@@ -28,7 +30,14 @@ final readonly class Shell
         private StaffDirectory $staff,
         private Branches $branches,
         private BranchContext $context,
+        private StationMode $stationMode,
     ) {}
+
+    /** Le poste d'accueil partagé sur lequel la session est ouverte, s'il y en a un. */
+    public function station(): ?StationView
+    {
+        return $this->stationMode->current();
+    }
 
     /** @return list<MenuEntry> */
     public function main(): array

@@ -7,21 +7,29 @@ namespace App\Modules\Identity;
 use App\Modules\Identity\Console\CreateOwnerCommand;
 use App\Modules\Identity\Console\InvitationLinkCommand;
 use App\Modules\Identity\Contracts\StaffDirectory;
+use App\Modules\Identity\Contracts\StationMode;
 use App\Modules\Identity\Enums\Permission;
 use App\Modules\Identity\Events\StaffInvited;
 use App\Modules\Identity\Events\StaffRoleAssigned;
 use App\Modules\Identity\Events\StaffSuspended;
+use App\Modules\Identity\Http\Middleware\EnforceStation;
 use App\Modules\Identity\Http\Middleware\SetBranchContext;
 use App\Modules\Identity\Http\Middleware\SetGuestLocale;
+use App\Modules\Identity\Http\StationSession;
 use App\Modules\Identity\Listeners\SendInvitationOnInvite;
 use App\Modules\Identity\Livewire\BranchSwitcher;
 use App\Modules\Identity\Models\Staff;
 use App\Modules\Identity\Queries\StaffAccess;
 use App\Modules\Identity\Queries\StaffDirectoryQuery;
+use App\Modules\Identity\Queries\StationModeQuery;
 use App\Modules\Organization\Data\SettingDefinition;
+use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Support\Branches\BranchContext;
+use App\Support\Navigation\Navigation;
+use App\Support\Navigation\NavItem;
+use App\Support\Navigation\NavSection;
 use App\Support\Notifications\Channel;
 use App\Support\Notifications\Condition;
 use App\Support\Notifications\EventDefinition;
@@ -38,9 +46,10 @@ final class IdentityServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(StaffDirectory::class, StaffDirectoryQuery::class);
+        $this->app->bind(StationMode::class, StationModeQuery::class);
     }
 
-    public function boot(NotificationCatalog $catalog, SettingsRegistry $settings): void
+    public function boot(NotificationCatalog $catalog, SettingsRegistry $settings, Navigation $navigation): void
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'identity');
@@ -53,7 +62,7 @@ final class IdentityServiceProvider extends ServiceProvider
 
         Livewire::addComponent(name: 'identity.branch-switcher', class: BranchSwitcher::class);
         // Les requêtes Livewire repassent par la succursale courante, comme la page d'origine.
-        Livewire::addPersistentMiddleware([SetBranchContext::class, SetGuestLocale::class]);
+        Livewire::addPersistentMiddleware([SetBranchContext::class, EnforceStation::class, SetGuestLocale::class]);
 
         // Le lien d'invitation est un e-mail technique (jeton), hors du moteur de notifications.
         Event::listen(StaffInvited::class, SendInvitationOnInvite::class);
@@ -66,12 +75,21 @@ final class IdentityServiceProvider extends ServiceProvider
                 return null;
             }
 
+            // Sur un poste d'accueil partagé : accueil et caisse seulement, quel que soit le rôle.
+            if (StationSession::active() && ! in_array($permission, Permission::station(), true)) {
+                return false;
+            }
+
             return app(StaffAccess::class)->allows($user, $permission, app(BranchContext::class)->id());
         });
 
         // Code à 6 chiffres par e-mail sur un nouvel appareil : toujours pour les admins,
         // pour les gérants tant que ce réglage reste actif.
         $settings->declare(new SettingDefinition('identity.manager_login_code', SettingType::Boolean, true));
+        // Verrouillage du poste d'accueil partagé après N minutes sans activité.
+        $settings->declare(new SettingDefinition('identity.station_lock_minutes', SettingType::Integer, 5, SettingScope::Branch, 1, 60));
+
+        $navigation->add(new NavItem('stations', 'identity::station.admin.title', 'stations.index', 'monitor-smartphone', [Permission::IdentityManageStations->value, Permission::IdentityManageBranchStaff->value], NavSection::Settings, 15, description: 'identity::station.admin.nav_description'));
 
         $catalog->declare(
             new EventDefinition('identity.staff_invited', StaffInvited::class, 'identity', defaultRules: [

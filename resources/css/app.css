@@ -186,3 +186,10 @@
 @utility ng-tabular {
     font-variant-numeric: tabular-nums;
 }
+
+/* Code refusé : les points du code tremblent une fois. */
+@keyframes ng-shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+}
