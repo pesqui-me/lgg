@@ -45,6 +45,20 @@ final class ClientDirectory implements Clients
         return $this->follow(Person::withTrashed()->find($id));
     }
 
+    public function findMany(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $cards = [];
+        foreach (Person::query()->whereIn('id', array_values(array_unique($ids)))->whereNull('merged_into_id')->get() as $person) {
+            $cards[$person->id] = self::card($person);
+        }
+
+        return $cards;
+    }
+
     public function search(string $term, int $limit = 10): array
     {
         return array_values(self::filter(Person::query(), $term)

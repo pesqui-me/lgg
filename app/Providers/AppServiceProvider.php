@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Support\Branches\BranchContext;
+use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,9 @@ final class AppServiceProvider extends ServiceProvider
 
         // Les modules y déclarent leurs entrées de menu au démarrage.
         $this->app->singleton(Navigation::class);
+
+        // Et leurs blocs, chiffres et choses à faire pour les accueils.
+        $this->app->singleton(HomeRegistry::class);
     }
 
     public function boot(): void

@@ -84,4 +84,9 @@ return [
         'need_recipient' => '请至少保留一个接收人。',
         'need_channel' => '请至少保留一个渠道。',
     ],
+    'home' => [
+        'decide_title' => '待决定',
+        'decide_none' => '没有需要您决定的事项。',
+        'decide_all' => '查看全部（:count）',
+    ],
 ];

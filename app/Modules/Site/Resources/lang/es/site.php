@@ -136,4 +136,5 @@ return [
         'payment_unavailable' => 'El pago en línea no está disponible ahora. Puede inscribirse en la recepción del club.',
         'too_many' => 'Demasiados intentos. Inténtelo dentro de una hora o contacte con el club.',
     ],
+    'desk' => ['todo_orders' => '{1} :count pedido en línea por activar|[2,*] :count pedidos en línea por activar'],
 ];

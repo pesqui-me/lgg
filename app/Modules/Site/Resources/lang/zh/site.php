@@ -136,4 +136,5 @@ return [
         'payment_unavailable' => '在线支付暂不可用。您可以到门店前台办理。',
         'too_many' => '尝试次数过多。请一小时后再试或联系门店。',
     ],
+    'desk' => ['todo_orders' => ':count 个在线订单待激活'],
 ];

@@ -10,13 +10,6 @@ return [
         'home' => 'Accueil',
         'notifications' => 'Notifications',
     ],
-    'home' => [
-        'greeting' => 'Bonjour :name',
-        'todo_title' => 'À traiter',
-        'todo_body' => 'Les demandes qui attendent votre décision apparaissent dans les notifications.',
-        'next_title' => 'Bientôt',
-        'next_body' => 'Clients, ventes, caisse et accès arrivent dans les prochaines phases.',
-    ],
     // Nom de chaque langue dans sa propre langue (sélecteurs de langue).
     'locales' => [
         'fr' => 'Français',

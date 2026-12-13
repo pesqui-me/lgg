@@ -67,4 +67,7 @@ return [
         'merge_archived' => 'Ambas fichas deben estar activas.',
         'not_found' => 'No hay ficha activa con este código.',
     ],
+    'home' => [
+        'figure_new' => 'Clientes nuevos',
+    ],
 ];

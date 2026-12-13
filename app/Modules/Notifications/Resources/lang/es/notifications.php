@@ -84,4 +84,9 @@ return [
         'need_recipient' => 'Mantenga al menos un destinatario.',
         'need_channel' => 'Mantenga al menos un canal.',
     ],
+    'home' => [
+        'decide_title' => 'Por decidir',
+        'decide_none' => 'Nada espera su decisión.',
+        'decide_all' => 'Ver todo (:count)',
+    ],
 ];

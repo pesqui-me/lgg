@@ -16,6 +16,8 @@ use App\Modules\Site\Models\SiteOrder;
 use App\Modules\Site\Queries\ShowcaseQuery;
 use App\Modules\Site\Queries\SiteImages;
 use App\Modules\Site\Queries\SiteTexts;
+use App\Modules\Site\Queries\SiteTodos;
+use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Navigation\NavSection;
@@ -32,8 +34,10 @@ final class SiteServiceProvider extends ServiceProvider
         $this->app->bind(Showcase::class, ShowcaseQuery::class);
     }
 
-    public function boot(Navigation $navigation): void
+    public function boot(Navigation $navigation, HomeRegistry $home): void
     {
+        $home->todos(SiteTodos::class);
+
         $navigation->add(
             new NavItem('site-orders', 'site::site.orders.nav', 'site.orders', 'shopping-cart', ['site.view_orders'], order: 25,
                 // Ventes payées en ligne dont le client n'a pas encore été reçu.

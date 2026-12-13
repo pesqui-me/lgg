@@ -67,4 +67,7 @@ return [
         'merge_archived' => 'Both records must be active to be merged.',
         'not_found' => 'No active record with this code.',
     ],
+    'home' => [
+        'figure_new' => 'New clients',
+    ],
 ];

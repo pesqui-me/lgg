@@ -67,4 +67,7 @@ return [
         'merge_archived' => 'Les deux fiches doivent être actives pour être fusionnées.',
         'not_found' => 'Aucune fiche active avec ce code.',
     ],
+    'home' => [
+        'figure_new' => 'Nouveaux clients',
+    ],
 ];

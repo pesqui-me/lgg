@@ -67,4 +67,7 @@ return [
         'merge_archived' => '两份档案都必须为有效状态。',
         'not_found' => '没有此编号的有效档案。',
     ],
+    'home' => [
+        'figure_new' => '新客户',
+    ],
 ];
