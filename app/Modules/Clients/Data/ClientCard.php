@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Data;
 
+use Carbon\CarbonImmutable;
+
 /**
  * Ce que les autres modules voient d'un client.
  */
@@ -17,5 +19,6 @@ final readonly class ClientCard
         public ?string $phone,
         public ?string $email,
         public ?int $homeBranchId,
+        public ?CarbonImmutable $since = null,
     ) {}
 }

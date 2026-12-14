@@ -84,7 +84,7 @@ final class Renewals extends Component
                     'whatsapp' => self::whatsapp($card->phone, $message),
                     'message' => $message,
                     'client' => route('clients.show', $card->publicId),
-                    'renew' => $canSell ? route('sales.create', ['client' => $card->code]) : null,
+                    'renew' => $canSell ? route('sales.create', ['client' => $card->code, 'offre' => $right->offerCode]) : null,
                 ];
             }
         }

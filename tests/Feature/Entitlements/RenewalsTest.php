@@ -133,7 +133,7 @@ it('propose WhatsApp pour un numéro international et un message à copier sinon
         ->assertSee('https://wa.me/2290197000011?text=', false)
         ->assertSee('tel:97000014', false)
         ->assertSee(__('entitlements::entitlements.renewals.copy'))
-        ->assertSee(route('sales.create', ['client' => $this->bio->code]), false);
+        ->assertSee(e(route('sales.create', ['client' => $this->bio->code, 'offre' => 'MENSUEL'])), false);
 
     // Le numéro local de Yao n'a pas de lien WhatsApp : on ne devine pas le pays.
     expect(substr_count((string) $response->getContent(), 'https://wa.me/'))->toBe(1);

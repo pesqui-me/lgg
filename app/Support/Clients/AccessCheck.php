@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support\Clients;
+
+use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
+
+/**
+ * Le droit d'accès d'un client dans une succursale, tel que le voit l'accueil au moment d'un scan :
+ * le verdict, ce qui l'explique et l'offre à proposer pour renouveler.
+ */
+final readonly class AccessCheck
+{
+    /**
+     * @param  string|null  $offerName  formule concernée par le verdict
+     * @param  CarbonImmutable|null  $endsOn  dernier jour valable (null = sans fin)
+     * @param  int|null  $daysLeft  jours restants après aujourd'hui (actif)
+     * @param  int|null  $daysAgo  jours depuis la fin (expiré)
+     * @param  CarbonImmutable|null  $startsOn  premier jour (pas encore commencé)
+     * @param  CarbonImmutable|null  $pausedUntil  dernier jour de la pause en cours
+     * @param  string|null  $elsewhere  nom de la succursale où le client est abonné
+     * @param  string|null  $renewOfferCode  offre à revendre ici pour renouveler
+     */
+    public function __construct(
+        public AccessVerdict $verdict,
+        public ?string $offerName = null,
+        public ?CarbonImmutable $endsOn = null,
+        public ?int $daysLeft = null,
+        public ?int $daysAgo = null,
+        public ?CarbonImmutable $startsOn = null,
+        public ?CarbonImmutable $pausedUntil = null,
+        public ?string $elsewhere = null,
+        public ?string $renewOfferCode = null,
+        public ?Money $renewPrice = null,
+    ) {}
+}

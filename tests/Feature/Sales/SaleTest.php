@@ -178,3 +178,16 @@ it('réserve la remise et le remboursement aux bons rôles', function (): void {
         ->assertForbidden();
     Livewire::actingAs($coach)->test(SaleDesk::class)->assertForbidden();
 });
+
+it('ouvre la caisse sur le client et l\'offre à renouveler', function (): void {
+    $reception = app(InviteStaff::class)->handle(new NewStaff('Accueil Démo', 'accueil@example.test', Role::Reception, $this->branch->id));
+    app(BranchContext::class)->set($this->branch->id);
+
+    Livewire::actingAs($reception)->test(SaleDesk::class, ['clientRef' => $this->person->code, 'offerCode' => 'mensuel'])
+        ->assertSet('personId', $this->person->id)
+        ->assertSet('lines.0.offer', $this->monthly->public_id);
+
+    // Une offre inconnue ou pas vendue ici laisse la ligne vide.
+    Livewire::actingAs($reception)->test(SaleDesk::class, ['offerCode' => 'INCONNUE'])
+        ->assertSet('lines.0.offer', '');
+});

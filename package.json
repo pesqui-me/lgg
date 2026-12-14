@@ -15,5 +15,9 @@
     },
     "optionalDependencies": {
         "@laravel/multiplex": "^0.4.1"
+    },
+    "dependencies": {
+        "barcode-detector": "3.2.6",
+        "zxing-wasm": "3.1.9"
     }
 }

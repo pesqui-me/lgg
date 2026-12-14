@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Shell\Enums;
+
+/**
+ * Ce que dit un scan, et le son qui l'accompagne.
+ */
+enum ScanResult: string
+{
+    case Allowed = 'allowed';
+    case Refused = 'refused';
+    case Unknown = 'unknown';
+}

@@ -149,6 +149,14 @@
                         </form>
                     @endif
                     <livewire:notifications.bell />
+                    @can('clients.view')
+                        {{-- Scanner à la caméra ; la douchette, elle, marche sur tous les écrans sans rien ouvrir. --}}
+                        <button type="button" x-on:click="$dispatch('ng-scan-camera')"
+                                class="ng-press ml-1 inline-flex h-11 items-center justify-center gap-2 rounded-sm bg-brand px-3 text-[15px] font-bold text-on-brand hover:bg-brand-strong sm:px-4"
+                                title="{{ __('shell::shell.scan.button_hint') }}">
+                            <x-ui.icon name="camera" :size="20" /><span class="sr-only sm:not-sr-only">{{ __('shell::shell.scan.button') }}</span>
+                        </button>
+                    @endcan
                 </div>
             </header>
 
@@ -158,6 +166,9 @@
         </div>
     </div>
     <livewire:shell.command-bar />
+    @can('clients.view')
+        <livewire:shell.scan />
+    @endcan
     @livewireScripts
 </body>
 </html>
