@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Clients\Queries;
 
 use App\Modules\Clients\Enums\NoteAudience;
+use App\Modules\Clients\Models\CardDelivery;
 use App\Modules\Clients\Models\ClientDocument;
 use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
@@ -148,18 +149,23 @@ final readonly class ClientJournalFeed
         }
         // Les pièces jointes, pour qui gère les clients (le coach ne les voit pas). Placées avant
         // la fiche : à la même seconde, l'ajout passe au-dessus de la création.
-        $documents = [];
+        $early = [];
         if (Gate::allows('clients.manage')) {
             foreach (ClientDocument::withTrashed()->where('person_id', $person->id)->get() as $doc) {
                 $name = ClientDocuments::name($doc);
-                $documents[] = new JournalEntry($doc->created_at, self::RECORD, $doc->kind->icon(), $t('document_added', ['document' => $name]), $doc->created_by,
+                $early[] = new JournalEntry($doc->created_at, self::RECORD, $doc->kind->icon(), $t('document_added', ['document' => $name]), $doc->created_by,
                     detail: $doc->expires_on === null ? null : Translate::text('clients::clients.journal.record.document_expires', ['date' => $doc->expires_on->settings(['locale' => app()->getLocale()])->isoFormat('D MMM YYYY')]));
                 if ($doc->deleted_at !== null) {
-                    $documents[] = new JournalEntry($doc->deleted_at, self::RECORD, 'trash-2', $t('document_removed', ['document' => $name]), $doc->deleted_by);
+                    $early[] = new JournalEntry($doc->deleted_at, self::RECORD, 'trash-2', $t('document_removed', ['document' => $name]), $doc->deleted_by);
                 }
             }
         }
 
-        return [...$documents, ...$entries];
+        // Cartes imprimées ou envoyées (la carte se voit déjà sur la fiche, toute l'équipe le lit).
+        foreach (CardDelivery::query()->where('person_id', $person->id)->get() as $delivery) {
+            $early[] = new JournalEntry($delivery->created_at, self::RECORD, $delivery->method->icon(), $t('card_'.$delivery->method->value), $delivery->created_by);
+        }
+
+        return [...$early, ...$entries];
     }
 }

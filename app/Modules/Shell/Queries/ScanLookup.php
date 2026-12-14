@@ -28,7 +28,8 @@ use Illuminate\Support\Facades\Route;
  */
 final readonly class ScanLookup
 {
-    public const int MAX_LENGTH = 64;
+    /** Assez pour le lien d'une carte sur téléphone (QR code), même sous un long nom de domaine. */
+    public const int MAX_LENGTH = 160;
 
     /** Jours restants à partir desquels le chiffre passe en orange. */
     private const int SOON = 2;

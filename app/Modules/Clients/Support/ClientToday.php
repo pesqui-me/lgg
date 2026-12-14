@@ -21,9 +21,14 @@ final readonly class ClientToday
 
     public function date(): CarbonImmutable
     {
-        $branchId = $this->context->id();
-        $tz = ($branchId === null ? null : $this->branches->timezone($branchId)) ?? (string) config('app.timezone');
+        return CarbonImmutable::now($this->zone())->startOfDay();
+    }
 
-        return CarbonImmutable::now($tz)->startOfDay();
+    /** Le fuseau de la succursale regardée, sinon celui de l'application. */
+    public function zone(): string
+    {
+        $branchId = $this->context->id();
+
+        return ($branchId === null ? null : $this->branches->timezone($branchId)) ?? (string) config('app.timezone');
     }
 }

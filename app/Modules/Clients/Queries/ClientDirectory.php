@@ -55,6 +55,10 @@ final class ClientDirectory implements Clients
     public function find(string $codeOrPublicId): ?ClientCard
     {
         $value = trim($codeOrPublicId);
+        // Le QR code d'une carte (verso ou téléphone) contient le lien de la carte sur téléphone.
+        if (preg_match('#/carte/([a-z2-9]{26})/?$#i', $value, $m) === 1) {
+            return $this->follow(Person::withTrashed()->where('card_token', strtolower($m[1]))->first());
+        }
         $person = Person::withTrashed()
             ->where(fn (Builder $q) => $q->where('code', mb_strtoupper($value))->orWhere('public_id', strtolower($value)))
             ->first();

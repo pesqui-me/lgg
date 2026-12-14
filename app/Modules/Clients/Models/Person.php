@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id
  * @property string $public_id
  * @property string|null $code
+ * @property string|null $card_token Lien de la carte sur téléphone (/carte/{jeton}), donné à la première carte
  * @property string $first_name
  * @property string $last_name
  * @property string|null $phone

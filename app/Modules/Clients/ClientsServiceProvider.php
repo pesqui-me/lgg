@@ -6,6 +6,7 @@ namespace App\Modules\Clients;
 
 use App\Modules\Clients\Console\PurgePreRegistrationsCommand;
 use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Clients\Livewire\ClientCardPanel;
 use App\Modules\Clients\Livewire\ClientDocumentsPanel;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientGroupsPanel;
@@ -13,6 +14,7 @@ use App\Modules\Clients\Livewire\ClientGroupsSettings;
 use App\Modules\Clients\Livewire\ClientJournalPanel;
 use App\Modules\Clients\Livewire\ClientList;
 use App\Modules\Clients\Livewire\ClientRegister;
+use App\Modules\Clients\Livewire\MemberCardsPage;
 use App\Modules\Clients\Livewire\PreRegister;
 use App\Modules\Clients\Livewire\PreRegistrationSettings;
 use App\Modules\Clients\Queries\ClientCommands;
@@ -66,9 +68,12 @@ final class ClientsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'clients.groups', class: ClientGroupsPanel::class);
         Livewire::addComponent(name: 'clients.journal', class: ClientJournalPanel::class);
         Livewire::addComponent(name: 'clients.documents', class: ClientDocumentsPanel::class);
-        // Fiche : documents (sous le contact), puis convention et étiquettes, avant les panneaux
-        // des autres modules. Le coach ne voit pas les pièces d'identité.
+        Livewire::addComponent(name: 'clients.card', class: ClientCardPanel::class);
+        Livewire::addComponent(name: 'clients.cards', class: MemberCardsPage::class);
+        // Fiche : documents (sous le contact), carte de membre, puis convention et étiquettes, avant
+        // les panneaux des autres modules. Le coach ne voit ni les pièces d'identité ni la carte.
         $panels->add('clients.documents', 'clients.manage', ClientPanels::ASIDE);
+        $panels->add('clients.card', 'clients.manage', ClientPanels::ASIDE);
         $panels->add('clients.groups', 'clients.view', ClientPanels::ASIDE);
         // En tête de fiche : une pièce expirée ou qui expire dans la semaine.
         $alerts->add(DocumentAlerts::class, 'clients.manage');
