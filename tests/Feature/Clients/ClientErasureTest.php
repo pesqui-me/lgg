@@ -165,6 +165,7 @@ describe('effacement', function (): void {
         $import = ClientImport::query()->create(['file_name' => 'clients.csv', 'headers' => ['Nom', 'Téléphone'], 'header_line' => 1, 'mapping' => ['full_name' => 0, 'phone' => 1]]);
         $row = ClientImportRow::query()->create(['import_id' => $import->id, 'line' => 2, 'cells' => ['DOSSOU Awa', '0197000001'], 'outcome' => 'duplicate', 'detail' => 'Awa Dossou', 'person_id' => $awa->id]);
 
+        $code = $awa->code;
         CarbonImmutable::setTestNow('2026-12-10 15:00:00');
         app(EraseClient::class)->handle($awa, $this->director->id);
 
@@ -172,7 +173,7 @@ describe('effacement', function (): void {
         expect($awa->isErased())->toBeTrue()
             ->and($awa->trashed())->toBeTrue()
             ->and($awa->erased_by)->toBe($this->director->id)
-            ->and($awa->code)->toBe('LG000001')
+            ->and($awa->code)->toBe($code)
             ->and($awa->fullName())->toBe('Client effacé')
             ->and([$awa->first_name, $awa->last_name])->toBe(['', ''])
             ->and([$awa->phone, $awa->phone_key, $awa->email, $awa->birth_date, $awa->gender, $awa->photo_path, $awa->emergency_name, $awa->emergency_phone])->each->toBeNull()
@@ -250,14 +251,16 @@ describe('écran', function (): void {
             ->assertSee('Vérification des abonnements et des ventes')
             ->assertDontSee('Pour confirmer');
 
+        // Le code suit l'identifiant de la fiche : on le lit plutôt que de le supposer.
+        $code = $this->awa->code;
         $dialog->call('check')
-            ->assertSee('Pour confirmer, tapez son code : LG000001')
-            ->set('confirm', 'LG000002')->call('erase')
+            ->assertSee('Pour confirmer, tapez son code : '.$code)
+            ->set('confirm', $this->koffi->code)->call('erase')
             ->assertHasErrors('confirm')
-            ->assertSee('Tapez exactement le code LG000001.');
+            ->assertSee('Tapez exactement le code '.$code.'.');
         expect($this->awa->refresh()->isErased())->toBeFalse();
 
-        $dialog->set('confirm', ' lg000001 ')->call('erase')
+        $dialog->set('confirm', ' '.mb_strtolower($code).' ')->call('erase')
             ->assertHasNoErrors()
             ->assertRedirect(route('clients.show', $this->awa->public_id));
         expect(Person::withTrashed()->findOrFail($this->awa->id)->isErased())->toBeTrue();
@@ -277,7 +280,7 @@ describe('écran', function (): void {
             ->assertSee('À régler d\'abord')
             ->assertSee('Abonnement Mensuel en cours ou à venir')
             ->assertDontSee('Pour confirmer')
-            ->set('confirm', 'LG000002')->call('erase')
+            ->set('confirm', $this->koffi->code)->call('erase')
             ->assertHasErrors('confirm');
         expect($this->koffi->refresh()->isErased())->toBeFalse();
     });
