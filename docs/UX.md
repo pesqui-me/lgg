@@ -305,7 +305,7 @@ Remplace les 9 onglets de nogymv2 : tout ce qu'il faut pour parler au client tie
 - **Modifier** s'ouvre dans une fenêtre ; Entrée enregistre. L'ancien champ « notes internes »
   devient une note « à savoir » (migration), et une remarque saisie à l'inscription devient la
   première note du journal.
-- **Plus tard** : passages (module Accès), carte de membre (PR 8).
+- **Plus tard** : passages (module Accès).
 
 ## Documents à date d'expiration (module 1, 14 déc. 2026)
 
@@ -336,6 +336,39 @@ Dans nogymv2, les pièces jointes dormaient dans un onglet et personne ne voyait
   `sandbox`). Une adresse ouverte sans être connecté renvoie à la connexion ; le coach ne voit ni
   le bloc, ni les alertes, ni les fichiers. Une fusion de doublons déplace les documents.
 - **Lecture** : une image s'ouvre en grand sur la fiche, un PDF dans un nouvel onglet.
+
+## Cartes de membre (module 1, 14 déc. 2026)
+
+Dans nogymv2, la carte se générait en PDF avec la photo désactivée par défaut, sans savoir
+laquelle avait déjà été imprimée. Ici, la carte se prépare à l'écran et se souvient.
+
+- **Format carte bancaire** (85,6 × 54 mm) sur fond clair : bandeau aux couleurs du club (ou de
+  la convention, une couleur par convention), logo, photo affichée par défaut, nom, code,
+  « Membre depuis », code-barres Code 128 dessiné côté serveur au millimètre. Au verso : QR de
+  la carte sur téléphone, consignes et contact du club. Le texte du bandeau prend
+  automatiquement l'encre lisible (noir ou blanc, seuil WCAG).
+- **Bloc « Carte de membre »** dans la colonne de droite de la fiche, sous Documents : aperçu,
+  modèle (club ou convention), dernière remise (« Pas encore imprimée ni envoyée » en orange,
+  « Imprimée le 14 déc. 2026 (planche A4) »), boutons Imprimer et WhatsApp.
+- **Page des cartes** (`/admin/clients/cartes`), depuis la fiche ou l'action groupée
+  « Cartes » de la liste (50 clients au plus) : format « Imprimante à cartes » ou « Planche A4
+  ×10 », photo et verso d'un interrupteur, aperçu fidèle. Sur planche, on choisit
+  l'emplacement de départ et les cases déjà découpées sont hachurées ; la page propose d'abord
+  le format utilisé la dernière fois dans la succursale et reprend après la dernière case
+  imprimée.
+- **Impression** par le navigateur sur une page autonome (`@page` A4 ou 85,6 × 54 mm, marges
+  nulles), qui attend QR, images et polices puis ouvre la fenêtre d'impression ; « Enregistrer
+  au format PDF » y donne le PDF. Les versos d'une planche sont en miroir pour le recto verso
+  bord long. Aucune bibliothèque PDF ajoutée.
+- **Carte sur téléphone** : lien `/carte/{jeton}` envoyé par WhatsApp (un clic pour un client,
+  une liste cochée pour plusieurs). Page publique sans photo, non indexée, avec QR et code-barres
+  en grand ; le jeton (26 caractères) ne révèle rien et suit une fusion de doublons. Le scan
+  reconnaît le code de la carte comme l'adresse de ce QR.
+- **Mémoire** : chaque impression et chaque envoi est noté (format, case de planche, auteur) et
+  apparaît au journal de la fiche ; une fusion déplace ces remises. Réservé à qui gère les
+  clients (accueil et au-dessus) ; le coach ne voit ni le bloc ni la page.
+- **Plus tard** : les anciens codes nogymv2 à 13 chiffres seront reconnus au scan avec la reprise
+  des données (PR 9).
 
 ## Ordre des maquettes
 

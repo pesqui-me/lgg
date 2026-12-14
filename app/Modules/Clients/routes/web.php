@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Modules\Clients\Http\Controllers\ClientDocumentController;
 use App\Modules\Clients\Http\Controllers\ClientPhotoController;
+use App\Modules\Clients\Http\Controllers\MemberCardPhoneController;
+use App\Modules\Clients\Http\Controllers\MemberCardsPrintController;
 use App\Modules\Clients\Http\Controllers\PhotoRelayController;
 use App\Modules\Clients\Http\Controllers\PreRegistrationPhotoController;
 use App\Modules\Clients\Http\Controllers\PreRegistrationPosterController;
@@ -12,6 +14,7 @@ use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientGroupsSettings;
 use App\Modules\Clients\Livewire\ClientList;
 use App\Modules\Clients\Livewire\ClientRegister;
+use App\Modules\Clients\Livewire\MemberCardsPage;
 use App\Modules\Clients\Livewire\PreRegister;
 use App\Modules\Clients\Livewire\PreRegistrationSettings;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +22,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::livewire('/clients', ClientList::class)->name('clients.index');
     Route::livewire('/clients/nouveau', ClientRegister::class)->name('clients.create');
+    Route::livewire('/clients/cartes', MemberCardsPage::class)->name('clients.cards');
+    Route::get('/clients/cartes/imprimer', MemberCardsPrintController::class)->name('clients.cards.print');
     Route::post('/clients/photo-relais', [PhotoRelayController::class, 'store'])->name('clients.relay.open');
     Route::get('/clients/photo-relais/{relay}', [PhotoRelayController::class, 'show'])->name('clients.relay.show');
     Route::get('/clients/photo-relais/{relay}/image', [PhotoRelayController::class, 'image'])->name('clients.relay.image');
@@ -41,4 +46,9 @@ Route::middleware(['web', 'throttle:30,1'])->group(function (): void {
 // Pré-inscription du client sur son téléphone, ouverte par l'affiche du club (sans compte).
 Route::middleware(['web', 'throttle:60,1'])->group(function (): void {
     Route::livewire('/inscription/{club}', PreRegister::class)->name('clients.pre.form')->where('club', '[A-Za-z0-9_-]{1,20}');
+});
+
+// Carte de membre sur le téléphone du client (lien WhatsApp, QR code du verso), sans compte.
+Route::middleware(['web', 'throttle:60,1'])->group(function (): void {
+    Route::get('/carte/{token}', MemberCardPhoneController::class)->name('clients.card.phone')->where('token', '[A-Za-z2-9]{26}');
 });

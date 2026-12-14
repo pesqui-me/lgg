@@ -211,6 +211,9 @@
             <button type="button" wire:click="compose" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm border border-white/30 px-3.5 text-sm font-semibold hover:bg-white/10">
                 <x-ui.icon name="message-circle" :size="18" />{{ $l('bulk.message') }}
             </button>
+            <a x-bind:href="@js(route('clients.cards')) + '?c=' + sel.join(',')" wire:navigate class="ng-press inline-flex h-11 items-center gap-2 rounded-sm border border-white/30 px-3.5 text-sm font-semibold hover:bg-white/10">
+                <x-ui.icon name="id-card" :size="18" />{{ $l('bulk.cards') }}
+            </a>
             @if ($tags->isNotEmpty())
                 <div class="relative" x-data="{ open: false }" x-on:keydown.escape="open = false" x-on:click.outside="open = false">
                     <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open" aria-haspopup="true" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm border border-white/30 px-3.5 text-sm font-semibold hover:bg-white/10">
