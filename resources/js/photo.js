@@ -2,6 +2,9 @@
 // netteté, recadrage carré, puis envoi d'une image légère (400 × 400, JPEG) au serveur, qui la
 // refait de son côté. Rien n'est gardé dans le navigateur une fois la fenêtre fermée.
 
+import { analyse } from './photo-quality';
+import { qrInto } from './qr';
+
 const OUT = 400;
 const CROP_W = 800;
 const CROP_H = 600;
@@ -9,53 +12,10 @@ const FRAME = 480;
 const FX = (CROP_W - FRAME) / 2;
 const FY = (CROP_H - FRAME) / 2;
 
-// Seuils mesurés sur une image réduite à 160 px de large. Ce sont des avertissements, jamais
-// des refus : l'équipe peut toujours garder la photo.
-const DARK = 70;
-const BRIGHT = 215;
-const BLURRY = 40;
+// Le poste demande la photo au téléphone d'un collègue et regarde toutes les 2 s si elle est arrivée.
+const RELAY_POLL_MS = 2000;
 
-/** Lumière (moyenne de la luminance) et netteté (variance du laplacien) d'une image. */
-export function analyse(source, width, height) {
-    if (!width || !height) return { light: null, sharp: null };
-    const w = 160;
-    const h = Math.max(1, Math.round((w * height) / width));
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(source, 0, 0, w, h);
-    const data = ctx.getImageData(0, 0, w, h).data;
-    const grey = new Float32Array(w * h);
-    let sum = 0;
-    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-        const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-        grey[p] = y;
-        sum += y;
-    }
-    const mean = sum / (w * h);
-    let n = 0;
-    let avg = 0;
-    let m2 = 0;
-    for (let y = 1; y < h - 1; y++) {
-        for (let x = 1; x < w - 1; x++) {
-            const p = y * w + x;
-            const l = 4 * grey[p] - grey[p - 1] - grey[p + 1] - grey[p - w] - grey[p + w];
-            n++;
-            const delta = l - avg;
-            avg += delta / n;
-            m2 += delta * (l - avg);
-        }
-    }
-    const variance = n > 0 ? m2 / n : 0;
-
-    return {
-        light: mean < DARK ? 'dark' : mean > BRIGHT ? 'bright' : 'ok',
-        sharp: variance < BLURRY ? 'blurry' : 'ok',
-    };
-}
-
-window.ngPhoto = ({ model, after = null, initial = null }) => {
+window.ngPhoto = ({ model, after = null, initial = null, who = () => ['', ''] }) => {
     // L'élément racine est gardé hors des données réactives. On n'utilise pas $refs : appelé depuis
     // un bouton qu'un x-if vient de retirer (Continuer, Reprendre…), $refs ne trouve plus rien.
     let root = null;
@@ -89,6 +49,11 @@ window.ngPhoto = ({ model, after = null, initial = null }) => {
         progress: 0,
         failed: null,
         timer: null,
+        relay: null,
+        relayState: null,
+        relaySeconds: 0,
+        relayTimers: [],
+        relayBusy: false,
 
         get good() {
             return this.quality.light === 'ok' && this.quality.sharp === 'ok';
@@ -107,6 +72,7 @@ window.ngPhoto = ({ model, after = null, initial = null }) => {
 
         close() {
             this.stopCamera();
+            this.stopRelay();
             this.isOpen = false;
             this.shot = null;
             this.step = 'source';
@@ -121,6 +87,126 @@ window.ngPhoto = ({ model, after = null, initial = null }) => {
             } else {
                 this.stopCamera();
             }
+            if (tab === 'phone') {
+                this.startRelay();
+            } else {
+                this.stopRelay();
+            }
+        },
+
+        // Téléphone d'un collègue : un lien de 10 minutes, montré en QR code.
+        relayEndpoint(suffix = '') {
+            return this.ref('dialog').dataset.relayUrl + suffix;
+        },
+
+        async startRelay() {
+            this.stopRelay();
+            this.relayState = 'loading';
+            const [firstName, lastName] = who();
+            try {
+                const response = await fetch(this.relayEndpoint(), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': this.ref('dialog').dataset.csrf },
+                    body: JSON.stringify({ first_name: firstName ?? '', last_name: lastName ?? '' }),
+                });
+                if (!response.ok) throw new Error(String(response.status));
+                const relay = await response.json();
+                if (!this.isOpen || this.tab !== 'phone') {
+                    this.forgetRelay(relay.id);
+                    return;
+                }
+                this.relay = relay;
+                this.relaySeconds = relay.seconds;
+                await qrInto(this.ref('qr'), relay.url);
+                this.relayState = 'waiting';
+                this.relayTimers = [
+                    setInterval(() => {
+                        this.relaySeconds = Math.max(0, this.relaySeconds - 1);
+                        if (this.relaySeconds === 0) this.relayOver();
+                    }, 1000),
+                    setInterval(() => this.pollRelay(), RELAY_POLL_MS),
+                ];
+            } catch {
+                this.relayState = 'error';
+            }
+        },
+
+        async pollRelay() {
+            if (!this.relay || this.relayBusy) return;
+            this.relayBusy = true;
+            try {
+                const response = await fetch(this.relayEndpoint('/' + this.relay.id), { headers: { Accept: 'application/json' } });
+                if (response.status === 404) {
+                    this.relayOver();
+                    return;
+                }
+                if (!response.ok) return;
+                const status = await response.json();
+                this.relaySeconds = status.seconds;
+                if (status.state === 'received') {
+                    await this.collectRelay();
+                } else if (status.state !== 'waiting') {
+                    this.relayOver();
+                }
+            } catch {
+                // Réseau coupé un instant : on réessaie au prochain tour.
+            } finally {
+                this.relayBusy = false;
+            }
+        },
+
+        async collectRelay() {
+            const id = this.relay.id;
+            this.clearRelayTimers();
+            this.relayState = 'arriving';
+            try {
+                const response = await fetch(this.relayEndpoint('/' + id + '/image'));
+                if (!response.ok) throw new Error(String(response.status));
+                const bitmap = await createImageBitmap(await response.blob());
+                const canvas = document.createElement('canvas');
+                canvas.width = bitmap.width;
+                canvas.height = bitmap.height;
+                canvas.getContext('2d').drawImage(bitmap, 0, 0);
+                bitmap.close?.();
+                this.relay = null;
+                this.relayState = null;
+                this.take(canvas, 'phone');
+            } catch {
+                this.relayOver();
+            }
+        },
+
+        relayOver() {
+            this.clearRelayTimers();
+            this.relay = null;
+            this.relayState = 'expired';
+        },
+
+        clearRelayTimers() {
+            this.relayTimers.forEach(clearInterval);
+            this.relayTimers = [];
+        },
+
+        stopRelay() {
+            this.clearRelayTimers();
+            if (this.relay) this.forgetRelay(this.relay.id);
+            this.relay = null;
+            this.relayState = null;
+            this.ref('qr')?.replaceChildren();
+        },
+
+        // Le lien s'éteint dès qu'on n'en a plus besoin : la photo non récupérée est effacée.
+        forgetRelay(id) {
+            fetch(this.relayEndpoint('/' + id), {
+                method: 'DELETE',
+                keepalive: true,
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': this.ref('dialog').dataset.csrf },
+            }).catch(() => {});
+        },
+
+        // « :min » et « :sec » d'une phrase traduite, remplacés par le temps qui reste.
+        relayClock(sentence) {
+            return sentence.replace(':min', String(Math.floor(this.relaySeconds / 60))).replace(':sec', String(this.relaySeconds % 60).padStart(2, '0'));
         },
 
         async startCamera() {
@@ -230,6 +316,7 @@ window.ngPhoto = ({ model, after = null, initial = null }) => {
             this.shot = null;
             this.step = 'source';
             if (this.tab === 'webcam') this.startCamera();
+            if (this.tab === 'phone') this.startRelay();
         },
 
         keep() {

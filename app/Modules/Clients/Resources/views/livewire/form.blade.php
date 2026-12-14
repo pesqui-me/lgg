@@ -1,5 +1,5 @@
 <div class="grid max-w-3xl gap-6">
-    <div class="flex flex-wrap items-start gap-5" @if ($person) x-data="ngPhoto({ model: 'photo', after: 'savePhoto', initial: @js($photoUrl) })" x-on:ng-photo-changed.window="preview = $event.detail.url" @endif>
+    <div class="flex flex-wrap items-start gap-5" @if ($person) x-data="ngPhoto({ model: 'photo', after: 'savePhoto', initial: @js($photoUrl), who: () => [$wire.firstName, $wire.lastName] })" x-on:ng-photo-changed.window="preview = $event.detail.url" @endif>
         @if ($person)
             <div class="relative shrink-0">
                 <img x-show="preview" :src="preview" alt="{{ __('clients::clients.photo.alt', ['name' => $person->fullName()]) }}" class="size-[104px] rounded-md object-cover" @if (! $photoUrl) x-cloak @endif>
