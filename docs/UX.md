@@ -244,6 +244,29 @@ portent un badge. Elle remplace l'habitude d'ajouter « (MJ) » au nom de famill
   client a le temps » ; sur la fiche, un panneau enregistre à chaque toucher. Le coach voit
   sans pouvoir changer.
 
+## Liste des clients à filtres (module 1, 14 déc. 2026)
+
+La liste sert à agir, pas seulement à chercher : un toucher pour un groupe, un geste par ligne.
+
+- **Filtres en un toucher**, avec leur nombre : Tous, Actifs, Expirent sous 7 jours, À relancer
+  (fini depuis 30 jours au plus), En pause, Pré-inscrits, Sans photo, une puce par convention et
+  par étiquette, Archivées. Un filtre vide n'est pas proposé. Les groupes viennent du droit
+  d'accès dans la succursale regardée (contrat `ClientSegments`), calculés à la lecture.
+- **Une ligne** : photo (ou initiales en pointillé orange et « Sans photo »), nom, code, téléphone
+  et badge de convention ; la formule en pastille (« Expire dans 3 j », « Expiré depuis 16 j »,
+  « En pause · 29 déc. », « Sans formule ») avec son nom ; depuis quand, et la succursale s'il y
+  en a plusieurs. « Expirent bientôt » va du plus proche au plus lointain, « À relancer » du plus
+  récent au plus ancien ; sinon, plus récents ou nom.
+- **Gestes de ligne** : « Renouveler » (caisse avec le client et la formule) quand ça finit ou
+  vient de finir ; l'icône WhatsApp pour relancer, message prêt ; « Finir l'inscription » pour
+  une pré-inscription (en tête de « Tous », puis dans son filtre).
+- **Sélection** (accueil, caisse, gérant) : cases à cocher, barre noire en bas. « Message
+  WhatsApp » écrit le message une fois, `{prénom}` remplacé pour chacun, puis un bouton par
+  client ouvre WhatsApp (50 au plus, coché une fois ouvert). « Étiquette » pose ou retire une
+  étiquette sur toute la sélection. Le coach voit la liste sans cases ni gestes.
+- **Plus tard** : « Dernier passage » avec le module Accès ; « Imprimer les cartes » avec les
+  cartes de membre (PR 8).
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

@@ -12,6 +12,7 @@ use App\Modules\Entitlements\Livewire\ClientEntitlements;
 use App\Modules\Entitlements\Livewire\HomeRenewals;
 use App\Modules\Entitlements\Livewire\Renewals;
 use App\Modules\Entitlements\Queries\AccessChecks;
+use App\Modules\Entitlements\Queries\EntitlementClientSegments;
 use App\Modules\Entitlements\Queries\EntitlementClientStatuses;
 use App\Modules\Entitlements\Queries\EntitlementFigures;
 use App\Modules\Entitlements\Queries\EntitlementTodos;
@@ -21,6 +22,7 @@ use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Support\Clients\ClientAccess;
+use App\Support\Clients\ClientSegments;
 use App\Support\Clients\ClientStatuses;
 use App\Support\Commands\CommandAction;
 use App\Support\Commands\CommandRegistry;
@@ -40,6 +42,7 @@ final class EntitlementsServiceProvider extends ServiceProvider
         // Statut d'accès des clients, lu par les écrans qui montrent des clients (barre de commande…).
         $this->app->bind(ClientAccess::class, AccessChecks::class);
         $this->app->bind(ClientStatuses::class, EntitlementClientStatuses::class);
+        $this->app->bind(ClientSegments::class, EntitlementClientSegments::class);
     }
 
     public function boot(SettingsRegistry $registry, ClientPanels $panels, HomeRegistry $home, CommandRegistry $commands): void
