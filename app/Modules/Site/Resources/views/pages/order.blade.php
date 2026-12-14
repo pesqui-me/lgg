@@ -5,7 +5,7 @@
         @if ($order->isPaid())
             <div class="grid gap-3 rounded-md border border-line bg-surface p-6 text-center sm:p-10">
                 <p class="text-sm font-bold uppercase tracking-wide text-success">{{ __('site::site.order.paid') }}</p>
-                <h1 class="text-4xl font-black uppercase italic ng-condensed">{{ __('site::site.order.thanks', ['name' => $order->customer_name]) }}</h1>
+                <h1 class="text-4xl font-black uppercase italic ng-condensed">{{ $order->customer_name === '' ? __('site::site.order.thanks_plain') : __('site::site.order.thanks', ['name' => $order->customer_name]) }}</h1>
                 <p class="text-ink-muted">{{ __('site::site.order.code_label') }}</p>
                 <p class="font-mono text-4xl font-bold tracking-[0.3em] text-brand">{{ $order->code }}</p>
                 <p class="text-ink-muted">{{ __('site::site.order.next', ['club' => $club?->name ?? '']) }}</p>

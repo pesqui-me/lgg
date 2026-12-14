@@ -108,4 +108,7 @@ return [
         'resumed' => ':offer resumed',
         'cancelled' => ':offer cancelled',
     ],
+    'erase' => [
+        'running' => 'Membership :offer is running or upcoming: stop or refund it first.',
+    ],
 ];

@@ -26,6 +26,7 @@ use App\Modules\Clients\Queries\ClientDirectory;
 use App\Modules\Clients\Queries\ToKnowNotes;
 use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Clients\Support\ClientPhoto;
+use App\Modules\Clients\Support\ClientToday;
 use App\Modules\Clients\Support\Phone;
 use App\Modules\Clients\Support\TypedClient;
 use App\Modules\Clients\Support\WhatsApp;
@@ -321,8 +322,14 @@ final class ClientForm extends Component
         $names = $staff->names(array_values(array_filter($pinned->pluck('created_by')->all(), 'is_int')));
         $referrer = $person->referrer_id === null ? null : Person::withTrashed()->find($person->referrer_id);
         $date = fn (?CarbonImmutable $d, string $format): string => $d?->settings(['locale' => $locale])->isoFormat($format) ?? '';
+        $eraser = $person->erased_by === null ? null : ($staff->names([$person->erased_by])[$person->erased_by] ?? null);
+        $erasedOn = $date($person->erased_at?->setTimezone(app(ClientToday::class)->zone()), 'D MMMM YYYY');
 
         return [
+            // « Données effacées le 14 décembre 2026 par Serge Adé. »
+            'erased' => $person->erased_at === null ? null : ($eraser === null
+                ? Translate::text('clients::clients.erase.banner_unknown', ['date' => $erasedOn])
+                : Translate::text('clients::clients.erase.banner', ['date' => $erasedOn, 'who' => $eraser])),
             'status' => $check === null ? null : $status,
             'endsOn' => $check?->endsOn === null ? null : $date($check->endsOn, 'ddd D MMM'),
             'renew' => $canSell && $check !== null && $check->renewOfferCode !== null ? route('sales.create', ['client' => $person->code, 'offre' => $check->renewOfferCode]) : null,

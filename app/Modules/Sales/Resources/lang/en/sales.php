@@ -138,4 +138,7 @@ return [
         'many' => '{1} Across :count sale|[2,*] Across :count sales',
         'collect' => 'Collect',
     ],
+    'erase' => [
+        'due' => 'Amount due: :amount, to collect first.',
+    ],
 ];

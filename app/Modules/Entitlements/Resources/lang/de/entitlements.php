@@ -108,4 +108,7 @@ return [
         'resumed' => ':offer fortgesetzt',
         'cancelled' => ':offer storniert',
     ],
+    'erase' => [
+        'running' => 'Mitgliedschaft :offer läuft oder beginnt bald: zuerst beenden oder erstatten.',
+    ],
 ];

@@ -108,4 +108,7 @@ return [
         'resumed' => ':offer 已恢复',
         'cancelled' => ':offer 已取消',
     ],
+    'erase' => [
+        'running' => '会员资格 :offer 正在进行或即将开始：请先终止或退款。',
+    ],
 ];

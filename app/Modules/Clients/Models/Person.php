@@ -6,6 +6,7 @@ namespace App\Modules\Clients\Models;
 
 use App\Modules\Clients\Enums\ClientSource;
 use App\Modules\Clients\Enums\Gender;
+use App\Support\I18n\Translate;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -42,6 +43,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $home_branch_id
  * @property string|null $notes Ancien champ libre, plus écrit : les notes vivent dans client_notes.
  * @property int|null $merged_into_id
+ * @property CarbonImmutable|null $erased_at Données personnelles effacées à la demande du client
+ * @property int|null $erased_by
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -86,7 +89,17 @@ final class Person extends Model
 
     public function fullName(): string
     {
+        // Après un effacement, les ventes et le journal parlent encore de cette fiche.
+        if ($this->isErased()) {
+            return Translate::text('clients::clients.erase.name');
+        }
+
         return trim($this->first_name.' '.$this->last_name);
+    }
+
+    public function isErased(): bool
+    {
+        return $this->erased_at !== null;
     }
 
     /**
@@ -99,6 +112,7 @@ final class Person extends Model
             'gender' => Gender::class,
             'photo_at' => 'immutable_datetime',
             'source' => ClientSource::class,
+            'erased_at' => 'immutable_datetime',
         ];
     }
 }

@@ -17,6 +17,10 @@ final readonly class RestoreClient
         if ($person->merged_into_id !== null) {
             throw ClientRefused::because('merged');
         }
+        // Une fiche effacée n'a plus rien à remettre en service.
+        if ($person->isErased()) {
+            throw ClientRefused::because('erased');
+        }
         $person->restore();
     }
 }

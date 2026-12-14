@@ -26,4 +26,7 @@ interface Payments
 
     /** Adresse de la page de paiement d'une demande. */
     public function checkoutUrl(string $publicId): string;
+
+    /** Efface les coordonnées du client d'une demande (effacement de ses données). */
+    public function forgetCustomer(string $publicId): void;
 }

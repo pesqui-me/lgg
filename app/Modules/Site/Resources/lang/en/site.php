@@ -52,6 +52,7 @@ return [
         'title' => 'Your order',
         'paid' => 'Payment confirmed',
         'thanks' => 'Thank you, :name!',
+        'thanks_plain' => 'Thank you!',
         'code_label' => 'Your order code',
         'next' => 'Show this code at the :club front desk to activate your access.',
         'email_sent' => 'A receipt was sent to :email.',
@@ -89,7 +90,7 @@ return [
             'login_quote' => 'Login page quote',
         ],
     ],
-    'orders' => ['nav' => 'Online sales', 'title' => 'Online sales', 'intro' => 'Purchases made on the website. When a customer shows their code, activate their access here: it is linked to their client record with an access right.', 'search' => 'Search', 'search_hint' => 'Code, name, phone or email', 'filter' => 'Filter', 'filters' => ['paid' => 'To welcome', 'handled' => 'Welcomed', 'pending' => 'Unpaid', 'all' => 'All'], 'none' => 'No online sales here.', 'status' => ['paid' => 'Paid', 'handled' => 'Customer welcomed', 'pending' => 'Unpaid', 'activated' => 'Access activated'], 'mark_handled' => 'Customer welcomed', 'activate' => 'Activate access', 'activation' => ['client' => 'Client record', 'new' => 'Create a record for :name', 'lookalikes' => 'These records have the same phone or e-mail as the order.', 'starts_on' => 'Access starts', 'confirm' => 'Activate', 'close' => 'Close']],
+    'orders' => ['erased' => 'Client data erased', 'nav' => 'Online sales', 'title' => 'Online sales', 'intro' => 'Purchases made on the website. When a customer shows their code, activate their access here: it is linked to their client record with an access right.', 'search' => 'Search', 'search_hint' => 'Code, name, phone or email', 'filter' => 'Filter', 'filters' => ['paid' => 'To welcome', 'handled' => 'Welcomed', 'pending' => 'Unpaid', 'all' => 'All'], 'none' => 'No online sales here.', 'status' => ['paid' => 'Paid', 'handled' => 'Customer welcomed', 'pending' => 'Unpaid', 'activated' => 'Access activated'], 'mark_handled' => 'Customer welcomed', 'activate' => 'Activate access', 'activation' => ['client' => 'Client record', 'new' => 'Create a record for :name', 'lookalikes' => 'These records have the same phone or e-mail as the order.', 'starts_on' => 'Access starts', 'confirm' => 'Activate', 'close' => 'Close']],
     'images' => [
         'title' => 'Site images',
         'intro' => 'Each image is center-cropped to the ratio shown, then made lighter for phones and computers. Minimum width: :min pixels. Without an image, the site keeps its plain layout.',

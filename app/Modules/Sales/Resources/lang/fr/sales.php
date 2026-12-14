@@ -138,4 +138,7 @@ return [
         'many' => '{1} Sur :count vente|[2,*] Sur :count ventes',
         'collect' => 'Encaisser',
     ],
+    'erase' => [
+        'due' => 'Reste à payer : :amount, à encaisser d\'abord.',
+    ],
 ];

@@ -52,6 +52,7 @@ return [
         'title' => '您的订单',
         'paid' => '付款已确认',
         'thanks' => '谢谢，:name！',
+        'thanks_plain' => '谢谢！',
         'code_label' => '您的订单代码',
         'next' => '请在 :club 前台出示此代码以开通入场权限。',
         'email_sent' => '收据已发送至 :email。',
@@ -89,7 +90,7 @@ return [
             'login_quote' => '登录页面语录',
         ],
     ],
-    'orders' => ['nav' => '在线销售', 'title' => '在线销售', 'intro' => '网站上的购买记录。客户出示代码时，在此开通权限：订单将关联到客户档案并生成入场权益。', 'search' => '搜索', 'search_hint' => '代码、姓名、电话或邮箱', 'filter' => '筛选', 'filters' => ['paid' => '待接待', 'handled' => '已接待', 'pending' => '未付款', 'all' => '全部'], 'none' => '此处没有在线销售。', 'status' => ['paid' => '已付款', 'handled' => '已接待客户', 'pending' => '未付款', 'activated' => '权限已开通'], 'mark_handled' => '已接待客户', 'activate' => '开通权限', 'activation' => ['client' => '客户档案', 'new' => '为 :name 新建档案', 'lookalikes' => '这些档案与订单的电话或邮箱相同。', 'starts_on' => '权限开始日期', 'confirm' => '开通', 'close' => '关闭']],
+    'orders' => ['erased' => '客户数据已删除', 'nav' => '在线销售', 'title' => '在线销售', 'intro' => '网站上的购买记录。客户出示代码时，在此开通权限：订单将关联到客户档案并生成入场权益。', 'search' => '搜索', 'search_hint' => '代码、姓名、电话或邮箱', 'filter' => '筛选', 'filters' => ['paid' => '待接待', 'handled' => '已接待', 'pending' => '未付款', 'all' => '全部'], 'none' => '此处没有在线销售。', 'status' => ['paid' => '已付款', 'handled' => '已接待客户', 'pending' => '未付款', 'activated' => '权限已开通'], 'mark_handled' => '已接待客户', 'activate' => '开通权限', 'activation' => ['client' => '客户档案', 'new' => '为 :name 新建档案', 'lookalikes' => '这些档案与订单的电话或邮箱相同。', 'starts_on' => '权限开始日期', 'confirm' => '开通', 'close' => '关闭']],
     'images' => [
         'title' => '网站图片',
         'intro' => '每张图片按所示比例居中裁剪，并为手机和电脑压缩。最小宽度：:min 像素。没有图片时，网站保持简洁版式。',

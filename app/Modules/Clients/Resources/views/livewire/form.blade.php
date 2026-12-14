@@ -7,6 +7,7 @@
         'neutral' => 'bg-surface-sunken text-ink-muted',
     ];
     $live = $person && ! $person->trashed();
+    $erased = $person && $person->isErased();
     $menuItem = 'ng-press flex h-11 w-full items-center gap-2.5 rounded-sm px-3 text-left text-[15px] font-semibold hover:bg-surface-sunken';
 @endphp
 <div class="grid gap-5"
@@ -20,11 +21,15 @@
     <div class="contents" x-data="{ edit: $wire.entangle('editing'), merge: $wire.entangle('merging'), menu: false }">
     <header class="grid gap-x-5 gap-y-4 rounded-md border border-line bg-surface p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-5 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:items-center">
         <div class="relative w-fit shrink-0 self-start">
+            @if ($erased)
+                <span class="flex size-28 items-center justify-center rounded-md bg-surface-sunken text-ink-muted sm:size-32"><x-ui.icon name="eraser" :size="40" /></span>
+            @else
             <img x-show="preview" :src="preview" alt="{{ __('clients::clients.photo.alt', ['name' => $person->fullName()]) }}" class="size-28 rounded-md object-cover sm:size-32" @if (! $photoUrl) x-cloak @endif>
             <span x-show="!preview" class="flex size-28 flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-brand bg-warning-soft text-warning sm:size-32" @if ($photoUrl) x-cloak @endif>
                 <span class="text-[38px] font-black leading-none ng-condensed" aria-hidden="true">{{ \App\Support\Ui\Initials::of($person->fullName()) }}</span>
                 <span class="text-xs font-bold">{{ __('clients::clients.photo.none') }}</span>
             </span>
+            @endif
             @if ($canManage && $live)
                 <button type="button" x-on:click="open('webcam')" class="ng-press absolute -right-2 -bottom-2 flex size-10 items-center justify-center rounded-full border border-line bg-surface shadow-float hover:bg-surface-sunken">
                     <span class="sr-only" x-text="preview ? @js(__('clients::clients.photo.change')) : @js(__('clients::clients.photo.add'))"></span><x-ui.icon name="camera" :size="18" />
@@ -45,7 +50,9 @@
                 @foreach ($person->tags as $tag)
                     <span class="inline-flex h-7 items-center gap-1 rounded-full bg-surface-sunken px-2.5 text-[13px] font-semibold text-ink"><x-ui.icon name="tag" :size="13" class="text-ink-muted" />{{ $tag->name->in() }}</span>
                 @endforeach
-                @if ($person->trashed())
+                @if ($erased)
+                    <span class="inline-flex h-7 items-center gap-1 rounded-full bg-surface-sunken px-2.5 text-[13px] font-bold text-ink-muted"><x-ui.icon name="eraser" :size="13" />{{ __('clients::clients.erase.badge') }}</span>
+                @elseif ($person->trashed())
                     <span class="inline-flex h-7 items-center gap-1 rounded-full bg-warning-soft px-2.5 text-[13px] font-bold text-warning"><x-ui.icon name="archive" :size="13" />{{ __('clients::clients.form.archived_badge') }}</span>
                 @endif
             </div>
@@ -65,7 +72,7 @@
                 @elseif ($profile['sell'])
                     <a href="{{ $profile['sell'] }}" wire:navigate class="ng-press inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-sm bg-brand px-5 whitespace-nowrap sm:flex-none text-[15px] font-extrabold text-on-brand hover:bg-brand-strong"><x-ui.icon name="shopping-bag" :size="18" />{{ $f('sell') }}</a>
                 @endif
-                @if ($canManage)
+                @if ($canManage && ! $erased)
                     <div class="relative" x-on:keydown.escape="menu = false" x-on:click.outside="menu = false">
                         <button type="button" x-on:click="menu = ! menu" x-bind:aria-expanded="menu" aria-haspopup="menu" aria-label="{{ $f('more') }}" title="{{ $f('more') }}"
                                 class="ng-press flex size-12 items-center justify-center rounded-sm border border-line-control bg-surface hover:border-ink"><x-ui.icon name="ellipsis" :size="22" /></button>
@@ -84,11 +91,17 @@
                                 @endcan
                                 <div class="my-1 h-px bg-line" role="separator"></div>
                                 <button type="button" role="menuitem" wire:click="archive" wire:confirm="{{ __('clients::clients.form.archive_confirm') }}" x-on:click="menu = false" class="{{ $menuItem }} text-danger"><x-ui.icon name="archive" :size="18" />{{ __('clients::clients.form.archive') }}</button>
+                                @can('clients.erase')
+                                    <button type="button" role="menuitem" x-on:click="menu = false; $dispatch('ng-erase-open')" class="{{ $menuItem }} text-danger"><x-ui.icon name="eraser" :size="18" />{{ $f('erase') }}</button>
+                                @endcan
                             @else
                                 @can('clients.export')
                                     <a href="{{ route('clients.record', $person->public_id) }}" role="menuitem" class="{{ $menuItem }}"><x-ui.icon name="file-text" :size="18" />{{ $f('record') }}</a>
                                 @endcan
                                 <button type="button" role="menuitem" wire:click="restore" x-on:click="menu = false" class="{{ $menuItem }}"><x-ui.icon name="refresh-cw" :size="18" />{{ __('clients::clients.form.restore') }}</button>
+                                @can('clients.erase')
+                                    <button type="button" role="menuitem" x-on:click="menu = false; $dispatch('ng-erase-open')" class="{{ $menuItem }} text-danger"><x-ui.icon name="eraser" :size="18" />{{ $f('erase') }}</button>
+                                @endcan
                             @endif
                         </div>
                     </div>
@@ -99,6 +112,15 @@
 
     @if (session('clients.saved'))
         <x-ui.alert tone="success">{{ session('clients.saved') }}</x-ui.alert>
+    @endif
+    @if ($profile['erased'])
+        <div class="flex items-start gap-3 rounded-md border border-line bg-surface px-4 py-3">
+            <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink-muted" aria-hidden="true"><x-ui.icon name="eraser" :size="16" /></span>
+            <div class="min-w-0">
+                <p class="text-[15px] font-extrabold">{{ $profile['erased'] }}</p>
+                <p class="text-[13px] text-ink-muted">{{ __('clients::clients.erase.banner_hint') }}</p>
+            </div>
+        </div>
     @endif
     @error('photo')<x-ui.alert tone="danger">{{ $message }}</x-ui.alert>@enderror
     @error('firstName')@if (! $editing)<x-ui.alert tone="danger">{{ $message }}</x-ui.alert>@endif @enderror
@@ -245,6 +267,13 @@
             </section>
         </div>
         @include('clients::partials.photo-dialog', ['title' => __('clients::clients.photo.title', ['name' => $person->fullName()])])
+    @endif
+
+    {{-- Effacer les données du client (direction) : fenêtre à part, ouverte par le menu. --}}
+    @if (! $erased)
+        @can('clients.erase')
+            <livewire:clients.erase :person-id="$person->id" :key="'erase-'.$person->id" />
+        @endcan
     @endif
 
     {{-- C'est un doublon : fusionner une autre fiche dans celle-ci --}}

@@ -108,4 +108,7 @@ return [
         'resumed' => 'Reprise de :offer',
         'cancelled' => 'Annulation de :offer',
     ],
+    'erase' => [
+        'running' => 'Abonnement :offer en cours ou à venir : à arrêter ou rembourser d\'abord.',
+    ],
 ];

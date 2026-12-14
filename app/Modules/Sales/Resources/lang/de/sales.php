@@ -138,4 +138,7 @@ return [
         'many' => '{1} Aus :count Verkauf|[2,*] Aus :count Verkäufen',
         'collect' => 'Kassieren',
     ],
+    'erase' => [
+        'due' => 'Offener Betrag: :amount, zuerst kassieren.',
+    ],
 ];
