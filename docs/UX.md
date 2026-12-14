@@ -367,8 +367,46 @@ laquelle avait déjà été imprimée. Ici, la carte se prépare à l'écran et 
 - **Mémoire** : chaque impression et chaque envoi est noté (format, case de planche, auteur) et
   apparaît au journal de la fiche ; une fusion déplace ces remises. Réservé à qui gère les
   clients (accueil et au-dessus) ; le coach ne voit ni le bloc ni la page.
-- **Plus tard** : les anciens codes nogymv2 à 13 chiffres seront reconnus au scan avec la reprise
-  des données (PR 9).
+- Les anciens codes nogymv2 à 13 chiffres sont reconnus au scan depuis l'import (voir ci-dessous).
+
+## Import de clients (module 1, 14 déc. 2026)
+
+nogymv2 n'avait aucun import : chaque client se ressaisissait à la main. Ici, un fichier Excel ou
+CSV suffit, et rien n'est créé avant d'avoir vu ce qui va se passer (ADR 0011).
+
+- **Réservé à la direction** (propriétaire, direction) : Réglages › Importer des clients, et un
+  bouton « Importer » sur la liste des clients. Le gérant et l'accueil ne voient ni la page, ni le
+  modèle, ni les rapports.
+- **Le fichier** : on le dépose (ou on le choisit), avec la succursale des lignes qui n'en disent
+  rien. Un modèle à remplir se télécharge dans la langue de l'utilisateur ; ses en-têtes sont
+  reconnus dans les cinq langues, comme les en-têtes de nogymv2 (« Nom et prénoms », « Code
+  carte », « Salle », « Observations »…). Une ligne de titre au-dessus des en-têtes ne gêne pas.
+- **La vérification**, tout de suite : quatre tuiles (Prêtes, Déjà dans NOGYM, À corriger, Avec
+  remarque) qui filtrent le tableau des lignes, un panneau « Colonnes du fichier » pour corriger
+  une colonne mal reconnue (trois exemples de valeurs par colonne), et le choix pour les fiches
+  déjà là : les laisser, ou compléter seulement leurs champs vides (naissance, e-mail, ancien
+  code…), sans rien écraser.
+- **Ce qui est lu comme on le tape** : dates « 04/03/1995 », « 1995-03-04 », « 4 mars 1995 » ou
+  date Excel ; genre « F », « Féminin », « Homme » ; nom complet « DOSSOU Awa » (majuscules = nom de
+  famille) ; plusieurs numéros dans une case (le premier valable est gardé) ; indicatif du club
+  ajouté aux numéros locaux ; convention par nom ou badge ; étiquettes séparées par des virgules ;
+  date d'inscription reprise comme « Membre depuis ».
+- **À corriger** : sans prénom ou nom, sans téléphone ni e-mail, ou la même personne deux fois dans
+  le fichier. Une valeur illisible (e-mail, date) est seulement écartée : la ligne reste prête,
+  avec une remarque.
+- **Doublons** : même ancien code, ou mêmes nom et naissance, ou même téléphone ou e-mail avec le
+  même nom. Un numéro partagé par une famille (autre nom) donne une fiche à part, avec une remarque.
+- **L'import** avance par paquets avec une barre de progression ; un onglet fermé ou une coupure se
+  reprend (« Reprendre » ou « Arrêter là »). À la fin : fiches créées, complétées, lignes écartées,
+  et un **rapport Excel** des lignes écartées ou avec remarque (raison, fiche, valeurs d'origine).
+- **Photos en lot** : on choisit les photos d'un dossier, chacune nommée par le code du client,
+  nouveau ou ancien (« 2004513687214.jpg ») ; elles sont réduites dans le navigateur, posées sur
+  la bonne fiche, sans écraser une photo existante sauf demande. Les fichiers sans fiche sont
+  listés.
+- **Ancien code** : gardé sur la fiche ; la recherche, Ctrl+K et le scan retrouvent le client avec
+  le code de son ancienne carte nogymv2.
+- **Reprise de nogymv2** : exporter les clients en Excel, puis les photos nommées par code. Les
+  pièces jointes (CNI, certificats) seront reprises avec la bascule réelle.
 
 ## Ordre des maquettes
 

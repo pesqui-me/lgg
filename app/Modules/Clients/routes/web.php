@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 use App\Modules\Clients\Http\Controllers\ClientDocumentController;
+use App\Modules\Clients\Http\Controllers\ClientImportPhotoController;
+use App\Modules\Clients\Http\Controllers\ClientImportReportController;
+use App\Modules\Clients\Http\Controllers\ClientImportStepController;
+use App\Modules\Clients\Http\Controllers\ClientImportTemplateController;
 use App\Modules\Clients\Http\Controllers\ClientPhotoController;
 use App\Modules\Clients\Http\Controllers\MemberCardPhoneController;
 use App\Modules\Clients\Http\Controllers\MemberCardsPrintController;
@@ -12,6 +16,7 @@ use App\Modules\Clients\Http\Controllers\PreRegistrationPosterController;
 use App\Modules\Clients\Http\Controllers\RelayPhoneController;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientGroupsSettings;
+use App\Modules\Clients\Livewire\ClientImportPage;
 use App\Modules\Clients\Livewire\ClientList;
 use App\Modules\Clients\Livewire\ClientRegister;
 use App\Modules\Clients\Livewire\MemberCardsPage;
@@ -28,6 +33,11 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::get('/clients/photo-relais/{relay}', [PhotoRelayController::class, 'show'])->name('clients.relay.show');
     Route::get('/clients/photo-relais/{relay}/image', [PhotoRelayController::class, 'image'])->name('clients.relay.image');
     Route::delete('/clients/photo-relais/{relay}', [PhotoRelayController::class, 'destroy'])->name('clients.relay.close');
+    Route::livewire('/clients/import', ClientImportPage::class)->name('settings.clients-import');
+    Route::get('/clients/import/modele', ClientImportTemplateController::class)->name('settings.clients-import.template');
+    Route::post('/clients/import/photos', ClientImportPhotoController::class)->name('settings.clients-import.photo');
+    Route::post('/clients/import/{import}/paquet', ClientImportStepController::class)->name('settings.clients-import.step');
+    Route::get('/clients/import/{import}/rapport', ClientImportReportController::class)->name('settings.clients-import.report');
     Route::livewire('/clients/conventions', ClientGroupsSettings::class)->name('settings.conventions');
     Route::livewire('/clients/pre-inscription', PreRegistrationSettings::class)->name('settings.pre-registration');
     Route::get('/clients/pre-inscription/affiche/{club}', PreRegistrationPosterController::class)->name('settings.pre-registration.poster');

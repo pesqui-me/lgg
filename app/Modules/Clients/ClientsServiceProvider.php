@@ -11,6 +11,7 @@ use App\Modules\Clients\Livewire\ClientDocumentsPanel;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientGroupsPanel;
 use App\Modules\Clients\Livewire\ClientGroupsSettings;
+use App\Modules\Clients\Livewire\ClientImportPage;
 use App\Modules\Clients\Livewire\ClientJournalPanel;
 use App\Modules\Clients\Livewire\ClientList;
 use App\Modules\Clients\Livewire\ClientRegister;
@@ -52,6 +53,7 @@ final class ClientsServiceProvider extends ServiceProvider
     {
         $navigation->add(new NavItem('clients', 'clients::clients.nav', 'clients.index', 'users', ['clients.view'], order: 10, activeRoutes: 'clients.*'));
         $navigation->add(new NavItem('clients-groups', 'clients::clients.groups.nav', 'settings.conventions', 'shield', ['clients.configure'], NavSection::Settings, 24, description: 'clients::clients.groups.nav_description'));
+        $navigation->add(new NavItem('clients-import', 'clients::clients.import.nav', 'settings.clients-import', 'upload', ['clients.import'], NavSection::Settings, 26, description: 'clients::clients.import.nav_description'));
         $navigation->add(new NavItem('clients-pre', 'clients::clients.pre_settings.nav', 'settings.pre-registration', 'qr-code', ['organization.manage_branch_settings'], NavSection::Settings, 25, description: 'clients::clients.pre_settings.nav_description'));
 
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
@@ -70,6 +72,7 @@ final class ClientsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'clients.documents', class: ClientDocumentsPanel::class);
         Livewire::addComponent(name: 'clients.card', class: ClientCardPanel::class);
         Livewire::addComponent(name: 'clients.cards', class: MemberCardsPage::class);
+        Livewire::addComponent(name: 'clients.import', class: ClientImportPage::class);
         // Fiche : documents (sous le contact), carte de membre, puis convention et étiquettes, avant
         // les panneaux des autres modules. Le coach ne voit ni les pièces d'identité ni la carte.
         $panels->add('clients.documents', 'clients.manage', ClientPanels::ASIDE);
