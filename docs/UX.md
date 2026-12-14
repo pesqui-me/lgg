@@ -144,6 +144,21 @@ QR code), avec la saisie du code à la main en secours. Choix techniques : ADR 0
   téléphone, sans bloquer l'écran.
 - **Rien n'est enregistré** pour l'instant : les passages arriveront avec le module Accès.
 
+## Application installable (module 0, 14 déc. 2026)
+
+L'équipe peut installer NOGYM sur son téléphone, sa tablette ou le poste d'accueil : une icône
+sur l'écran d'accueil et une fenêtre sans barre d'adresse. Choix techniques : ADR 0009.
+
+- **« Installer l'application »** apparaît en bas du menu seulement quand c'est possible. Sur
+  iPhone et iPad, le bouton montre le geste : « Touchez Partager puis Sur l'écran d'accueil ».
+- **Le nom, l'icône et les couleurs** viennent de la marque réglée dans l'app : le logo
+  téléversé, sinon le trait de la marque sur sa couleur.
+- **Sans réseau**, une page claire « Pas de connexion » remplace l'erreur du navigateur, puis
+  la page revient seule au retour du réseau.
+- **Rien de privé n'est gardé sur l'appareil** : seules les feuilles de style et les scripts
+  sont en cache.
+- **L'application des clients** viendra avec l'espace client.
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

@@ -166,3 +166,36 @@ const ago = (at) => {
 setInterval(() => {
     for (const el of document.querySelectorAll('[data-ago]')) el.textContent = ago(Number(el.dataset.ago));
 }, 1000);
+
+// Application installable : le service worker garde la page « hors connexion » et les fichiers
+// de l'application, jamais les pages de gestion.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
+// « Installer l'application » : Chrome, Edge et Android le proposent par un événement ; sur
+// iPhone et iPad, on explique le geste (Partager › Sur l'écran d'accueil).
+let installPrompt = null;
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    window.dispatchEvent(new CustomEvent('ng-installable'));
+});
+window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    window.dispatchEvent(new CustomEvent('ng-installable'));
+});
+window.ngInstallState = () => {
+    if (standalone()) return 'installed';
+    if (installPrompt) return 'prompt';
+    return isIos ? 'ios' : 'none';
+};
+window.ngInstall = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    window.dispatchEvent(new CustomEvent('ng-installable'));
+};

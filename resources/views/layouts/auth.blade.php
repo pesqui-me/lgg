@@ -18,6 +18,7 @@
     <meta name="robots" content="noindex">
     <title>{{ isset($title) ? $title.' · ' : '' }}{{ $brand->name }}</title>
     <style>{!! $brand->css() !!}</style>
+    @include('shell::partials.app-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
