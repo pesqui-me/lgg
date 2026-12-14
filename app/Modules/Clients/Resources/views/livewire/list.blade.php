@@ -27,6 +27,18 @@
                 <x-ui.icon name="upload" :size="20" /><span class="max-sm:sr-only">{{ $l('import') }}</span>
             </x-ui.button>
         @endcan
+        @if ($exportable)
+            {{-- La liste telle qu'elle est affichée ; envoyé par formulaire, la recherche ne passe pas dans l'adresse. --}}
+            <form method="POST" action="{{ route('clients.export') }}" class="contents">
+                @csrf
+                <input type="hidden" name="filtre" value="{{ $filter }}">
+                <input type="hidden" name="q" value="{{ $search }}">
+                <input type="hidden" name="tri" value="{{ $sort }}">
+                <x-ui.button type="submit" variant="secondary" class="h-12" title="{{ $l('export_hint') }}">
+                    <x-ui.icon name="download" :size="20" /><span class="max-sm:sr-only">{{ $l('export') }}</span>
+                </x-ui.button>
+            </form>
+        @endif
         @if ($canManage)
             <x-ui.button :href="route('clients.create')" wire:navigate class="h-12"><x-ui.icon name="plus" :size="20" />{{ $l('new') }}</x-ui.button>
         @endif

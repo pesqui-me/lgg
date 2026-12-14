@@ -7,6 +7,7 @@ namespace App\Modules\Clients;
 use App\Modules\Clients\Console\PurgePreRegistrationsCommand;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Livewire\ClientCardPanel;
+use App\Modules\Clients\Livewire\ClientConsentsPanel;
 use App\Modules\Clients\Livewire\ClientDocumentsPanel;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientGroupsPanel;
@@ -73,11 +74,14 @@ final class ClientsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'clients.card', class: ClientCardPanel::class);
         Livewire::addComponent(name: 'clients.cards', class: MemberCardsPage::class);
         Livewire::addComponent(name: 'clients.import', class: ClientImportPage::class);
-        // Fiche : documents (sous le contact), carte de membre, puis convention et étiquettes, avant
-        // les panneaux des autres modules. Le coach ne voit ni les pièces d'identité ni la carte.
+        Livewire::addComponent(name: 'clients.consents', class: ClientConsentsPanel::class);
+        // Fiche : documents (sous le contact), carte de membre, convention et étiquettes, puis les
+        // accords, avant les panneaux des autres modules. Le coach ne voit ni les pièces d'identité,
+        // ni la carte, ni les accords.
         $panels->add('clients.documents', 'clients.manage', ClientPanels::ASIDE);
         $panels->add('clients.card', 'clients.manage', ClientPanels::ASIDE);
         $panels->add('clients.groups', 'clients.view', ClientPanels::ASIDE);
+        $panels->add('clients.consents', 'clients.manage', ClientPanels::ASIDE);
         // En tête de fiche : une pièce expirée ou qui expire dans la semaine.
         $alerts->add(DocumentAlerts::class, 'clients.manage');
         $home->figures(ClientFigures::class);

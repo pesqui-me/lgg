@@ -16,6 +16,7 @@ use App\Modules\Clients\Livewire\PreRegister;
 use App\Modules\Clients\Livewire\PreRegistrationSettings;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Models\PreRegistration;
+use App\Modules\Clients\Queries\ClientConsents;
 use App\Modules\Identity\Actions\InviteStaff;
 use App\Modules\Identity\Data\NewStaff;
 use App\Modules\Identity\Enums\Role;
@@ -141,7 +142,8 @@ describe('reprise à l\'accueil', function (): void {
         app(ClaimPreRegistration::class)->handle($pre, $person);
 
         expect($person->fresh()?->photo_path)->not->toBeNull()
-            ->and($person->fresh()?->whatsapp_offers_at?->equalTo($pre->created_at))->toBeTrue()
+            ->and(app(ClientConsents::class)->current($person->id)['offers_whatsapp'])->toMatchArray(['granted' => true, 'source' => 'pre_registration'])
+            ->and(app(ClientConsents::class)->current($person->id)['offers_whatsapp']['at']?->equalTo($pre->created_at))->toBeTrue()
             ->and(PreRegistration::query()->withoutGlobalScopes()->count())->toBe(0);
         Storage::disk('local')->assertMissing($selfie);
     });
@@ -162,7 +164,7 @@ describe('reprise à l\'accueil', function (): void {
         app(ChangePreRegistrationPhoto::class)->handle($second, preJpeg());
         app(ClaimPreRegistration::class)->handle($second, $refused, takePhoto: false);
         expect($refused->fresh()?->photo_path)->toBeNull()
-            ->and($refused->fresh()?->whatsapp_offers_at)->toBeNull();
+            ->and(app(ClientConsents::class)->current($refused->id)['offers_whatsapp'])->toMatchArray(['granted' => false, 'recorded' => false]);
     });
 
     it('reprend un code scanné à l\'accueil et crée la fiche avec le selfie', function (): void {
@@ -181,7 +183,7 @@ describe('reprise à l\'accueil', function (): void {
         $person = Person::query()->firstOrFail();
         $component->assertRedirect(route('clients.show', $person->public_id));
         expect($person->photo_path)->not->toBeNull()
-            ->and($person->whatsapp_offers_at)->not->toBeNull()
+            ->and(app(ClientConsents::class)->current($person->id)['offers_whatsapp']['granted'])->toBeTrue()
             ->and($person->birth_date?->toDateString())->toBe('1998-04-12')
             ->and(PreRegistration::query()->count())->toBe(0);
     });

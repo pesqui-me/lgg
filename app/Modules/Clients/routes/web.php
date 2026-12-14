@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Modules\Clients\Http\Controllers\ClientDocumentController;
+use App\Modules\Clients\Http\Controllers\ClientExportController;
 use App\Modules\Clients\Http\Controllers\ClientImportPhotoController;
 use App\Modules\Clients\Http\Controllers\ClientImportReportController;
 use App\Modules\Clients\Http\Controllers\ClientImportStepController;
 use App\Modules\Clients\Http\Controllers\ClientImportTemplateController;
 use App\Modules\Clients\Http\Controllers\ClientPhotoController;
+use App\Modules\Clients\Http\Controllers\ClientRecordController;
 use App\Modules\Clients\Http\Controllers\MemberCardPhoneController;
 use App\Modules\Clients\Http\Controllers\MemberCardsPrintController;
 use App\Modules\Clients\Http\Controllers\PhotoRelayController;
@@ -38,12 +40,14 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::post('/clients/import/photos', ClientImportPhotoController::class)->name('settings.clients-import.photo');
     Route::post('/clients/import/{import}/paquet', ClientImportStepController::class)->name('settings.clients-import.step');
     Route::get('/clients/import/{import}/rapport', ClientImportReportController::class)->name('settings.clients-import.report');
+    Route::post('/clients/export', ClientExportController::class)->name('clients.export');
     Route::livewire('/clients/conventions', ClientGroupsSettings::class)->name('settings.conventions');
     Route::livewire('/clients/pre-inscription', PreRegistrationSettings::class)->name('settings.pre-registration');
     Route::get('/clients/pre-inscription/affiche/{club}', PreRegistrationPosterController::class)->name('settings.pre-registration.poster');
     Route::get('/clients/pre-inscriptions/{pre}/photo', PreRegistrationPhotoController::class)->name('clients.pre.photo');
     Route::get('/clients/{client}/photo', ClientPhotoController::class)->name('clients.photo');
     Route::get('/clients/{client}/documents/{document}', ClientDocumentController::class)->name('clients.document');
+    Route::get('/clients/{client}/dossier', ClientRecordController::class)->name('clients.record');
     Route::livewire('/clients/{client}', ClientForm::class)->name('clients.show');
 });
 

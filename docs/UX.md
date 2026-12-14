@@ -408,6 +408,32 @@ CSV suffit, et rien n'est créé avant d'avoir vu ce qui va se passer (ADR 0011)
 - **Reprise de nogymv2** : exporter les clients en Excel, puis les photos nommées par code. Les
   pièces jointes (CNI, certificats) seront reprises avec la bascule réelle.
 
+## Accords datés, dossier complet et export (module 1, 14 déc. 2026)
+
+nogymv2 notait l'accord WhatsApp une fois, sans date ni historique, et n'avait ni export ni copie
+des données pour le client.
+
+- **Accords** (bloc de la fiche, accueil et au-dessus ; pas le coach) : offres sur WhatsApp, par
+  SMS, par e-mail, et photo sur la carte. Un toucher sur l'interrupteur note la réponse du client,
+  datée et signée (« Oui depuis le 14 déc. 2026 · Aïcha »). Rien n'est coché d'avance pour les
+  offres (« Pas encore demandé ») ; la photo sur la carte est acceptée tant que le client ne l'a
+  pas refusée. L'historique garde chaque changement (ajout seul) ; la case cochée à la
+  pré-inscription devient la première ligne, datée du jour où le client l'a cochée.
+- **La carte suit** : photo refusée = carte imprimée sans photo (la photo reste sur la fiche pour
+  l'accueil). Le journal de la fiche montre « Accord donné / retiré ».
+- **Dossier complet** (direction ; menu « … » de la fiche, fiche archivée comprise) : une page A4
+  à imprimer ou enregistrer en PDF pour la remettre au client : identité et coordonnées, accords et
+  leur historique, toutes les notes de l'équipe (même réservées aux coachs ou supprimées), pièces
+  jointes (même retirées), et tout l'historique (ventes, abonnements, cartes). Les fichiers des
+  pièces se remettent à part, sur demande.
+- **Export de la liste** (direction) : le bouton « Exporter » de la liste donne un classeur Excel
+  de la liste affichée (filtre, recherche, tri). Les colonnes portent les noms du modèle d'import :
+  le fichier se réimporte tel quel, le code NOGYM devenant l'ancien code. Dates AAAA-MM-JJ, formule
+  en cours, photo oui/non et les quatre accords. Envoyé par formulaire : la recherche ne passe pas
+  dans l'adresse. Rien à exporter sur le filtre « Pré-inscriptions ».
+- **Effacement** des données d'un client (identité et photo effacées, ventes gardées) : PR
+  suivante.
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

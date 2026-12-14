@@ -6,6 +6,7 @@ namespace App\Modules\Clients\Queries;
 
 use App\Modules\Clients\Enums\NoteAudience;
 use App\Modules\Clients\Models\CardDelivery;
+use App\Modules\Clients\Models\ClientConsent;
 use App\Modules\Clients\Models\ClientDocument;
 use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
@@ -158,6 +159,16 @@ final readonly class ClientJournalFeed
                 if ($doc->deleted_at !== null) {
                     $early[] = new JournalEntry($doc->deleted_at, self::RECORD, 'trash-2', $t('document_removed', ['document' => $name]), $doc->deleted_by);
                 }
+            }
+        }
+
+        // Accords donnés ou retirés, pour qui gère les clients.
+        if (Gate::allows('clients.manage')) {
+            foreach (ClientConsent::query()->where('person_id', $person->id)->get() as $consent) {
+                $early[] = new JournalEntry($consent->recorded_at, self::RECORD, $consent->granted ? 'circle-check' : 'circle-x',
+                    $t($consent->granted ? 'consent_given' : 'consent_withdrawn', ['consent' => Translate::text('clients::clients.consents.kinds.'.$consent->kind->value)]),
+                    $consent->recorded_by,
+                    detail: $consent->recorded_by === null ? Translate::text('clients::clients.consents.sources.'.$consent->source->value) : null);
             }
         }
 

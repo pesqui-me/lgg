@@ -7,6 +7,7 @@ namespace App\Modules\Clients\Queries;
 use App\Modules\Clients\Actions\RecordCardDelivery;
 use App\Modules\Clients\Data\MemberCardView;
 use App\Modules\Clients\Enums\CardMethod;
+use App\Modules\Clients\Enums\ConsentKind;
 use App\Modules\Clients\Models\CardDelivery;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Support\ClientPhoto;
@@ -30,6 +31,7 @@ final readonly class MemberCards
     public function __construct(
         private Branding $branding,
         private ClientToday $today,
+        private ClientConsents $consents,
     ) {}
 
     /**
@@ -76,8 +78,9 @@ final readonly class MemberCards
         foreach (CardDelivery::query()->whereIn('person_id', $ids)->orderByDesc('id')->get() as $delivery) {
             $last[$delivery->person_id] ??= $delivery;
         }
+        $consents = $this->consents->many($ids);
 
-        return array_map(fn (Person $p): MemberCardView => $this->view($p, $last[$p->id] ?? null), $people);
+        return array_map(fn (Person $p): MemberCardView => $this->view($p, $last[$p->id] ?? null, $consents[$p->id][ConsentKind::CardPhoto->value]['granted']), $people);
     }
 
     public function one(Person $person): MemberCardView
@@ -108,7 +111,10 @@ final readonly class MemberCards
         ];
     }
 
-    private function view(Person $person, ?CardDelivery $last): MemberCardView
+    /**
+     * @param  bool  $photo  le client accepte sa photo sur la carte (oui tant qu'il ne l'a pas refusée)
+     */
+    private function view(Person $person, ?CardDelivery $last, bool $photo): MemberCardView
     {
         $brand = $this->branding->current();
         $convention = ClientDirectory::badge($person);
@@ -130,7 +136,7 @@ final readonly class MemberCards
             $person->fullName(),
             $code,
             $person->created_at->setTimezone($this->today->zone())->settings(['locale' => app()->getLocale()])->isoFormat('MMMM YYYY'),
-            ClientPhoto::url($person),
+            $photo ? ClientPhoto::url($person) : null,
             $band,
             $ink,
             // Un trait de la couleur du texte ; inversé pour une convention, qui se distingue d'un coup d'œil.
