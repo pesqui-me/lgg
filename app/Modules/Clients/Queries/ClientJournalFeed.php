@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Clients\Queries;
 
 use App\Modules\Clients\Enums\NoteAudience;
+use App\Modules\Clients\Models\ClientDocument;
 use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Identity\Contracts\StaffDirectory;
@@ -145,7 +146,20 @@ final readonly class ClientJournalFeed
         if ($person->deleted_at !== null && $person->merged_into_id === null) {
             $entries[] = new JournalEntry($person->deleted_at, self::RECORD, 'archive', $t('archived'));
         }
+        // Les pièces jointes, pour qui gère les clients (le coach ne les voit pas). Placées avant
+        // la fiche : à la même seconde, l'ajout passe au-dessus de la création.
+        $documents = [];
+        if (Gate::allows('clients.manage')) {
+            foreach (ClientDocument::withTrashed()->where('person_id', $person->id)->get() as $doc) {
+                $name = ClientDocuments::name($doc);
+                $documents[] = new JournalEntry($doc->created_at, self::RECORD, $doc->kind->icon(), $t('document_added', ['document' => $name]), $doc->created_by,
+                    detail: $doc->expires_on === null ? null : Translate::text('clients::clients.journal.record.document_expires', ['date' => $doc->expires_on->settings(['locale' => app()->getLocale()])->isoFormat('D MMM YYYY')]));
+                if ($doc->deleted_at !== null) {
+                    $documents[] = new JournalEntry($doc->deleted_at, self::RECORD, 'trash-2', $t('document_removed', ['document' => $name]), $doc->deleted_by);
+                }
+            }
+        }
 
-        return $entries;
+        return [...$documents, ...$entries];
     }
 }

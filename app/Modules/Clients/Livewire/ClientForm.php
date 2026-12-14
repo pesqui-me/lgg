@@ -130,6 +130,10 @@ final class ClientForm extends Component
     #[On('client-notes-changed')]
     public function refreshNotes(): void {}
 
+    /** Un document a été ajouté, remplacé ou retiré : les bandeaux d'expiration se redessinent. */
+    #[On('client-documents-changed')]
+    public function refreshDocuments(): void {}
+
     public function unpin(string $noteId, PinClientNote $pin): void
     {
         abort_unless(Gate::allows('clients.manage'), 403);

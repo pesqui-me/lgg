@@ -15,6 +15,7 @@ use App\Modules\Clients\Models\PreRegistration;
 use App\Modules\Clients\Support\ClientPhoto;
 use App\Modules\Clients\Support\Phone;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 
 final class ClientDirectory implements Clients
 {
@@ -23,11 +24,21 @@ final class ClientDirectory implements Clients
         private readonly RegisterClient $registerClient,
         private readonly PendingPreRegistrations $pending,
         private readonly ToKnowNotes $notes,
+        private readonly ClientDocuments $documents,
     ) {}
 
     public function toKnow(int $personId): array
     {
         return array_values($this->notes->for($personId)->pluck('body')->all());
+    }
+
+    public function documentWarnings(int $personId): array
+    {
+        if (! Gate::allows('clients.manage')) {
+            return [];
+        }
+
+        return array_column($this->documents->warnings($personId), 'text');
     }
 
     public function lookalikes(?string $phone, ?string $email): array

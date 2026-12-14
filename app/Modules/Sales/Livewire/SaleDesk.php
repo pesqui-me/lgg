@@ -194,6 +194,8 @@ final class SaleDesk extends Component
             'client' => $this->personId !== null ? $clients->findById($this->personId) : null,
             // Les notes « à savoir » du client (« reste 5 000 F à régler ») se lisent avant d'encaisser.
             'toKnow' => $this->personId !== null ? $clients->toKnow($this->personId) : [],
+            // Une carte étudiant expirée se voit avant de vendre un tarif étudiant.
+            'warnings' => $this->personId !== null ? $clients->documentWarnings($this->personId) : [],
             'matches' => $this->personId === null && mb_strlen($term) >= 2 ? $clients->search($term, 6) : [],
             'offers' => $branchId !== null ? $offers->forBranch($branchId, app()->getLocale()) : [],
             'methods' => PaymentMethod::desk(),

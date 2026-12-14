@@ -15,6 +15,7 @@ final readonly class ScanCard
      * @param  list<ScanFact>  $facts
      * @param  list<ScanAction>  $actions
      * @param  list<string>  $notes  Notes « à savoir » : à lire avant de laisser entrer.
+     * @param  list<string>  $warnings  Pièces à renouveler (« Carte étudiant a expiré le 3 déc. »).
      */
     public function __construct(
         public string $code,
@@ -29,5 +30,6 @@ final readonly class ScanCard
         public ?string $partner = null,
         public ?string $partnerColor = null,
         public array $notes = [],
+        public array $warnings = [],
     ) {}
 }

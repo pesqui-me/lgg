@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Clients\Http\Controllers\ClientDocumentController;
 use App\Modules\Clients\Http\Controllers\ClientPhotoController;
 use App\Modules\Clients\Http\Controllers\PhotoRelayController;
 use App\Modules\Clients\Http\Controllers\PreRegistrationPhotoController;
@@ -27,6 +28,7 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::get('/clients/pre-inscription/affiche/{club}', PreRegistrationPosterController::class)->name('settings.pre-registration.poster');
     Route::get('/clients/pre-inscriptions/{pre}/photo', PreRegistrationPhotoController::class)->name('clients.pre.photo');
     Route::get('/clients/{client}/photo', ClientPhotoController::class)->name('clients.photo');
+    Route::get('/clients/{client}/documents/{document}', ClientDocumentController::class)->name('clients.document');
     Route::livewire('/clients/{client}', ClientForm::class)->name('clients.show');
 });
 

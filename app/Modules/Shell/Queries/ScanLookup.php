@@ -71,6 +71,7 @@ final readonly class ScanLookup
             $client->convention?->name,
             $client->convention?->color,
             $this->clients->toKnow($client->id),
+            $this->clients->documentWarnings($client->id),
         );
     }
 

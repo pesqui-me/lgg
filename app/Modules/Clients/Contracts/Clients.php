@@ -60,4 +60,12 @@ interface Clients
      * @return list<string>
      */
     public function toKnow(int $personId): array;
+
+    /**
+     * Les pièces du client à renouveler (« Carte étudiant expirée le 3 déc. »), si la personne
+     * connectée gère les clients : à montrer au scan et à la caisse, avant un tarif étudiant.
+     *
+     * @return list<string>
+     */
+    public function documentWarnings(int $personId): array;
 }

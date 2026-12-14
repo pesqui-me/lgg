@@ -67,9 +67,14 @@
                     @endif
                 </div>
             @endif
-            @if ($card->notes !== [])
-                {{-- À savoir : écrit par l'équipe, à lire avant de laisser entrer. --}}
+            @if ($card->notes !== [] || $card->warnings !== [])
+                {{-- À savoir : les pièces à renouveler, puis ce que l'équipe a écrit, à lire avant de laisser entrer. --}}
                 <ul aria-label="{{ __('shell::shell.scan.to_know') }}" class="mt-3 grid gap-1.5">
+                    @foreach ($card->warnings as $warning)
+                        <li class="flex items-start gap-2 rounded-sm border border-danger bg-danger-soft px-2.5 py-1.5 text-[14px] font-semibold text-ink">
+                            <x-ui.icon name="file-warning" :size="15" class="mt-0.5 text-danger" /><span class="line-clamp-2 min-w-0">{{ $warning }}</span>
+                        </li>
+                    @endforeach
                     @foreach (array_slice($card->notes, 0, $compact ? 2 : 3) as $note)
                         <li class="flex items-start gap-2 rounded-sm border border-brand bg-brand-soft px-2.5 py-1.5 text-[14px] font-semibold text-ink">
                             <x-ui.icon name="pin" :size="15" class="mt-0.5 text-brand-ink" /><span class="line-clamp-2 min-w-0">{{ $note }}</span>

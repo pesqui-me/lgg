@@ -19,8 +19,11 @@
                             </div>
                             <button type="button" wire:click="clearClient" class="text-sm font-medium text-brand-ink hover:underline">{{ __('sales::sales.desk.change_client') }}</button>
                         </div>
-                        @if ($toKnow !== [])
+                        @if ($toKnow !== [] || $warnings !== [])
                             <ul aria-label="{{ __('sales::sales.desk.to_know') }}" class="mt-3 grid gap-1.5">
+                                @foreach ($warnings as $warning)
+                                    <li class="flex items-start gap-2 rounded-sm border border-danger bg-danger-soft px-2.5 py-1.5 text-[14px] font-semibold"><x-ui.icon name="file-warning" :size="15" class="mt-0.5 text-danger" /><span class="min-w-0">{{ $warning }}</span></li>
+                                @endforeach
                                 @foreach ($toKnow as $note)
                                     <li class="flex items-start gap-2 rounded-sm border border-brand bg-brand-soft px-2.5 py-1.5 text-[14px] font-semibold"><x-ui.icon name="pin" :size="15" class="mt-0.5 text-brand-ink" /><span class="min-w-0">{{ $note }}</span></li>
                                 @endforeach

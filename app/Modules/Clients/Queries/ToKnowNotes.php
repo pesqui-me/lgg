@@ -6,9 +6,7 @@ namespace App\Modules\Clients\Queries;
 
 use App\Modules\Clients\Enums\NoteAudience;
 use App\Modules\Clients\Models\ClientNote;
-use App\Modules\Organization\Contracts\Branches;
-use App\Support\Branches\BranchContext;
-use Carbon\CarbonImmutable;
+use App\Modules\Clients\Support\ClientToday;
 use Illuminate\Support\Collection;
 
 /**
@@ -19,8 +17,7 @@ use Illuminate\Support\Collection;
 final readonly class ToKnowNotes
 {
     public function __construct(
-        private BranchContext $context,
-        private Branches $branches,
+        private ClientToday $today,
     ) {}
 
     /**
@@ -30,7 +27,7 @@ final readonly class ToKnowNotes
      */
     public function for(int $personId): Collection
     {
-        $today = $this->today();
+        $today = $this->today->date();
 
         return ClientNote::query()
             ->where('person_id', $personId)
@@ -44,15 +41,6 @@ final readonly class ToKnowNotes
                 default => $a->remind_on <=> $b->remind_on,
             })
             ->values();
-    }
-
-    /** Aujourd'hui dans le fuseau de la succursale regardée. */
-    public function today(): CarbonImmutable
-    {
-        $branchId = $this->context->id();
-        $tz = ($branchId === null ? null : $this->branches->timezone($branchId)) ?? (string) config('app.timezone');
-
-        return CarbonImmutable::now($tz)->startOfDay();
     }
 
     private function actorId(): ?int
