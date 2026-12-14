@@ -305,8 +305,37 @@ Remplace les 9 onglets de nogymv2 : tout ce qu'il faut pour parler au client tie
 - **Modifier** s'ouvre dans une fenêtre ; Entrée enregistre. L'ancien champ « notes internes »
   devient une note « à savoir » (migration), et une remarque saisie à l'inscription devient la
   première note du journal.
-- **Plus tard** : passages (module Accès), documents à date d'expiration (PR 7), carte de membre
-  (PR 8).
+- **Plus tard** : passages (module Accès), carte de membre (PR 8).
+
+## Documents à date d'expiration (module 1, 14 déc. 2026)
+
+Dans nogymv2, les pièces jointes dormaient dans un onglet et personne ne voyait une carte
+étudiant expirée. Ici, la pièce prévient elle-même.
+
+- **Bloc « Documents »** dans la colonne de droite de la fiche : carte étudiant, pièce
+  d'identité, carte professionnelle, certificat médical, contrat, ou « Autre » (nom libre
+  obligatoire). Chaque ligne : icône du type, nom, pastille d'état puis précision (« UAC »,
+  « jusqu'au 30 juin 2027 »). Les plus urgentes d'abord : expirée, expire dans 30 jours, valide,
+  sans date. L'état se calcule à partir de la date, dans le fuseau de la succursale (rien n'est
+  stocké, aucune tâche planifiée).
+- **Ajouter** ouvre une fenêtre : « Prendre en photo » (caméra arrière sur téléphone, webcam avec
+  un cadre de carte au poste) ou « Importer un fichier » (JPEG, PNG, WebP ou PDF, 10 Mo au plus,
+  aussi par glisser-déposer au poste). Les photos sont réduites à 2 000 px dans le navigateur puis
+  réencodées en JPEG côté serveur ; un PDF reste tel quel. Puis le type d'un toucher, une
+  précision facultative et la date d'expiration (indice propre à la carte étudiant).
+- **Prévenir** : quand la dernière pièce d'un type a expiré ou expire dans 7 jours, un bandeau
+  rouge ou orange s'affiche sous l'en-tête de la fiche avec « Remplacer » (qui ouvre directement
+  la fenêtre de remplacement), une ligne rouge s'affiche **au scan** et **à la caisse**. Une
+  carte étudiant expirée y rappelle le tarif étudiant. Une nouvelle carte déjà déposée fait taire
+  l'ancienne.
+- **Remplacer, Corriger, Retirer** dans le menu ⋯ de chaque ligne. Remplacer retire l'ancienne
+  pièce et efface son fichier ; Retirer demande une confirmation. Le journal garde « Document
+  ajouté » et « Document retiré » avec l'auteur, mais jamais le fichier.
+- **Vie privée** : fichiers sur le disque privé, à un chemin aléatoire ; servis seulement à
+  l'équipe qui gère les clients (accueil et au-dessus), sans cache, dans un bac à sable (CSP
+  `sandbox`). Une adresse ouverte sans être connecté renvoie à la connexion ; le coach ne voit ni
+  le bloc, ni les alertes, ni les fichiers. Une fusion de doublons déplace les documents.
+- **Lecture** : une image s'ouvre en grand sur la fiche, un PDF dans un nouvel onglet.
 
 ## Ordre des maquettes
 

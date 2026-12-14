@@ -6,6 +6,7 @@ namespace App\Modules\Clients;
 
 use App\Modules\Clients\Console\PurgePreRegistrationsCommand;
 use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Clients\Livewire\ClientDocumentsPanel;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientGroupsPanel;
 use App\Modules\Clients\Livewire\ClientGroupsSettings;
@@ -17,6 +18,7 @@ use App\Modules\Clients\Livewire\PreRegistrationSettings;
 use App\Modules\Clients\Queries\ClientCommands;
 use App\Modules\Clients\Queries\ClientDirectory;
 use App\Modules\Clients\Queries\ClientFigures;
+use App\Modules\Clients\Queries\DocumentAlerts;
 use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Clients\Support\TypedClient;
 use App\Modules\Organization\Data\SettingDefinition;
@@ -44,7 +46,7 @@ final class ClientsServiceProvider extends ServiceProvider
         $this->app->singleton(ClientAlerts::class);
     }
 
-    public function boot(SettingsRegistry $registry, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands, ClientPanels $panels): void
+    public function boot(SettingsRegistry $registry, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands, ClientPanels $panels, ClientAlerts $alerts): void
     {
         $navigation->add(new NavItem('clients', 'clients::clients.nav', 'clients.index', 'users', ['clients.view'], order: 10, activeRoutes: 'clients.*'));
         $navigation->add(new NavItem('clients-groups', 'clients::clients.groups.nav', 'settings.conventions', 'shield', ['clients.configure'], NavSection::Settings, 24, description: 'clients::clients.groups.nav_description'));
@@ -63,8 +65,13 @@ final class ClientsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'clients.groups-settings', class: ClientGroupsSettings::class);
         Livewire::addComponent(name: 'clients.groups', class: ClientGroupsPanel::class);
         Livewire::addComponent(name: 'clients.journal', class: ClientJournalPanel::class);
-        // Fiche : convention et étiquettes, avant les panneaux des autres modules.
+        Livewire::addComponent(name: 'clients.documents', class: ClientDocumentsPanel::class);
+        // Fiche : documents (sous le contact), puis convention et étiquettes, avant les panneaux
+        // des autres modules. Le coach ne voit pas les pièces d'identité.
+        $panels->add('clients.documents', 'clients.manage', ClientPanels::ASIDE);
         $panels->add('clients.groups', 'clients.view', ClientPanels::ASIDE);
+        // En tête de fiche : une pièce expirée ou qui expire dans la semaine.
+        $alerts->add(DocumentAlerts::class, 'clients.manage');
         $home->figures(ClientFigures::class);
 
         if ($this->app->runningInConsole()) {

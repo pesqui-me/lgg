@@ -109,7 +109,7 @@
                 @if ($alert->detail)<p class="text-[13px] text-ink-muted">{{ $alert->detail }}</p>@endif
             </div>
             @if ($alert->actionUrl)
-                <a href="{{ $alert->actionUrl }}" wire:navigate class="ng-press inline-flex h-10 items-center rounded-sm bg-chrome px-4 text-sm font-bold text-on-chrome hover:bg-[#3a3a37]">{{ $alert->actionLabel }}</a>
+                <a href="{{ $alert->actionUrl }}" @unless (str_starts_with($alert->actionUrl, '#')) wire:navigate @endunless class="ng-press inline-flex h-10 items-center rounded-sm bg-chrome px-4 text-sm font-bold text-on-chrome hover:bg-[#3a3a37]">{{ $alert->actionLabel }}</a>
             @endif
         </div>
     @endforeach
@@ -138,14 +138,14 @@
          contact reste à droite, à côté de la formule et du journal. --}}
     <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]">
         @if ($live && $main !== [])
-            <div class="grid min-w-0 gap-5 lg:col-start-1 lg:row-start-1">
+            <div class="grid min-w-0 grid-cols-1 gap-5 lg:col-start-1 lg:row-start-1">
                 @foreach ($main as $panel)
                     @livewire($panel, ['personId' => $person->id], key('panel-'.$panel.'-'.$person->id))
                 @endforeach
             </div>
         @endif
 
-        <aside class="grid min-w-0 gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <aside class="grid min-w-0 grid-cols-1 gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <section aria-labelledby="contact-title" class="rounded-md border border-line bg-surface p-4 sm:p-5">
                 <div class="flex items-center justify-between gap-3">
                     <h2 id="contact-title" class="text-lg font-extrabold">{{ $f('contact') }}</h2>
