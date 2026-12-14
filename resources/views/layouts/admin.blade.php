@@ -120,8 +120,19 @@
                     <x-ui.icon name="menu" />
                 </button>
                 <a href="{{ route('admin.home') }}" class="min-w-0 truncate text-lg font-black italic tracking-tight ng-condensed lg:hidden">{{ $brand->name }}</a>
-                <p class="hidden min-w-0 truncate text-sm text-ink-muted lg:block">{{ $shell->context() }}</p>
-                <div class="ml-auto flex items-center gap-1">
+                <p class="hidden min-w-0 shrink truncate text-sm text-ink-muted xl:block">{{ $shell->context() }}</p>
+                {{-- Barre de commande : Ctrl+K partout, la loupe sur téléphone. --}}
+                <button type="button" x-on:click="$dispatch('ng-command')"
+                        class="ng-press mx-auto hidden h-11 min-w-0 max-w-[520px] flex-1 items-center gap-2.5 rounded-sm border border-line bg-ground pl-3.5 pr-2 text-left text-[15px] text-ink-muted hover:border-line-control sm:flex">
+                    <x-ui.icon name="search" :size="18" />
+                    <span class="min-w-0 flex-1 truncate">{{ __('shell::shell.command.placeholder') }}</span>
+                    @include('shell::partials.keys', ['keys' => ['mod', 'k'], 'class' => 'hidden md:inline-flex'])
+                </button>
+                <div class="ml-auto flex items-center gap-1 sm:ml-0">
+                    <button type="button" x-on:click="$dispatch('ng-command')" class="ng-press flex size-11 items-center justify-center rounded-sm hover:bg-surface-sunken sm:hidden">
+                        <span class="sr-only">{{ __('shell::shell.command.open') }}</span>
+                        <x-ui.icon name="search" />
+                    </button>
                     @if ($station)
                         {{-- Poste partagé : verrouillage d'un geste, et tout seul après quelques minutes sans activité. --}}
                         <form method="POST" action="{{ route('station.lock_now') }}" class="flex items-center gap-2"
@@ -129,7 +140,7 @@
                               x-init="setInterval(() => { if (window.ngIdleSeconds && window.ngIdleSeconds() >= limit) { $refs.idle.value = '1'; $el.submit() } }, 5000)">
                             @csrf
                             <input type="hidden" name="idle" value="0" x-ref="idle">
-                            <span class="hidden items-center gap-1.5 rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-bold text-ink-muted sm:inline-flex">
+                            <span class="hidden items-center gap-1.5 rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-bold text-ink-muted xl:inline-flex">
                                 <x-ui.icon name="monitor-smartphone" :size="14" :stroke="2" />{{ __('identity::station.shell.badge') }} · {{ $station->name }}
                             </span>
                             <button type="submit" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm bg-chrome px-3.5 text-sm font-semibold text-on-chrome hover:bg-[#3a3a37]">
@@ -146,6 +157,7 @@
             </main>
         </div>
     </div>
+    <livewire:shell.command-bar />
     @livewireScripts
 </body>
 </html>

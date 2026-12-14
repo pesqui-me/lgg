@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Shell;
 
+use App\Modules\Shell\Livewire\CommandBar;
 use App\Modules\Shell\Livewire\Home;
 use App\Modules\Shell\Livewire\HomeBranches;
 use App\Modules\Shell\Livewire\HomeDay;
@@ -31,6 +32,7 @@ final class ShellServiceProvider extends ServiceProvider
 
         $navigation->add(new NavItem('home', 'shell::shell.nav.home', 'admin.home', 'house', order: 0));
 
+        Livewire::addComponent(name: 'shell.command-bar', class: CommandBar::class);
         Livewire::addComponent(name: 'shell.home', class: Home::class);
         Livewire::addComponent(name: 'shell.home-todo', class: HomeTodo::class);
         Livewire::addComponent(name: 'shell.home-day', class: HomeDay::class);

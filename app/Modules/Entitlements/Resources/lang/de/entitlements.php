@@ -85,4 +85,16 @@ return [
         'message' => 'Hallo :name, Ihr Abo „:offer“ endet am :date. Verlängern Sie es am Empfang oder online, um ohne Pause weiterzutrainieren. Bis bald! :club',
         'message_ended' => 'Hallo :name, Ihr Abo „:offer“ ist am :date abgelaufen. Wir würden uns freuen, Sie wiederzusehen: Verlängern Sie am Empfang oder online. :club',
     ],
+    'command' => [
+        'renewals' => 'Verlängerungen',
+        'keywords' => 'erinnern, ablaufend, abgelaufen, whatsapp',
+    ],
+    'status_line' => [
+        'active' => '{0} aktiv, letzter Tag|{1} aktiv, noch 1 Tag|[2,*] aktiv, :count Tage',
+        'active_open' => 'aktiv',
+        'paused' => 'pausiert',
+        'elsewhere' => 'Mitglied in :branch',
+        'scheduled' => 'beginnt am :date',
+        'expired' => 'abgelaufen am :date',
+    ],
 ];

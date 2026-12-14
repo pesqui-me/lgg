@@ -125,4 +125,11 @@ return [
         'recent_more' => '今天还有 :count 笔销售',
         'hour' => '小时',
     ],
+    'command' => [
+        'group' => '销售',
+        'new' => '新销售',
+        'sell_to' => '向 :name 销售',
+        'sale' => '销售 :reference',
+        'keywords' => '销售, 收款, 收银, 会员, 续费',
+    ],
 ];

@@ -9,6 +9,7 @@ use App\Modules\Entitlements\Queries\EndingRights;
 use App\Modules\Organization\Contracts\Branding;
 use App\Support\Branches\BranchContext;
 use App\Support\I18n\Translate;
+use App\Support\Ui\Initials;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -73,7 +74,7 @@ final class Renewals extends Component
                     'key' => $right->entitlementId,
                     'name' => $card->name,
                     'code' => $card->code,
-                    'initials' => self::initials($card->name),
+                    'initials' => Initials::of($card->name),
                     'offer' => $right->offerName,
                     'date' => $date,
                     'when' => self::when($right->daysLeft),
@@ -122,12 +123,5 @@ final class Renewals extends Component
         $digits = ltrim((string) preg_replace('/\D/', '', $phone), '0');
 
         return strlen($digits) < 8 ? null : 'https://wa.me/'.$digits.'?text='.rawurlencode($message);
-    }
-
-    private static function initials(string $name): string
-    {
-        $words = preg_split('/[\s\-]+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-
-        return implode('', array_map(fn (string $w): string => mb_strtoupper(mb_substr($w, 0, 1)), array_slice($words, 0, 2)));
     }
 }

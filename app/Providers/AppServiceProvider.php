@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Support\Branches\BranchContext;
+use App\Support\Commands\CommandRegistry;
 use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use Carbon\CarbonImmutable;
@@ -24,6 +25,9 @@ final class AppServiceProvider extends ServiceProvider
 
         // Et leurs blocs, chiffres et choses à faire pour les accueils.
         $this->app->singleton(HomeRegistry::class);
+
+        // Et leurs gestes et recherches pour la barre de commande.
+        $this->app->singleton(CommandRegistry::class);
     }
 
     public function boot(): void

@@ -7,12 +7,16 @@ namespace App\Modules\Clients;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientList;
+use App\Modules\Clients\Queries\ClientCommands;
 use App\Modules\Clients\Queries\ClientDirectory;
 use App\Modules\Clients\Queries\ClientFigures;
 use App\Modules\Clients\Support\ClientPanels;
+use App\Modules\Clients\Support\TypedClient;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Commands\CommandAction;
+use App\Support\Commands\CommandRegistry;
 use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
@@ -27,7 +31,7 @@ final class ClientsServiceProvider extends ServiceProvider
         $this->app->singleton(ClientPanels::class);
     }
 
-    public function boot(SettingsRegistry $registry, Navigation $navigation, HomeRegistry $home): void
+    public function boot(SettingsRegistry $registry, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands): void
     {
         $navigation->add(new NavItem('clients', 'clients::clients.nav', 'clients.index', 'users', ['clients.view'], order: 10, activeRoutes: 'clients.*'));
 
@@ -39,6 +43,15 @@ final class ClientsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'clients.list', class: ClientList::class);
         Livewire::addComponent(name: 'clients.form', class: ClientForm::class);
         $home->figures(ClientFigures::class);
+
+        // Barre de commande : trouver un client, en créer un (la saisie devient son nom ou son téléphone).
+        $commands->source(ClientCommands::class);
+        $commands->action(new CommandAction(
+            'clients.create', 'clients::clients.command.new', 'clients.create', 'user-plus',
+            abilities: ['clients.manage'], keywords: 'clients::clients.command.keywords', shortcut: 'mod+shift+e',
+            order: 20, suggested: true, termLabel: 'clients::clients.command.new_named', termParameter: 'q',
+            termPattern: TypedClient::PATTERN,
+        ));
 
         // Préfixe des codes clients (ex. « LG » → LG000123). Vide par défaut.
         $registry->declare(new SettingDefinition('clients.code_prefix', SettingType::String, ''));

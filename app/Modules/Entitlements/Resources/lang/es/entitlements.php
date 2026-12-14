@@ -85,4 +85,16 @@ return [
         'message' => 'Hola :name, su abono «:offer» termina el :date. Renuévelo en recepción o en línea para seguir sin interrupción. ¡Hasta pronto! :club',
         'message_ended' => 'Hola :name, su abono «:offer» terminó el :date. Nos encantaría volver a verle: renueve en recepción o en línea. :club',
     ],
+    'command' => [
+        'renewals' => 'Renovaciones',
+        'keywords' => 'recordar, vencimiento, vence, whatsapp',
+    ],
+    'status_line' => [
+        'active' => '{0} activo, último día|{1} activo, queda 1 día|[2,*] activo, :count días',
+        'active_open' => 'activo',
+        'paused' => 'en pausa',
+        'elsewhere' => 'abonado en :branch',
+        'scheduled' => 'empieza el :date',
+        'expired' => 'venció el :date',
+    ],
 ];

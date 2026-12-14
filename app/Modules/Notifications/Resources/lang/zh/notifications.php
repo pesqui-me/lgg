@@ -89,4 +89,8 @@ return [
         'decide_none' => '没有需要您决定的事项。',
         'decide_all' => '查看全部（:count）',
     ],
+    'command' => [
+        'inbox' => '我的通知',
+        'keywords' => '通知, 提醒, 消息',
+    ],
 ];

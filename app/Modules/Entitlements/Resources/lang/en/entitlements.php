@@ -85,4 +85,16 @@ return [
         'message' => 'Hello :name, your “:offer” membership ends on :date. Renew it at the front desk or online to keep training without a break. See you soon! :club',
         'message_ended' => 'Hello :name, your “:offer” membership ended on :date. We would love to see you again: renew at the front desk or online. :club',
     ],
+    'command' => [
+        'renewals' => 'Renewals',
+        'keywords' => 'remind, renewal, expiring, expired, whatsapp',
+    ],
+    'status_line' => [
+        'active' => '{0} active, last day|{1} active, 1 day left|[2,*] active, :count days',
+        'active_open' => 'active',
+        'paused' => 'paused',
+        'elsewhere' => 'member at :branch',
+        'scheduled' => 'starts on :date',
+        'expired' => 'expired on :date',
+    ],
 ];

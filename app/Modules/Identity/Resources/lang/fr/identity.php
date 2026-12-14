@@ -20,4 +20,8 @@ return [
         'last_owner' => 'Il faut garder au moins un propriétaire actif.',
         'self' => 'Vous ne pouvez pas suspendre votre propre compte.',
     ],
+    'command' => [
+        'account' => 'Mon compte',
+        'account_keywords' => 'profil, code de poste, code, mot de passe, compte',
+    ],
 ];

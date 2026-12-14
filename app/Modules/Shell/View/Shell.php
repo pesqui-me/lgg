@@ -14,6 +14,7 @@ use App\Support\I18n\Translate;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Navigation\NavSection;
+use App\Support\Ui\Initials;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -105,10 +106,7 @@ final readonly class Shell
 
     public static function initials(string $name): string
     {
-        $words = preg_split('/[\s\-]+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $letters = array_map(fn (string $w): string => mb_strtoupper(mb_substr($w, 0, 1)), array_slice($words, 0, 2));
-
-        return implode('', $letters);
+        return Initials::of($name);
     }
 
     /** @return list<MenuEntry> */

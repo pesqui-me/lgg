@@ -85,4 +85,16 @@ return [
         'message' => 'Bonjour :name, votre abonnement « :offer » se termine le :date. Renouvelez-le à l\'accueil ou en ligne pour continuer sans interruption. À bientôt ! :club',
         'message_ended' => 'Bonjour :name, votre abonnement « :offer » s\'est terminé le :date. Nous serions ravis de vous revoir : renouvelez à l\'accueil ou en ligne. :club',
     ],
+    'command' => [
+        'renewals' => 'Relances',
+        'keywords' => 'relancer, relance, expiration, expire, fin, renouvellement, whatsapp',
+    ],
+    'status_line' => [
+        'active' => '{0} actif, dernier jour|{1} actif, encore 1 jour|[2,*] actif, :count jours',
+        'active_open' => 'actif',
+        'paused' => 'en pause',
+        'elsewhere' => 'abonné à :branch',
+        'scheduled' => 'commence le :date',
+        'expired' => 'expiré le :date',
+    ],
 ];

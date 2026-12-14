@@ -19,6 +19,8 @@ use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Commands\CommandAction;
+use App\Support\Commands\CommandRegistry;
 use App\Support\Home\HomeColumn;
 use App\Support\Home\HomeKind;
 use App\Support\Home\HomePanel;
@@ -46,7 +48,7 @@ final class NotificationsServiceProvider extends ServiceProvider
         });
     }
 
-    public function boot(SettingsRegistry $settings, Navigation $navigation, HomeRegistry $home): void
+    public function boot(SettingsRegistry $settings, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands): void
     {
         $navigation->add(new NavItem('notification-rules', 'notifications::notifications.rules.title', 'notifications.rules', 'bell-ring', ['notifications.manage_rules', 'notifications.manage_branch_rules'], NavSection::Settings, 40, description: 'notifications::notifications.rules.nav_description'));
 
@@ -61,6 +63,7 @@ final class NotificationsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'notifications.rules', class: Rules::class);
         Livewire::addComponent(name: 'notifications.home-decide', class: HomeDecide::class);
         $home->panel(new HomePanel('notifications.decide', 'notifications.home-decide', [HomeKind::Manager, HomeKind::Owner], HomeColumn::Side, 10));
+        $commands->action(new CommandAction('notifications.inbox', 'notifications::notifications.command.inbox', 'notifications.inbox', 'bell', keywords: 'notifications::notifications.command.keywords', order: 70));
 
         if ($this->app->runningInConsole()) {
             $this->commands([SendDigestsCommand::class, EscalateCommand::class]);

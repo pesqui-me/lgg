@@ -20,4 +20,8 @@ return [
         'last_owner' => 'At least one active owner must remain.',
         'self' => 'You cannot suspend your own account.',
     ],
+    'command' => [
+        'account' => 'My account',
+        'account_keywords' => 'profile, station code, code, password, account',
+    ],
 ];

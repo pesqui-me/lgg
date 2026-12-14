@@ -85,4 +85,16 @@ return [
         'message' => '您好 :name，您的“:offer”会籍将于 :date 到期。请在前台或网上续费，训练不中断。期待再见！:club',
         'message_ended' => '您好 :name，您的“:offer”会籍已于 :date 到期。期待再次见到您：请在前台或网上续费。:club',
     ],
+    'command' => [
+        'renewals' => '续费提醒',
+        'keywords' => '提醒, 到期, 续费, whatsapp',
+    ],
+    'status_line' => [
+        'active' => '{0} 有效，最后一天|[1,*] 有效，剩 :count 天',
+        'active_open' => '有效',
+        'paused' => '暂停中',
+        'elsewhere' => '在 :branch 有会籍',
+        'scheduled' => ':date 开始',
+        'expired' => ':date 已到期',
+    ],
 ];

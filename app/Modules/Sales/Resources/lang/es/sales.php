@@ -125,4 +125,11 @@ return [
         'recent_more' => '{1} y :count venta más hoy|[2,*] y :count ventas más hoy',
         'hour' => 'Hora',
     ],
+    'command' => [
+        'group' => 'Ventas',
+        'new' => 'Nueva venta',
+        'sell_to' => 'Vender a :name',
+        'sale' => 'Venta :reference',
+        'keywords' => 'vender, cobrar, caja, abono, renovar',
+    ],
 ];

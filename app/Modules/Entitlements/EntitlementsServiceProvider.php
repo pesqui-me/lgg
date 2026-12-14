@@ -11,6 +11,7 @@ use App\Modules\Entitlements\Listeners\MoveEntitlementsOnMerge;
 use App\Modules\Entitlements\Livewire\ClientEntitlements;
 use App\Modules\Entitlements\Livewire\HomeRenewals;
 use App\Modules\Entitlements\Livewire\Renewals;
+use App\Modules\Entitlements\Queries\EntitlementClientStatuses;
 use App\Modules\Entitlements\Queries\EntitlementFigures;
 use App\Modules\Entitlements\Queries\EntitlementTodos;
 use App\Modules\Entitlements\Support\EntitlementDesk;
@@ -18,6 +19,9 @@ use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Clients\ClientStatuses;
+use App\Support\Commands\CommandAction;
+use App\Support\Commands\CommandRegistry;
 use App\Support\Home\HomeColumn;
 use App\Support\Home\HomeKind;
 use App\Support\Home\HomePanel;
@@ -31,9 +35,11 @@ final class EntitlementsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Entitlements::class, EntitlementDesk::class);
+        // Statut d'accès des clients, lu par les écrans qui montrent des clients (barre de commande…).
+        $this->app->bind(ClientStatuses::class, EntitlementClientStatuses::class);
     }
 
-    public function boot(SettingsRegistry $registry, ClientPanels $panels, HomeRegistry $home): void
+    public function boot(SettingsRegistry $registry, ClientPanels $panels, HomeRegistry $home, CommandRegistry $commands): void
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'entitlements');
@@ -48,6 +54,10 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $home->panel(new HomePanel('entitlements.renewals', 'entitlements.home-renewals', [HomeKind::Desk, HomeKind::Manager], HomeColumn::Side, 30, ['entitlements.view']));
         $home->figures(EntitlementFigures::class);
         $home->todos(EntitlementTodos::class);
+        $commands->action(new CommandAction(
+            'entitlements.renewals', 'entitlements::entitlements.command.renewals', 'entitlements.renewals', 'calendar-clock',
+            abilities: ['entitlements.view'], keywords: 'entitlements::entitlements.command.keywords', order: 30, suggested: true,
+        ));
 
         // Règles de pause, propres à chaque succursale si besoin.
         $registry->declare(new SettingDefinition('entitlements.pause_min_days', SettingType::Integer, 7, SettingScope::Branch, 1, 365));

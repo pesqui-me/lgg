@@ -15,3 +15,7 @@ if (window.Livewire) {
 } else {
     document.addEventListener('livewire:init', sendIdle);
 }
+
+// Touche de commande affichée dans les raccourcis : ⌘ sur Mac, iPhone et iPad, Ctrl ailleurs.
+const isApple = /Mac|iPhone|iPad|iPod/.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent);
+window.ngModKey = () => (isApple ? '⌘' : 'Ctrl');
