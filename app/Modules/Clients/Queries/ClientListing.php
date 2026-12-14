@@ -11,6 +11,7 @@ use App\Support\Clients\ClientSegment;
 use App\Support\Clients\ClientSegments;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 /**
  * La liste des clients et ses filtres en un toucher : tous, les groupes du droit d'accès (actifs,
@@ -76,8 +77,58 @@ final readonly class ClientListing
      */
     public function page(string $filter, string $search, string $sort, array $segments, int $page, int $perPage = 25): LengthAwarePaginator
     {
+        [$query, $ids] = $this->matching($filter, $search, $sort, $segments);
+        if ($ids === null) {
+            return $query->with(['convention'])->paginate($perPage, page: $page);
+        }
+
+        $slice = array_slice($ids, ($page - 1) * $perPage, $perPage);
+        $people = Person::query()->with(['convention'])->whereIn('id', $slice)->get()->keyBy('id');
+        $items = array_values(array_filter(array_map(fn (int $id): ?Person => $people->get($id), $slice)));
+
+        return new LengthAwarePaginator($items, count($ids), $perPage, $page, ['path' => LengthAwarePaginator::resolveCurrentPath(), 'pageName' => 'page']);
+    }
+
+    /**
+     * Toutes les fiches du filtre, dans l'ordre de la liste, par paquets (pour l'export).
+     *
+     * @param  array<string, list<int>>  $segments
+     * @param  int<1, max>  $size
+     * @return \Generator<int, Collection<int, Person>>
+     */
+    public function chunks(string $filter, string $search, string $sort, array $segments, int $size = 500): \Generator
+    {
+        [$query, $ids] = $this->matching($filter, $search, $sort, $segments);
+        if ($ids === null) {
+            $offset = 0;
+            do {
+                $chunk = (clone $query)->with(['convention', 'tags'])->offset($offset)->limit($size)->get();
+                $offset += $size;
+                if ($chunk->isNotEmpty()) {
+                    yield $chunk;
+                }
+            } while ($chunk->count() === $size);
+
+            return;
+        }
+
+        foreach (array_chunk($ids, $size) as $slice) {
+            $people = Person::withTrashed()->with(['convention', 'tags'])->whereIn('id', $slice)->get()->keyBy('id');
+            yield collect(array_values(array_filter(array_map(fn (int $id): ?Person => $people->get($id), $slice))));
+        }
+    }
+
+    /**
+     * La requête triée du filtre ; pour un groupe ordonné (expirent bientôt, à relancer), la liste
+     * des identifiants dans l'ordre du groupe (le plus urgent d'abord).
+     *
+     * @param  array<string, list<int>>  $segments
+     * @return array{0: Builder<Person>, 1: list<int>|null}
+     */
+    private function matching(string $filter, string $search, string $sort, array $segments): array
+    {
         $query = $filter === self::ARCHIVED ? Person::onlyTrashed()->whereNull('merged_into_id') : Person::query();
-        $query = ClientDirectory::filter($query->with(['convention']), $search);
+        $query = ClientDirectory::filter($query, $search);
 
         $ordered = in_array($filter, [ClientSegment::Ending->value, ClientSegment::Lapsed->value], true);
         if (isset($segments[$filter])) {
@@ -93,18 +144,13 @@ final readonly class ClientListing
         }
 
         if (! $ordered) {
-            $sort === self::SORT_NAME ? $query->orderBy('last_name')->orderBy('first_name') : $query->orderByDesc('id');
+            $sort === self::SORT_NAME ? $query->orderBy('last_name')->orderBy('first_name')->orderBy('id') : $query->orderByDesc('id');
 
-            return $query->paginate($perPage, page: $page);
+            return [$query, null];
         }
 
-        // L'ordre vient du groupe (le plus urgent d'abord) : on pagine les identifiants ici.
         $matching = array_flip($query->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
-        $ids = array_values(array_filter($segments[$filter], fn (int $id): bool => isset($matching[$id])));
-        $slice = array_slice($ids, ($page - 1) * $perPage, $perPage);
-        $people = Person::query()->with(['convention'])->whereIn('id', $slice)->get()->keyBy('id');
-        $items = array_values(array_filter(array_map(fn (int $id): ?Person => $people->get($id), $slice)));
 
-        return new LengthAwarePaginator($items, count($ids), $perPage, $page, ['path' => LengthAwarePaginator::resolveCurrentPath(), 'pageName' => 'page']);
+        return [$query, array_values(array_filter($segments[$filter], fn (int $id): bool => isset($matching[$id])))];
     }
 }

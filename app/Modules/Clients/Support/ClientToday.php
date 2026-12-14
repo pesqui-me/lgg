@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * « Aujourd'hui » pour la fiche client : le jour dans le fuseau de la succursale regardée (un
- * rappel, une carte étudiant qui expire), sinon celui de l'application.
+ * rappel, une carte étudiant qui expire).
  */
 final readonly class ClientToday
 {
@@ -24,10 +24,13 @@ final readonly class ClientToday
         return CarbonImmutable::now($this->zone())->startOfDay();
     }
 
-    /** Le fuseau de la succursale regardée, sinon celui de l'application. */
+    /**
+     * Le fuseau de la succursale regardée ; en vue « toutes les succursales » (propriétaire), celui
+     * de la première succursale, comme l'accueil ; sinon celui de l'application.
+     */
     public function zone(): string
     {
-        $branchId = $this->context->id();
+        $branchId = $this->context->id() ?? ($this->branches->activeIds()[0] ?? null);
 
         return ($branchId === null ? null : $this->branches->timezone($branchId)) ?? (string) config('app.timezone');
     }

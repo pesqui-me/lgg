@@ -126,8 +126,9 @@ final class ClientJournalPanel extends Component
         $this->dispatch('client-notes-changed');
     }
 
-    /** Une note épinglée ou retirée depuis l'en-tête de la fiche : le journal se redessine. */
+    /** Une note épinglée ou retirée depuis l'en-tête de la fiche, un accord changé : le journal se redessine. */
     #[On('client-notes-changed')]
+    #[On('client-consents-changed')]
     public function refresh(): void {}
 
     public function render(ClientJournalFeed $feed, BranchContext $context, Branches $branches): View

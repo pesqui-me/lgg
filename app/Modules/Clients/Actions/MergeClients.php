@@ -7,6 +7,7 @@ namespace App\Modules\Clients\Actions;
 use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Clients\Models\CardDelivery;
+use App\Modules\Clients\Models\ClientConsent;
 use App\Modules\Clients\Models\ClientDocument;
 use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
@@ -22,7 +23,7 @@ final readonly class MergeClients
 {
     private const array FILLABLE = [
         'phone', 'phone_key', 'email', 'birth_date', 'gender', 'home_branch_id', 'photo_path', 'photo_at',
-        'emergency_name', 'emergency_phone', 'referrer_id', 'source', 'whatsapp_offers_at', 'convention_id', 'convention_ref',
+        'emergency_name', 'emergency_phone', 'referrer_id', 'source', 'convention_id', 'convention_ref',
     ];
 
     public function handle(Person $kept, Person $removed, ?int $by = null): Person
@@ -42,11 +43,13 @@ final readonly class MergeClients
             }
             $kept->save();
 
-            // Les notes, les documents, les cartes remises et les étiquettes du doublon suivent la
-            // fiche gardée. Sa carte reste valable : son code et son lien mènent à la fiche gardée.
+            // Les notes, les documents, les cartes remises, les accords et les étiquettes du doublon
+            // suivent la fiche gardée (pour un accord, la réponse la plus récente vaut). Sa carte
+            // reste valable : son code et son lien mènent à la fiche gardée.
             ClientNote::withTrashed()->where('person_id', $removed->id)->update(['person_id' => $kept->id]);
             ClientDocument::withTrashed()->where('person_id', $removed->id)->update(['person_id' => $kept->id]);
             CardDelivery::query()->where('person_id', $removed->id)->update(['person_id' => $kept->id]);
+            ClientConsent::query()->where('person_id', $removed->id)->update(['person_id' => $kept->id]);
             $keptTags = DB::table('client_person_tag')->where('person_id', $kept->id)->pluck('tag_id')->all();
             DB::table('client_person_tag')->where('person_id', $removed->id)->whereIn('tag_id', $keptTags)->delete();
             DB::table('client_person_tag')->where('person_id', $removed->id)->update(['person_id' => $kept->id]);

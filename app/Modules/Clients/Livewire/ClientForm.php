@@ -357,7 +357,6 @@ final class ClientForm extends Component
             'source' => $person->source === null ? null : Translate::text('clients::clients.sources.'.$person->source->value),
             'home' => $person->home_branch_id === null ? null : ($branches->names()[$person->home_branch_id] ?? null),
             'gender' => $person->gender === null ? null : Translate::text('clients::clients.genders.'.$person->gender->value),
-            'offers' => $person->whatsapp_offers_at !== null,
         ];
     }
 

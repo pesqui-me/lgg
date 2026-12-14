@@ -15,6 +15,7 @@ use App\Support\Branches\BranchContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -35,6 +36,10 @@ final class ClientCardPanel extends Component
             $tokens->handle($person);
         }
     }
+
+    /** La photo sur la carte suit l'accord du client. */
+    #[On('client-consents-changed')]
+    public function refreshConsents(): void {}
 
     /** WhatsApp vient de s'ouvrir avec le lien de la carte. */
     public function sent(RecordCardDelivery $record, BranchContext $context): void

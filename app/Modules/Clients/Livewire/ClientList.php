@@ -159,6 +159,8 @@ final class ClientList extends Component
             'tags' => $tags,
             'canManage' => $canManage,
             'selectable' => $canManage && $this->filter !== ClientListing::ARCHIVED,
+            // Les pré-inscriptions ne sont pas encore des clients : rien à exporter.
+            'exportable' => Gate::allows('clients.export') && $this->filter !== ClientListing::PRE,
             'messages' => $this->message === null ? [] : $this->messages($this->message, $prefix),
         ])->title(Translate::text('clients::clients.list.title'));
     }

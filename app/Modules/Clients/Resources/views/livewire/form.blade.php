@@ -79,9 +79,15 @@
                                 @if ($canMerge)
                                     <button type="button" role="menuitem" x-on:click="menu = false; merge = true" class="{{ $menuItem }}"><x-ui.icon name="merge" :size="18" />{{ $f('duplicate') }}</button>
                                 @endif
+                                @can('clients.export')
+                                    <a href="{{ route('clients.record', $person->public_id) }}" role="menuitem" class="{{ $menuItem }}"><x-ui.icon name="file-text" :size="18" />{{ $f('record') }}</a>
+                                @endcan
                                 <div class="my-1 h-px bg-line" role="separator"></div>
                                 <button type="button" role="menuitem" wire:click="archive" wire:confirm="{{ __('clients::clients.form.archive_confirm') }}" x-on:click="menu = false" class="{{ $menuItem }} text-danger"><x-ui.icon name="archive" :size="18" />{{ __('clients::clients.form.archive') }}</button>
                             @else
+                                @can('clients.export')
+                                    <a href="{{ route('clients.record', $person->public_id) }}" role="menuitem" class="{{ $menuItem }}"><x-ui.icon name="file-text" :size="18" />{{ $f('record') }}</a>
+                                @endcan
                                 <button type="button" role="menuitem" wire:click="restore" x-on:click="menu = false" class="{{ $menuItem }}"><x-ui.icon name="refresh-cw" :size="18" />{{ __('clients::clients.form.restore') }}</button>
                             @endif
                         </div>
@@ -214,9 +220,6 @@
                 @endforeach
             @endif
 
-            @if ($canManage)
-                <p class="px-1 text-[13px] text-ink-muted">{{ $profile['offers'] ? $f('offers_yes') : $f('offers_no') }}</p>
-            @endif
         </aside>
 
         <div class="min-w-0 lg:col-start-1 {{ $live && $main !== [] ? 'lg:row-start-2' : 'lg:row-start-1' }}">

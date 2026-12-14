@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Actions;
 
+use App\Modules\Clients\Enums\ConsentKind;
+use App\Modules\Clients\Enums\ConsentSource;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Models\PreRegistration;
 use Illuminate\Support\Facades\Storage;
@@ -15,7 +17,10 @@ use Illuminate\Support\Facades\Storage;
  */
 final readonly class ClaimPreRegistration
 {
-    public function __construct(private ChangeClientPhoto $photos) {}
+    public function __construct(
+        private ChangeClientPhoto $photos,
+        private RecordClientConsent $consents,
+    ) {}
 
     /**
      * @param  bool  $takePhoto  false quand l'accueil a écarté le selfie
@@ -26,8 +31,9 @@ final readonly class ClaimPreRegistration
         if ($takePhoto && $person->photo_path === null && $pre->photo_path !== null && $disk->exists($pre->photo_path)) {
             $this->photos->handle($person, (string) $disk->get($pre->photo_path));
         }
-        if ($pre->whatsapp_offers && $person->whatsapp_offers_at === null) {
-            $person->forceFill(['whatsapp_offers_at' => $pre->created_at])->save();
+        if ($pre->whatsapp_offers) {
+            // Daté du jour où le client a coché la case sur son téléphone.
+            $this->consents->handle($person, ConsentKind::OffersWhatsApp, true, ConsentSource::PreRegistration, null, $pre->created_at);
         }
         if ($pre->photo_path !== null) {
             $disk->delete($pre->photo_path);
