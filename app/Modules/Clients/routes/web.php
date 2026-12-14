@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 use App\Modules\Clients\Http\Controllers\ClientPhotoController;
 use App\Modules\Clients\Http\Controllers\PhotoRelayController;
+use App\Modules\Clients\Http\Controllers\PreRegistrationPhotoController;
+use App\Modules\Clients\Http\Controllers\PreRegistrationPosterController;
 use App\Modules\Clients\Http\Controllers\RelayPhoneController;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientList;
 use App\Modules\Clients\Livewire\ClientRegister;
+use App\Modules\Clients\Livewire\PreRegister;
+use App\Modules\Clients\Livewire\PreRegistrationSettings;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('admin')->prefix('admin')->group(function (): void {
@@ -17,6 +21,9 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::get('/clients/photo-relais/{relay}', [PhotoRelayController::class, 'show'])->name('clients.relay.show');
     Route::get('/clients/photo-relais/{relay}/image', [PhotoRelayController::class, 'image'])->name('clients.relay.image');
     Route::delete('/clients/photo-relais/{relay}', [PhotoRelayController::class, 'destroy'])->name('clients.relay.close');
+    Route::livewire('/clients/pre-inscription', PreRegistrationSettings::class)->name('settings.pre-registration');
+    Route::get('/clients/pre-inscription/affiche/{club}', PreRegistrationPosterController::class)->name('settings.pre-registration.poster');
+    Route::get('/clients/pre-inscriptions/{pre}/photo', PreRegistrationPhotoController::class)->name('clients.pre.photo');
     Route::get('/clients/{client}/photo', ClientPhotoController::class)->name('clients.photo');
     Route::livewire('/clients/{client}', ClientForm::class)->name('clients.show');
 });
@@ -25,4 +32,9 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
 Route::middleware(['web', 'throttle:30,1'])->group(function (): void {
     Route::get('/photo/{token}', [RelayPhoneController::class, 'show'])->name('clients.relay.phone')->where('token', '[A-Za-z0-9]{40}');
     Route::post('/photo/{token}', [RelayPhoneController::class, 'store'])->name('clients.relay.send')->where('token', '[A-Za-z0-9]{40}');
+});
+
+// Pré-inscription du client sur son téléphone, ouverte par l'affiche du club (sans compte).
+Route::middleware(['web', 'throttle:60,1'])->group(function (): void {
+    Route::livewire('/inscription/{club}', PreRegister::class)->name('clients.pre.form')->where('club', '[A-Za-z0-9_-]{1,20}');
 });

@@ -202,6 +202,25 @@ arrive toute seule à l'accueil. Choix techniques : ADR 0010.
 - **Un lien ne sert qu'une fois et 10 minutes** : après, le téléphone affiche « Ce lien a
   expiré » et le poste propose « Nouveau code » en un clic.
 
+## Pré-inscription par QR code (module 1, 14 déc. 2026)
+
+Une affiche à QR code dans le club : le client remplit sa fiche et prend son selfie sur son
+téléphone, avant ou pendant la file. À l'accueil, il ne reste qu'à scanner et encaisser.
+
+- **Sur le téléphone** (`/inscription/{club}`, sans compte, en « tu ») : prénom, nom, téléphone
+  WhatsApp, naissance facultative, ce que le club fait des données (repliable), accord pour les
+  offres WhatsApp (case non cochée). Puis le selfie (caméra avant, avis sur la lumière), qu'on
+  peut laisser « Plus tard, à l'accueil ». Fin : un code `PRE-XXXXXX` en QR, valable 7 jours,
+  et « Garder ce code dans WhatsApp ». Le même numéro reprend la même pré-inscription.
+- **À l'accueil** : le scan du code montre « Pré-inscription en ligne » avec le selfie et
+  « Reprendre l'inscription ». « Nouveau client » liste les personnes en attente (un clic
+  remplit la fiche) et repère un numéro tapé déjà pré-inscrit. La reprise garde le selfie
+  comme photo (« Retirer » l'écarte), puis la pré-inscription est effacée.
+- **Réglages › Pré-inscription** (direction seulement) : ouvrir ou fermer la page par
+  succursale, le lien à copier, le QR code, l'affiche A4 à imprimer, le nombre en attente.
+- **Données** : une pré-inscription jamais reprise est effacée au bout de 7 jours, selfie
+  compris (tâche horaire). Anti-robots : champ piège et 5 essais par appareil et 10 minutes.
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

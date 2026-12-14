@@ -12,4 +12,6 @@ enum ScanResult: string
     case Allowed = 'allowed';
     case Refused = 'refused';
     case Unknown = 'unknown';
+    /** Pré-inscription faite sur le téléphone : à reprendre à l'accueil. */
+    case Pending = 'pending';
 }

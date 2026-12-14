@@ -8,7 +8,9 @@ use App\Modules\Clients\Actions\RegisterClient;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Clients\Data\ClientInput;
+use App\Modules\Clients\Data\PreRegistrationCard;
 use App\Modules\Clients\Models\Person;
+use App\Modules\Clients\Models\PreRegistration;
 use App\Modules\Clients\Support\ClientPhoto;
 use App\Modules\Clients\Support\Phone;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,6 +20,7 @@ final class ClientDirectory implements Clients
     public function __construct(
         private readonly DuplicateFinder $duplicates,
         private readonly RegisterClient $registerClient,
+        private readonly PendingPreRegistrations $pending,
     ) {}
 
     public function lookalikes(?string $phone, ?string $email): array
@@ -66,6 +69,16 @@ final class ClientDirectory implements Clients
             ->orderBy('last_name')->orderBy('first_name')
             ->limit($limit)->get()
             ->map(fn (Person $p): ClientCard => self::card($p))->all());
+    }
+
+    public function preRegistration(string $scanned): ?PreRegistrationCard
+    {
+        if (PreRegistration::codeFrom($scanned) === null) {
+            return null;
+        }
+        $pre = $this->pending->byCode($scanned);
+
+        return $pre === null ? null : $this->pending->card($pre);
     }
 
     /**

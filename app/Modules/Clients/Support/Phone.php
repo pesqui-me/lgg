@@ -62,6 +62,17 @@ final class Phone
         return $head.trim(chunk_split($rest, 2, ' '));
     }
 
+    /** Le numéro sans l'indicatif réglé, pour le champ qui l'affiche déjà à côté (« +22901… » → « 01… »). */
+    public static function local(?string $clean, string $prefix): string
+    {
+        $clean = (string) $clean;
+        $prefixDigits = (string) preg_replace('/\D+/', '', $prefix);
+
+        return $prefixDigits !== '' && str_starts_with($clean, '+'.$prefixDigits)
+            ? substr($clean, strlen($prefixDigits) + 1)
+            : $clean;
+    }
+
     public static function key(?string $raw): ?string
     {
         $digits = (string) preg_replace('/\D+/', '', (string) $raw);

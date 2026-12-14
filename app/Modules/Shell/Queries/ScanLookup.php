@@ -6,6 +6,7 @@ namespace App\Modules\Shell\Queries;
 
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
+use App\Modules\Clients\Data\PreRegistrationCard;
 use App\Modules\Shell\Data\ScanAction;
 use App\Modules\Shell\Data\ScanCard;
 use App\Modules\Shell\Data\ScanFact;
@@ -48,7 +49,9 @@ final readonly class ScanLookup
         $code = self::normalize($raw);
         $client = $code === '' ? null : ($this->clients->find($code) ?? $this->clients->find((string) preg_replace('/[\s-]+/', '', $code)));
         if ($client === null) {
-            return $this->unknown($code);
+            $pre = $code === '' ? null : $this->clients->preRegistration($code);
+
+            return $pre === null ? $this->unknown($code) : $this->preRegistration($code, $pre);
         }
 
         $check = $this->check($client->id);
@@ -75,6 +78,29 @@ final readonly class ScanLookup
         }
 
         return app(ClientAccess::class)->for([$personId], $this->context->id())[$personId] ?? new AccessCheck(AccessVerdict::None);
+    }
+
+    private function preRegistration(string $code, PreRegistrationCard $pre): ScanCard
+    {
+        $label = fn (string $key): string => Translate::text('shell::shell.scan.facts.'.$key);
+        $actions = Gate::allows('clients.manage')
+            ? [new ScanAction(Translate::text('shell::shell.scan.actions.resume'), 'user-plus', $pre->resumeUrl, true)]
+            : [];
+
+        return new ScanCard(
+            $code,
+            ScanResult::Pending,
+            Translate::text('shell::shell.scan.pre_registration'),
+            $pre->name,
+            Initials::of($pre->name),
+            Translate::text('shell::shell.scan.pre_registration_subtitle'),
+            [
+                new ScanFact($label('pre_since'), $pre->createdAt->settings(['locale' => app()->getLocale()])->diffForHumans()),
+                new ScanFact($label('pre_until'), self::day($pre->expiresAt)),
+            ],
+            $actions,
+            $pre->photoUrl,
+        );
     }
 
     private function unknown(string $code): ScanCard

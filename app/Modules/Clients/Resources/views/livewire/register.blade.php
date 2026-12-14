@@ -3,7 +3,8 @@
     $field = 'h-12 w-full rounded-sm border border-line-control bg-surface px-3.5 text-[17px] font-medium text-ink placeholder:text-ink-muted aria-invalid:border-danger';
     $primary = $canSell ? 'createAndSell' : 'create';
 @endphp
-<div class="grid gap-5" x-data="ngPhoto({ model: 'photo', who: () => [$wire.firstName, $wire.lastName] })">
+<div class="grid gap-5" x-data="ngPhoto({ model: 'photo', initial: @js($prePhotoUrl), who: () => [$wire.firstName, $wire.lastName] })"
+     x-on:ng-photo-preset.window="preview = $event.detail.url">
     <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
             <a href="{{ route('clients.index') }}" wire:navigate class="text-[13px] font-semibold text-brand-ink hover:underline">{{ __('clients::clients.list.title') }}</a>
@@ -11,6 +12,44 @@
         </div>
         <p class="text-sm text-ink-muted">{{ $r('required_hint') }}</p>
     </header>
+
+    @error('pre')<p role="alert" class="rounded-sm bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger">{{ $message }}</p>@enderror
+
+    @if ($pre)
+        <section role="status" aria-label="{{ $r('pre.resumed_label') }}" class="flex flex-wrap items-center gap-3.5 rounded-md border border-brand bg-brand-soft px-4 py-3.5">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand" aria-hidden="true"><x-ui.icon name="qr-code" :size="20" /></span>
+            <div class="min-w-0 flex-[1_1_260px]">
+                <p class="font-extrabold">{{ $r('pre.resumed', ['name' => $pre->fullName()]) }}</p>
+                <p class="text-[13px] text-ink-muted">{{ $r('pre.resumed_meta', ['code' => \App\Modules\Clients\Models\PreRegistration::QR_PREFIX.$pre->code, 'since' => $preSince]) }}</p>
+            </div>
+            <x-ui.button variant="ghost" wire:click="forgetPre"><x-ui.icon name="x" :size="18" />{{ $r('pre.forget') }}</x-ui.button>
+        </section>
+    @elseif ($waiting !== [])
+        <section aria-labelledby="r-waiting-title" class="grid gap-2.5 rounded-md border border-line bg-surface px-4 py-3.5">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h2 id="r-waiting-title" class="text-[15px] font-extrabold">{{ trans_choice('clients::clients.register.pre.waiting', $waitingCount, ['count' => $waitingCount]) }}</h2>
+                <p class="text-[13px] text-ink-muted">{{ $r('pre.waiting_hint') }}</p>
+            </div>
+            <ul class="flex flex-wrap gap-2">
+                @foreach ($waiting as $w)
+                    <li wire:key="pre-{{ $w['code'] }}">
+                        <button type="button" wire:click="resume('{{ $w['code'] }}')" wire:loading.attr="disabled" wire:target="resume('{{ $w['code'] }}')"
+                                class="ng-press flex min-h-14 items-center gap-3 rounded-sm border border-line-control bg-surface py-2 pl-2 pr-3.5 text-left hover:border-brand hover:bg-brand-soft">
+                            @if ($w['photoUrl'])
+                                <img src="{{ $w['photoUrl'] }}" alt="" class="size-10 shrink-0 rounded-full object-cover">
+                            @else
+                                <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-black text-brand-ink" aria-hidden="true">{{ \App\Support\Ui\Initials::of($w['name']) }}</span>
+                            @endif
+                            <span class="grid">
+                                <span class="font-bold leading-tight">{{ $w['name'] }}</span>
+                                <span class="text-[13px] text-ink-muted">{{ $w['since'] }}</span>
+                            </span>
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
 
     <form wire:submit="{{ $primary }}" class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
         <section aria-label="{{ $r('identity') }}" class="grid gap-4 rounded-md border border-line bg-surface p-5 sm:p-6">
@@ -42,6 +81,15 @@
                 <p id="r-phone-hint" class="text-sm text-ink-muted" aria-live="polite">{{ $phoneShown !== null ? $r('phone_saved_as', ['phone' => $phoneShown]) : '' }}</p>
                 @error('phone')<p class="text-sm font-semibold text-danger">{{ $message }}</p>@enderror
             </div>
+
+            @if ($phoneMatch)
+                <div role="status" class="flex flex-wrap items-center gap-3.5 rounded-sm border border-brand bg-brand-soft p-3.5">
+                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand" aria-hidden="true"><x-ui.icon name="smartphone" :size="20" /></span>
+                    <p class="min-w-0 flex-[1_1_220px]"><span class="font-extrabold">{{ $r('pre.phone_match', ['name' => $phoneMatch['name']]) }}</span>
+                        <span class="block text-[13px] text-ink-muted">{{ $r('pre.phone_match_meta', ['since' => $phoneMatch['since']]) }}</span></p>
+                    <x-ui.button variant="dark" wire:click="resume('{{ $phoneMatch['code'] }}')">{{ $r('pre.resume') }}</x-ui.button>
+                </div>
+            @endif
 
             @foreach ($lookalikes as $d)
                 <div wire:key="dup-{{ $d['id'] }}" role="status" class="flex flex-wrap items-center gap-3.5 rounded-sm border border-[#f3c27a] bg-warning-soft p-3.5">
@@ -149,6 +197,9 @@
                 <img :src="preview" alt="{{ $r('photo_alt') }}" class="size-56 rounded-md object-cover shadow-float">
                 <span class="absolute -bottom-2.5 -right-2.5 flex size-10 items-center justify-center rounded-full border-4 border-surface bg-success text-ink-inverse"><x-ui.icon name="check" :size="20" :stroke="2.5" /></span>
             </div>
+            @if ($pre && $usePrePhoto && ! $photo)
+                <p x-show="preview" class="text-center text-[13px] font-semibold text-ink-muted">{{ $r('pre.selfie') }}</p>
+            @endif
             <button type="button" x-show="!preview" x-on:click="open('webcam')" class="ng-press flex h-[52px] items-center justify-center gap-2 rounded-sm bg-brand text-base font-extrabold text-on-brand hover:bg-brand-strong">
                 <x-ui.icon name="camera" />{{ $r('take') }}
             </button>

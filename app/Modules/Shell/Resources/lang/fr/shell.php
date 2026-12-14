@@ -111,6 +111,8 @@ return [
         ],
         'unknown' => 'Code inconnu : :code',
         'no_photo' => 'Sans photo',
+        'pre_registration' => 'Pré-inscription en ligne',
+        'pre_registration_subtitle' => 'À reprendre à l\'accueil : formule et paiement',
         'facts' => [
             'days_left' => 'Jours restants',
             'ends' => 'Fin',
@@ -119,6 +121,8 @@ return [
             'branch' => 'Abonné à',
             'starts' => 'Commence le',
             'since' => 'Client depuis',
+            'pre_since' => 'Remplie',
+            'pre_until' => 'Valable jusqu\'au',
         ],
         'actions' => [
             'renew' => 'Renouveler · :price',
@@ -127,6 +131,7 @@ return [
             'sell' => 'Vendre',
             'search' => 'Chercher',
             'create' => 'Créer le client',
+            'resume' => 'Reprendre l\'inscription',
         ],
         'camera' => [
             'open' => 'Caméra',
