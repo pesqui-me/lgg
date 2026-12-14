@@ -6,6 +6,11 @@ return [
     'panel' => [
         'title' => 'Derechos de acceso',
         'none' => 'Este cliente no tiene derechos de acceso.',
+        'current_title' => 'Plan actual',
+        'none_current' => 'Ningún plan en curso.',
+        'progress' => 'Día :done de :total',
+        'no_next' => 'Ningún plan pagado para después.',
+        'past' => '{1} Plan anterior (:count)|[2,*] Planes anteriores (:count)',
         'all_branches' => 'Todas las sedes',
         'period' => 'del :from al :to',
         'from' => 'desde el :from',
@@ -96,5 +101,11 @@ return [
         'elsewhere' => 'abonado en :branch',
         'scheduled' => 'empieza el :date',
         'expired' => 'venció el :date',
+    ],
+    'journal' => [
+        'granted' => ':offer, desde el :date',
+        'paused' => '{0} Pausa de :offer del :from al :to|{1} Pausa de un día de :offer, el :from|[2,*] Pausa de :count días de :offer, del :from al :to',
+        'resumed' => 'Reanudación de :offer',
+        'cancelled' => 'Cancelación de :offer',
     ],
 ];

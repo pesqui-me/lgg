@@ -38,6 +38,7 @@ return [
         'no_client' => 'Ningún cliente encontrado.',
         'new_client' => 'Crear la ficha',
         'change_client' => 'Cambiar de cliente',
+        'to_know' => 'Importante',
         'offers' => 'Ofertas',
         'offer' => 'Oferta',
         'no_offers' => 'Ninguna oferta está a la venta en esta sucursal.',
@@ -79,10 +80,9 @@ return [
         'close' => 'Cerrar',
         'refunded' => 'Reembolsada el :date: :reason',
     ],
-    'panel' => [
-        'title' => 'Compras',
-        'none' => 'Ninguna compra en recepción para este cliente.',
-        'sell' => 'Vender a este cliente',
+    'journal' => [
+        'sold' => 'Compra de :total · :reference',
+        'refunded' => 'Venta :reference reembolsada',
     ],
     'receipt' => [
         'title' => 'Recibo',
@@ -131,5 +131,11 @@ return [
         'sell_to' => 'Vender a :name',
         'sale' => 'Venta :reference',
         'keywords' => 'vender, cobrar, caja, abono, renovar',
+    ],
+    'alerts' => [
+        'due' => 'Pendiente de pago: :amount',
+        'one' => 'Venta :reference del :date',
+        'many' => '{1} En :count venta|[2,*] En :count ventas',
+        'collect' => 'Cobrar',
     ],
 ];

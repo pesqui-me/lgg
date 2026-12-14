@@ -267,6 +267,47 @@ La liste sert à agir, pas seulement à chercher : un toucher pour un groupe, un
 - **Plus tard** : « Dernier passage » avec le module Accès ; « Imprimer les cartes » avec les
   cartes de membre (PR 8).
 
+## Fiche client sur une page (module 1, 14 déc. 2026)
+
+Remplace les 9 onglets de nogymv2 : tout ce qu'il faut pour parler au client tient sur un écran.
+
+- **En-tête** : photo (ou initiales en pointillé orange), nom, code, « client depuis », badge de
+  convention et étiquettes ; la formule en pastille avec sa date de fin ; un seul geste principal,
+  « Renouveler » (caisse avec le client et la formule) ou « Vendre », plus « Autre vente ». Le
+  menu ⋯ garde le reste : modifier, photo, « C'est un doublon », archiver.
+- **Bandeaux** sous l'en-tête, posés par les modules (registre `ClientAlerts`, contrat
+  `AlertSource`, chacun avec sa permission) : « Reste à payer : 5 000 F CFA » (ventes non soldées,
+  toutes succursales, une ligne par devise) avec « Encaisser » quand la vente est de la
+  succursale regardée. Le coach ne voit aucun montant.
+- **À savoir** : jusqu'à 3 notes épinglées, plus les rappels datés arrivés à leur jour (dans le
+  fuseau de la succursale), en bandeau orange sous l'en-tête (dans nogymv2, les notes épinglées
+  n'apparaissaient que dans leur onglet). Les mêmes notes s'affichent **au scan** et **à la
+  caisse**. L'accueil et au-dessus épinglent ou retirent ; une 4ᵉ est refusée. Un rappel quitte le
+  bandeau par « Fait » (signé, il reste dans le journal).
+- **Pour qui** : chaque note est pour toute l'équipe, pour les coachs (blessure, programme :
+  permission `clients.coach_notes`, coach et gérant) ou pour la direction (litige : gérant et
+  au-dessus, seuls à pouvoir en écrire). L'auteur lit toujours ses notes. Pas de dossier
+  médical.
+- **Formule en cours** : la formule active (ou en pause, ou déjà payée pour la suite), sa
+  période, une barre « 27 jours sur 30 » (orange la dernière semaine), pause et annulation ;
+  « Aucune formule déjà payée pour la suite » quand rien ne suit ; les formules passées se
+  déplient.
+- **Journal** : notes de l'équipe, abonnement (ouvert, pause, reprise, annulation), ventes et
+  remboursements, vie de la fiche (création, photo, doublon fusionné, archivage), du plus récent
+  au plus ancien, groupés par jour, filtrables d'un toucher. Chaque module y écrit par le
+  registre `ClientJournal` (contrat `JournalSource`) ; le filtre n'apparaît que si la personne a
+  le droit de lire la source (le coach ne voit pas les ventes). Toute l'équipe écrit une note, le
+  coach aussi ; l'auteur peut la retirer le jour même, ensuite seul un gérant.
+- **Contact** à droite (sous la formule sur téléphone) : appeler, WhatsApp, e-mail, naissance et
+  âge, personne à prévenir, parrain et filleuls, provenance. Un champ vide propose « Ajouter ».
+  Le coach voit « Joindre le client » avec les boutons Appeler et WhatsApp, la personne à
+  prévenir, mais ni le numéro écrit, ni l'e-mail, ni le parrain, ni les ventes.
+- **Modifier** s'ouvre dans une fenêtre ; Entrée enregistre. L'ancien champ « notes internes »
+  devient une note « à savoir » (migration), et une remarque saisie à l'inscription devient la
+  première note du journal.
+- **Plus tard** : passages (module Accès), documents à date d'expiration (PR 7), carte de membre
+  (PR 8).
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

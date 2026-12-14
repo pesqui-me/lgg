@@ -52,4 +52,12 @@ interface Clients
      * (« PRE-7K4QMX ») ; null sinon.
      */
     public function preRegistration(string $scanned): ?PreRegistrationCard;
+
+    /**
+     * Les notes « à savoir » du client que la personne connectée peut lire (épinglées et rappels
+     * du jour), à montrer au scan et à la caisse.
+     *
+     * @return list<string>
+     */
+    public function toKnow(int $personId): array;
 }

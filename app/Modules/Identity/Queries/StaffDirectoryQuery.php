@@ -55,6 +55,18 @@ final readonly class StaffDirectoryQuery implements StaffDirectory
         );
     }
 
+    public function names(array $staffIds): array
+    {
+        if ($staffIds === []) {
+            return [];
+        }
+
+        // Un membre parti signe encore ce qu'il a fait.
+        return Staff::withTrashed()->whereIn('id', array_values(array_unique($staffIds)))->pluck('name', 'id')
+            ->map(fn (mixed $name): string => (string) $name)
+            ->all();
+    }
+
     public function rolesIn(int $staffId, ?int $branchId): array
     {
         $roles = StaffAssignment::query()

@@ -26,6 +26,14 @@ interface StaffDirectory
     public function contact(int $staffId): ?StaffContact;
 
     /**
+     * Le nom de chaque membre, pour signer une ligne de journal ou un historique.
+     *
+     * @param  list<int>  $staffIds
+     * @return array<int, string>
+     */
+    public function names(array $staffIds): array;
+
+    /**
      * Rôles du membre qui s'appliquent dans cette succursale (ceux d'organisation compris),
      * du plus large au plus restreint. $branchId null = rôles d'organisation seuls.
      *

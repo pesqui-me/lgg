@@ -111,6 +111,7 @@ return [
         ],
         'unknown' => '未知代码：:code',
         'no_photo' => '无照片',
+        'to_know' => '须知',
         'pre_registration' => '线上预登记',
         'pre_registration_subtitle' => '请在前台完成：选择套餐并付款',
         'facts' => [

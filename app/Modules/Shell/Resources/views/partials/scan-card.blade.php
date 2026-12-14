@@ -67,6 +67,16 @@
                     @endif
                 </div>
             @endif
+            @if ($card->notes !== [])
+                {{-- À savoir : écrit par l'équipe, à lire avant de laisser entrer. --}}
+                <ul aria-label="{{ __('shell::shell.scan.to_know') }}" class="mt-3 grid gap-1.5">
+                    @foreach (array_slice($card->notes, 0, $compact ? 2 : 3) as $note)
+                        <li class="flex items-start gap-2 rounded-sm border border-brand bg-brand-soft px-2.5 py-1.5 text-[14px] font-semibold text-ink">
+                            <x-ui.icon name="pin" :size="15" class="mt-0.5 text-brand-ink" /><span class="line-clamp-2 min-w-0">{{ $note }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
             @if ($card->facts !== [] && ! $compact)
                 <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
                     @foreach ($card->facts as $fact)

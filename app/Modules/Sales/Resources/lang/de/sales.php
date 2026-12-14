@@ -38,6 +38,7 @@ return [
         'no_client' => 'Kein Kunde gefunden.',
         'new_client' => 'Kundenkarte anlegen',
         'change_client' => 'Kunden wechseln',
+        'to_know' => 'Wichtig',
         'offers' => 'Angebote',
         'offer' => 'Angebot',
         'no_offers' => 'In dieser Filiale wird kein Angebot verkauft.',
@@ -79,10 +80,9 @@ return [
         'close' => 'Schließen',
         'refunded' => 'Erstattet am :date: :reason',
     ],
-    'panel' => [
-        'title' => 'Käufe',
-        'none' => 'Keine Käufe am Empfang für diesen Kunden.',
-        'sell' => 'An diesen Kunden verkaufen',
+    'journal' => [
+        'sold' => 'Kauf über :total · :reference',
+        'refunded' => 'Verkauf :reference erstattet',
     ],
     'receipt' => [
         'title' => 'Beleg',
@@ -131,5 +131,11 @@ return [
         'sell_to' => 'An :name verkaufen',
         'sale' => 'Verkauf :reference',
         'keywords' => 'verkaufen, kassieren, Kasse, Abo, verlängern',
+    ],
+    'alerts' => [
+        'due' => 'Noch offen: :amount',
+        'one' => 'Verkauf :reference vom :date',
+        'many' => '{1} Aus :count Verkauf|[2,*] Aus :count Verkäufen',
+        'collect' => 'Kassieren',
     ],
 ];

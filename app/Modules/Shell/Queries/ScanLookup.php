@@ -70,6 +70,7 @@ final readonly class ScanLookup
             $client->photoUrl,
             $client->convention?->name,
             $client->convention?->color,
+            $this->clients->toKnow($client->id),
         );
     }
 

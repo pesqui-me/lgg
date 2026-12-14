@@ -6,6 +6,11 @@ return [
     'panel' => [
         'title' => 'Droits d\'accès',
         'none' => 'Aucun droit d\'accès pour ce client.',
+        'current_title' => 'Formule en cours',
+        'none_current' => 'Aucune formule en cours.',
+        'progress' => ':done jours sur :total',
+        'no_next' => 'Aucune formule déjà payée pour la suite.',
+        'past' => '{1} Formule passée (:count)|[2,*] Formules passées (:count)',
         'all_branches' => 'Toutes succursales',
         'period' => 'du :from au :to',
         'from' => 'à partir du :from',
@@ -96,5 +101,11 @@ return [
         'elsewhere' => 'abonné à :branch',
         'scheduled' => 'commence le :date',
         'expired' => 'expiré le :date',
+    ],
+    'journal' => [
+        'granted' => ':offer, à partir du :date',
+        'paused' => '{0} Pause de :offer, du :from au :to|{1} Pause d\'un jour de :offer, le :from|[2,*] Pause de :count jours de :offer, du :from au :to',
+        'resumed' => 'Reprise de :offer',
+        'cancelled' => 'Annulation de :offer',
     ],
 ];

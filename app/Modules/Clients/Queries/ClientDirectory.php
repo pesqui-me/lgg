@@ -22,7 +22,13 @@ final class ClientDirectory implements Clients
         private readonly DuplicateFinder $duplicates,
         private readonly RegisterClient $registerClient,
         private readonly PendingPreRegistrations $pending,
+        private readonly ToKnowNotes $notes,
     ) {}
+
+    public function toKnow(int $personId): array
+    {
+        return array_values($this->notes->for($personId)->pluck('body')->all());
+    }
 
     public function lookalikes(?string $phone, ?string $email): array
     {

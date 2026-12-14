@@ -14,6 +14,7 @@ final readonly class ScanCard
     /**
      * @param  list<ScanFact>  $facts
      * @param  list<ScanAction>  $actions
+     * @param  list<string>  $notes  Notes « à savoir » : à lire avant de laisser entrer.
      */
     public function __construct(
         public string $code,
@@ -27,5 +28,6 @@ final readonly class ScanCard
         public ?string $photoUrl = null,
         public ?string $partner = null,
         public ?string $partnerColor = null,
+        public array $notes = [],
     ) {}
 }

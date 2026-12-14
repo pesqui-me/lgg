@@ -6,17 +6,22 @@ namespace App\Modules\Clients\Actions;
 
 use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Clients\Exceptions\ClientRefused;
+use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Fusionne un doublon dans la fiche gardée : les informations manquantes sont reprises,
- * le doublon est archivé et pointe vers la fiche gardée. Les autres modules rattachent
+ * Fusionne un doublon dans la fiche gardée : les informations manquantes sont reprises (photo,
+ * contact d'urgence, convention…), ses notes et étiquettes aussi ; le doublon est archivé et pointe
+ * vers la fiche gardée. Les autres modules rattachent
  * leurs données en écoutant ClientsMerged.
  */
 final readonly class MergeClients
 {
-    private const array FILLABLE = ['phone', 'phone_key', 'email', 'birth_date', 'gender', 'home_branch_id'];
+    private const array FILLABLE = [
+        'phone', 'phone_key', 'email', 'birth_date', 'gender', 'home_branch_id', 'photo_path', 'photo_at',
+        'emergency_name', 'emergency_phone', 'referrer_id', 'source', 'whatsapp_offers_at', 'convention_id', 'convention_ref',
+    ];
 
     public function handle(Person $kept, Person $removed, ?int $by = null): Person
     {
@@ -33,9 +38,13 @@ final readonly class MergeClients
                     $kept->setAttribute($column, $removed->getAttribute($column));
                 }
             }
-            $notes = array_filter([$kept->notes, $removed->notes]);
-            $kept->notes = $notes === [] ? null : implode("\n\n", array_unique($notes));
             $kept->save();
+
+            // Les notes et les étiquettes du doublon suivent la fiche gardée.
+            ClientNote::withTrashed()->where('person_id', $removed->id)->update(['person_id' => $kept->id]);
+            $keptTags = DB::table('client_person_tag')->where('person_id', $kept->id)->pluck('tag_id')->all();
+            DB::table('client_person_tag')->where('person_id', $removed->id)->whereIn('tag_id', $keptTags)->delete();
+            DB::table('client_person_tag')->where('person_id', $removed->id)->update(['person_id' => $kept->id]);
 
             $removed->merged_into_id = $kept->id;
             $removed->save();

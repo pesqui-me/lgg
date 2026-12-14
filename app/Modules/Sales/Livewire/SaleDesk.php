@@ -192,6 +192,8 @@ final class SaleDesk extends Component
         return view('sales::livewire.desk', [
             'branchId' => $branchId,
             'client' => $this->personId !== null ? $clients->findById($this->personId) : null,
+            // Les notes « à savoir » du client (« reste 5 000 F à régler ») se lisent avant d'encaisser.
+            'toKnow' => $this->personId !== null ? $clients->toKnow($this->personId) : [],
             'matches' => $this->personId === null && mb_strlen($term) >= 2 ? $clients->search($term, 6) : [],
             'offers' => $branchId !== null ? $offers->forBranch($branchId, app()->getLocale()) : [],
             'methods' => PaymentMethod::desk(),

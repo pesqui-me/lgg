@@ -6,6 +6,11 @@ return [
     'panel' => [
         'title' => '入场权益',
         'none' => '该客户没有入场权益。',
+        'current_title' => '当前套餐',
+        'none_current' => '暂无进行中的套餐。',
+        'progress' => '第 :done 天，共 :total 天',
+        'no_next' => '尚未预付下一期套餐。',
+        'past' => '{1} 过往套餐（:count）|[2,*] 过往套餐（:count）',
         'all_branches' => '所有门店',
         'period' => ':from 至 :to',
         'from' => '自 :from 起',
@@ -96,5 +101,11 @@ return [
         'elsewhere' => '在 :branch 有会籍',
         'scheduled' => ':date 开始',
         'expired' => ':date 已到期',
+    ],
+    'journal' => [
+        'granted' => ':offer，自 :date 起',
+        'paused' => '{0} :offer 暂停，:from 至 :to|{1} :offer 暂停一天，:from|[2,*] :offer 暂停 :count 天，:from 至 :to',
+        'resumed' => ':offer 已恢复',
+        'cancelled' => ':offer 已取消',
     ],
 ];

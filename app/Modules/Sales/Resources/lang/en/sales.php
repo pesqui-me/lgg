@@ -38,6 +38,7 @@ return [
         'no_client' => 'No client found.',
         'new_client' => 'Create the record',
         'change_client' => 'Change client',
+        'to_know' => 'Good to know',
         'offers' => 'Offers',
         'offer' => 'Offer',
         'no_offers' => 'No offer is on sale in this branch.',
@@ -79,10 +80,9 @@ return [
         'close' => 'Close',
         'refunded' => 'Refunded on :date: :reason',
     ],
-    'panel' => [
-        'title' => 'Purchases',
-        'none' => 'No front-desk purchase for this client.',
-        'sell' => 'Sell to this client',
+    'journal' => [
+        'sold' => 'Purchase of :total · :reference',
+        'refunded' => 'Sale :reference refunded',
     ],
     'receipt' => [
         'title' => 'Receipt',
@@ -131,5 +131,11 @@ return [
         'sell_to' => 'Sell to :name',
         'sale' => 'Sale :reference',
         'keywords' => 'sell, sale, cash, checkout, membership, renew',
+    ],
+    'alerts' => [
+        'due' => 'Still to pay: :amount',
+        'one' => 'Sale :reference of :date',
+        'many' => '{1} Across :count sale|[2,*] Across :count sales',
+        'collect' => 'Collect',
     ],
 ];

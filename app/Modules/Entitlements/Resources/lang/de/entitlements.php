@@ -6,6 +6,11 @@ return [
     'panel' => [
         'title' => 'Zugangsrechte',
         'none' => 'Keine Zugangsrechte für diesen Kunden.',
+        'current_title' => 'Aktueller Tarif',
+        'none_current' => 'Kein laufender Tarif.',
+        'progress' => 'Tag :done von :total',
+        'no_next' => 'Noch kein Folgetarif bezahlt.',
+        'past' => '{1} Früherer Tarif (:count)|[2,*] Frühere Tarife (:count)',
         'all_branches' => 'Alle Studios',
         'period' => 'vom :from bis :to',
         'from' => 'ab :from',
@@ -96,5 +101,11 @@ return [
         'elsewhere' => 'Mitglied in :branch',
         'scheduled' => 'beginnt am :date',
         'expired' => 'abgelaufen am :date',
+    ],
+    'journal' => [
+        'granted' => ':offer, ab :date',
+        'paused' => '{0} :offer pausiert vom :from bis :to|{1} :offer einen Tag pausiert, :from|[2,*] :offer :count Tage pausiert, vom :from bis :to',
+        'resumed' => ':offer fortgesetzt',
+        'cancelled' => ':offer storniert',
     ],
 ];

@@ -47,6 +47,7 @@ enum Role: string
                 Permission::ClientsView,
                 Permission::ClientsManage,
                 Permission::ClientsMerge,
+                Permission::ClientsCoachNotes,
                 Permission::EntitlementsView,
                 Permission::EntitlementsGrant,
                 Permission::EntitlementsPause,
@@ -69,6 +70,7 @@ enum Role: string
             self::Coach => [
                 Permission::OrganizationViewBranch,
                 Permission::ClientsView,
+                Permission::ClientsCoachNotes,
                 Permission::EntitlementsView,
             ],
         };

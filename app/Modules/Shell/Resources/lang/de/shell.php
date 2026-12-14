@@ -111,6 +111,7 @@ return [
         ],
         'unknown' => 'Unbekannter Code: :code',
         'no_photo' => 'Kein Foto',
+        'to_know' => 'Wichtig',
         'pre_registration' => 'Online-Voranmeldung',
         'pre_registration_subtitle' => 'Am Empfang abschließen: Tarif und Zahlung',
         'facts' => [

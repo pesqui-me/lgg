@@ -47,7 +47,6 @@ final readonly class NormalizeClient
             'birth_date' => $input->birthDate?->toDateString(),
             'gender' => $input->gender?->value,
             'home_branch_id' => $input->homeBranchId,
-            'notes' => $input->notes !== null && trim($input->notes) !== '' ? trim($input->notes) : null,
             'emergency_name' => $emergencyName === '' ? null : mb_substr($emergencyName, 0, 120),
             'emergency_phone' => Phone::withPrefix($input->emergencyPhone, $prefix),
             'referrer_id' => $input->referrerId,

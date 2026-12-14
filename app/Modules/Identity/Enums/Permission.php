@@ -29,6 +29,8 @@ enum Permission: string
     case ClientsManage = 'clients.manage';
     case ClientsMerge = 'clients.merge';
     case ClientsConfigure = 'clients.configure';
+    /** Lire les notes « pour les coachs » (blessure, programme) : coachs, gérant, direction. */
+    case ClientsCoachNotes = 'clients.coach_notes';
     case EntitlementsView = 'entitlements.view';
     case EntitlementsGrant = 'entitlements.grant';
     case EntitlementsPause = 'entitlements.pause';

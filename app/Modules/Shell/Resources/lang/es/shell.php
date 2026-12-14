@@ -111,6 +111,7 @@ return [
         ],
         'unknown' => 'Código desconocido: :code',
         'no_photo' => 'Sin foto',
+        'to_know' => 'Importante',
         'pre_registration' => 'Preinscripción en línea',
         'pre_registration_subtitle' => 'Para terminar en recepción: plan y pago',
         'facts' => [

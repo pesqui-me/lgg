@@ -38,6 +38,7 @@ return [
         'no_client' => 'Aucun client trouvé.',
         'new_client' => 'Créer la fiche',
         'change_client' => 'Changer de client',
+        'to_know' => 'À savoir',
         'offers' => 'Offres',
         'offer' => 'Offre',
         'no_offers' => 'Aucune offre n\'est en vente dans cette succursale.',
@@ -79,10 +80,9 @@ return [
         'close' => 'Fermer',
         'refunded' => 'Remboursée le :date : :reason',
     ],
-    'panel' => [
-        'title' => 'Achats',
-        'none' => 'Aucun achat au comptoir pour ce client.',
-        'sell' => 'Vendre à ce client',
+    'journal' => [
+        'sold' => 'Achat de :total · :reference',
+        'refunded' => 'Remboursement de la vente :reference',
     ],
     'receipt' => [
         'title' => 'Reçu',
@@ -131,5 +131,11 @@ return [
         'sell_to' => 'Vendre à :name',
         'sale' => 'Vente :reference',
         'keywords' => 'vendre, vente, encaisser, caisse, abonnement, renouveler, séance',
+    ],
+    'alerts' => [
+        'due' => 'Reste à payer : :amount',
+        'one' => 'Vente :reference du :date',
+        'many' => '{1} Sur :count vente|[2,*] Sur :count ventes',
+        'collect' => 'Encaisser',
     ],
 ];
