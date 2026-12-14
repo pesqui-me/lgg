@@ -185,6 +185,23 @@ obligatoires ; le reste se complète « plus tard, si le client a le temps ».
   que l'accueil pense à la prendre. La fiche garde un bouton appareil photo pour la changer ou la
   retirer.
 
+## Photo avec le téléphone d'un collègue (module 1, 14 déc. 2026)
+
+Quand la webcam du poste est trop loin, un collègue prend la photo avec son téléphone et elle
+arrive toute seule à l'accueil. Choix techniques : ADR 0010.
+
+- **Au poste**, l'onglet « Téléphone d'un collègue » de la fenêtre photo montre un QR code, le
+  temps qui reste (« Valable encore 9 min 41 s · une seule photo ») et le prénom du client. Trois
+  étapes rappellent le geste : ouvrir l'appareil photo, viser le code, prendre la photo.
+- **Sur le téléphone**, sans compte : le prénom et l'initiale du client, qui a demandé la photo,
+  la caméra arrière en direct avec l'ovale et la lumière mesurée, un gros déclencheur, puis
+  « Envoyer à l'accueil » ou « Reprendre ». À la fin : « Envoyée. Rien n'est gardé sur ce
+  téléphone. Ce lien est maintenant éteint. »
+- **La photo arrive à l'étape « Vérifier »** du poste, avec l'étiquette « Photo du téléphone »,
+  puis se recadre comme une photo de webcam.
+- **Un lien ne sert qu'une fois et 10 minutes** : après, le téléphone affiche « Ce lien a
+  expiré » et le poste propose « Nouveau code » en un clic.
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

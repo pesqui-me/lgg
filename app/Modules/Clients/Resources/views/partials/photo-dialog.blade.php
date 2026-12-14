@@ -10,6 +10,7 @@
          x-on:keydown.escape.window="isOpen && close()"
          x-on:keydown.space.window="if (isOpen && step === 'source' && tab === 'webcam' && stream && !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes($event.target.tagName)) { $event.preventDefault(); shoot(); }">
         <section x-ref="dialog" role="dialog" aria-modal="true" aria-labelledby="photo-title" x-trap.noscroll="isOpen"
+                 data-relay-url="{{ route('clients.relay.open') }}" data-csrf="{{ csrf_token() }}"
                  class="flex max-h-[calc(100dvh-24px)] w-full max-w-[1060px] flex-col overflow-y-auto rounded-md bg-surface shadow-sheet sm:max-h-[calc(100dvh-48px)]">
 
             <header class="flex flex-wrap items-center gap-x-5 gap-y-3 py-4 pl-5 pr-3 sm:pl-6">
@@ -37,6 +38,10 @@
                 <button type="button" role="tab" x-on:click="go('webcam')" :aria-selected="tab === 'webcam'"
                         class="flex h-11 shrink-0 items-center gap-2 border-b-[3px] px-4 text-[15px] font-semibold text-ink-muted hover:text-ink aria-selected:border-brand aria-selected:font-extrabold aria-selected:text-ink border-transparent">
                     <x-ui.icon name="camera" :size="18" />{{ $t('tabs.webcam') }}
+                </button>
+                <button type="button" role="tab" x-on:click="go('phone')" :aria-selected="tab === 'phone'"
+                        class="flex h-11 shrink-0 items-center gap-2 border-b-[3px] px-4 text-[15px] font-semibold text-ink-muted hover:text-ink aria-selected:border-brand aria-selected:font-extrabold aria-selected:text-ink border-transparent">
+                    <x-ui.icon name="smartphone" :size="18" />{{ $t('tabs.phone') }}
                 </button>
                 <button type="button" role="tab" x-on:click="go('file')" :aria-selected="tab === 'file'"
                         class="flex h-11 shrink-0 items-center gap-2 border-b-[3px] px-4 text-[15px] font-semibold text-ink-muted hover:text-ink aria-selected:border-brand aria-selected:font-extrabold aria-selected:text-ink border-transparent">
@@ -76,6 +81,33 @@
                         </template>
                     </div>
 
+                    {{-- Téléphone d'un collègue : QR code d'un lien de 10 minutes, la photo arrive toute seule. --}}
+                    <div x-show="step === 'source' && tab === 'phone'" class="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-sm border border-line bg-ground p-5 text-center">
+                        <div class="relative size-[min(56%,250px)] rounded-sm bg-white p-1.5 shadow-sm ring-1 ring-line">
+                            <div x-ref="qr" role="img" aria-label="{{ $t('phone.qr_label') }}" class="size-full transition-opacity [&>svg]:size-full" :class="relayState === 'waiting' ? 'opacity-100' : 'opacity-10'"></div>
+                            <div x-show="relayState === 'loading' || relayState === 'arriving'" class="absolute inset-0 flex items-center justify-center text-ink-muted">
+                                <x-ui.icon name="loader-circle" :size="40" class="animate-spin" />
+                            </div>
+                            <div x-show="relayState === 'expired' || relayState === 'error'" class="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4">
+                                <x-ui.icon name="clock" :size="32" class="text-ink-muted" />
+                                <x-ui.button variant="dark" x-on:click="startRelay()"><x-ui.icon name="refresh-cw" :size="18" />{{ $t('phone.renew') }}</x-ui.button>
+                            </div>
+                        </div>
+                        <template x-if="relayState === 'waiting' || relayState === 'loading'">
+                            <div class="grid gap-1">
+                                <p class="flex items-center justify-center gap-2 text-[17px] font-extrabold"><span class="size-2.5 animate-pulse rounded-full bg-brand" aria-hidden="true"></span>{{ $t('phone.waiting') }}</p>
+                                <p class="text-sm text-ink-muted" x-show="relay" x-text="relayClock(@js($t('phone.valid')))"></p>
+                                <p class="text-sm font-semibold" x-show="relay?.label" x-text="@js($t('phone.for')).replace(':name', relay?.label ?? '')"></p>
+                            </div>
+                        </template>
+                        <p x-show="relayState === 'arriving'" role="status" class="text-[17px] font-extrabold">{{ $t('phone.arriving') }}</p>
+                        <div x-show="relayState === 'expired'" role="status" class="grid gap-1">
+                            <p class="text-[17px] font-extrabold">{{ $t('phone.expired') }}</p>
+                            <p class="text-sm text-ink-muted">{{ $t('phone.expired_body') }}</p>
+                        </div>
+                        <p x-show="relayState === 'error'" role="alert" class="max-w-sm text-sm font-semibold text-danger">{{ $t('phone.error') }}</p>
+                    </div>
+
                     <div x-show="step === 'source' && tab === 'file'"
                          x-on:dragover.prevent x-on:drop.prevent="pick({ target: { files: $event.dataTransfer.files } })"
                          class="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-sm border-2 border-dashed border-line-control bg-ground p-5 text-center">
@@ -91,7 +123,7 @@
 
                     <div x-show="step === 'check'" class="relative aspect-[4/3] overflow-hidden rounded-sm bg-[#111]">
                         <canvas x-ref="shot" class="absolute inset-0 size-full object-contain" aria-label="{{ $t('shot') }}" role="img"></canvas>
-                        <span class="absolute left-3 top-3 inline-flex h-[30px] items-center rounded-full bg-black/60 px-3 text-[13px] font-bold text-white" x-text="origin === 'file' ? @js($t('shot_file')) : @js($t('shot'))"></span>
+                        <span class="absolute left-3 top-3 inline-flex h-[30px] items-center rounded-full bg-black/60 px-3 text-[13px] font-bold text-white" x-text="origin === 'file' ? @js($t('shot_file')) : origin === 'phone' ? @js($t('shot_phone')) : @js($t('shot'))"></span>
                     </div>
 
                     <div x-show="step === 'crop'">
@@ -129,6 +161,24 @@
                                 <p class="text-center text-[13px] text-ink-muted">{{ $t('shoot_hint') }}</p>
                                 <x-ui.button variant="secondary" x-on:click="mirror = !mirror"><x-ui.icon name="flip-horizontal" :size="18" />{{ $t('mirror') }}</x-ui.button>
                             </div>
+                        </div>
+                    </template>
+
+                    <template x-if="step === 'source' && tab === 'phone'">
+                        <div class="flex flex-1 flex-col gap-4">
+                            <div>
+                                <h3 class="text-[17px] font-extrabold">{{ $t('phone.aside_title') }}</h3>
+                                <p class="mt-1 text-sm text-ink-muted">{{ $t('phone.aside_body') }}</p>
+                            </div>
+                            <ol class="grid gap-3">
+                                @foreach (['open', 'aim', 'shoot'] as $i => $key)
+                                    <li class="flex items-start gap-3">
+                                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-extrabold text-brand-ink">{{ $i + 1 }}</span>
+                                        <span class="pt-0.5 text-[15px] font-semibold">{{ $t('phone.steps.'.$key) }}</span>
+                                    </li>
+                                @endforeach
+                            </ol>
+                            <p class="mt-auto flex gap-2.5 rounded-sm bg-surface-sunken p-3.5 text-[13px] text-ink-muted"><x-ui.icon name="lock" :size="16" class="mt-0.5 shrink-0" />{{ $t('phone.note') }}</p>
                         </div>
                     </template>
 

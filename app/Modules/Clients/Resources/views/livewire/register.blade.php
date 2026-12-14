@@ -3,7 +3,7 @@
     $field = 'h-12 w-full rounded-sm border border-line-control bg-surface px-3.5 text-[17px] font-medium text-ink placeholder:text-ink-muted aria-invalid:border-danger';
     $primary = $canSell ? 'createAndSell' : 'create';
 @endphp
-<div class="grid gap-5" x-data="ngPhoto({ model: 'photo' })">
+<div class="grid gap-5" x-data="ngPhoto({ model: 'photo', who: () => [$wire.firstName, $wire.lastName] })">
     <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
             <a href="{{ route('clients.index') }}" wire:navigate class="text-[13px] font-semibold text-brand-ink hover:underline">{{ __('clients::clients.list.title') }}</a>
