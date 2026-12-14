@@ -111,6 +111,7 @@ return [
         ],
         'unknown' => 'Unknown code: :code',
         'no_photo' => 'No photo',
+        'to_know' => 'Good to know',
         'pre_registration' => 'Online pre-registration',
         'pre_registration_subtitle' => 'To finish at the front desk: plan and payment',
         'facts' => [

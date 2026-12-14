@@ -165,6 +165,8 @@ return [
         'note_required' => 'Escriba la nota (1000 caracteres como máximo).',
         'too_many_pinned' => 'Ya hay 3 notas «importantes»: quite una primero.',
         'note_not_yours' => 'Solo su autor puede eliminar esta nota, el mismo día. Si no, pídaselo al gerente.',
+        'reminder_invalid' => 'Elija una fecha de recordatorio desde hoy, dentro de un año.',
+        'not_a_reminder' => 'Esta nota no es un recordatorio.',
     ],
     'home' => [
         'figure_new' => 'Clientes nuevos',
@@ -554,6 +556,9 @@ return [
         'offers_no' => 'No ha pedido recibir ofertas por WhatsApp.',
         'close' => 'Cerrar',
         'cancel' => 'Cancelar',
+        'done' => 'Hecho',
+        'reminder' => 'Recordatorio del :date',
+        'reach' => 'Contactar al cliente',
     ],
     'journal' => [
         'title' => 'Historial',
@@ -586,6 +591,21 @@ return [
             'photo' => 'Foto guardada',
             'merged' => 'Ficha duplicada :code (:name) fusionada aquí',
             'archived' => 'Ficha archivada',
+        ],
+        'audience_label' => 'Quién la lee',
+        'remind' => 'Recordatorio',
+        'remind_label' => 'Fecha del recordatorio',
+        'reminder_on' => 'Recordatorio el :date',
+        'reminder_done' => 'Recordatorio hecho',
+        'mark_done' => 'Marcar como hecho',
+        'audiences' => [
+            'team' => 'Todo el equipo',
+            'coaches' => 'Entrenadores',
+            'management' => 'Dirección',
+        ],
+        'for' => [
+            'coaches' => 'Para los entrenadores',
+            'management' => 'Para la dirección',
         ],
     ],
 ];

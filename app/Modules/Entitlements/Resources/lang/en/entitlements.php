@@ -6,6 +6,11 @@ return [
     'panel' => [
         'title' => 'Access rights',
         'none' => 'No access right for this client.',
+        'current_title' => 'Current plan',
+        'none_current' => 'No current plan.',
+        'progress' => 'Day :done of :total',
+        'no_next' => 'No plan already paid for afterwards.',
+        'past' => '{1} Past plan (:count)|[2,*] Past plans (:count)',
         'all_branches' => 'All branches',
         'period' => 'from :from to :to',
         'from' => 'from :from',

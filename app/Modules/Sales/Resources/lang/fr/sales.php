@@ -38,6 +38,7 @@ return [
         'no_client' => 'Aucun client trouvé.',
         'new_client' => 'Créer la fiche',
         'change_client' => 'Changer de client',
+        'to_know' => 'À savoir',
         'offers' => 'Offres',
         'offer' => 'Offre',
         'no_offers' => 'Aucune offre n\'est en vente dans cette succursale.',
@@ -130,5 +131,11 @@ return [
         'sell_to' => 'Vendre à :name',
         'sale' => 'Vente :reference',
         'keywords' => 'vendre, vente, encaisser, caisse, abonnement, renouveler, séance',
+    ],
+    'alerts' => [
+        'due' => 'Reste à payer : :amount',
+        'one' => 'Vente :reference du :date',
+        'many' => '{1} Sur :count vente|[2,*] Sur :count ventes',
+        'collect' => 'Encaisser',
     ],
 ];

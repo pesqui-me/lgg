@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace App\Modules\Clients\Livewire;
 
 use App\Modules\Clients\Actions\AddClientNote;
+use App\Modules\Clients\Actions\CompleteClientReminder;
 use App\Modules\Clients\Actions\DeleteClientNote;
 use App\Modules\Clients\Actions\PinClientNote;
+use App\Modules\Clients\Enums\NoteAudience;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Queries\ClientJournalFeed;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
@@ -20,9 +23,10 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
- * Le journal de la fiche : écrire une note (« à savoir » ou non), puis tout ce qui s'est passé,
- * filtrable d'un toucher. Toute l'équipe peut écrire (le coach aussi : une blessure, une
- * préférence) ; épingler est pour l'accueil et au-dessus.
+ * Le journal de la fiche : écrire une note (pour toute l'équipe, les coachs ou la direction ;
+ * « à savoir » ou rappel daté), puis tout ce qui s'est passé, filtrable d'un toucher. Toute
+ * l'équipe peut écrire (le coach aussi : une blessure, une préférence) ; épingler est pour
+ * l'accueil et au-dessus.
  */
 final class ClientJournalPanel extends Component
 {
@@ -36,6 +40,12 @@ final class ClientJournalPanel extends Component
     public string $draft = '';
 
     public bool $pin = false;
+
+    /** Qui lira la note (NoteAudience). */
+    public string $audience = 'team';
+
+    /** Date du rappel (AAAA-MM-JJ), vide pour une simple note. */
+    public string $remindOn = '';
 
     public int $limit = self::STEP;
 
@@ -60,14 +70,18 @@ final class ClientJournalPanel extends Component
     {
         abort_unless(Gate::allows('clients.view'), 403);
         $pin = $this->pin && Gate::allows('clients.manage');
+        $audience = NoteAudience::tryFrom($this->audience);
+        abort_unless($audience !== null && in_array($audience, NoteAudience::writable(), true), 403);
+        $this->validate(['remindOn' => ['nullable', 'date_format:Y-m-d']]);
         try {
-            $add->handle($this->person(), $this->draft, $pin, $this->actorId());
+            $add->handle($this->person(), $this->draft, $pin, $this->actorId(), $audience,
+                $this->remindOn === '' ? null : CarbonImmutable::parse($this->remindOn));
         } catch (ClientRefused $e) {
             $this->addError('draft', $e->getMessage());
 
             return;
         }
-        $this->reset('draft', 'pin');
+        $this->reset('draft', 'pin', 'audience', 'remindOn');
         $this->resetErrorBag();
         $this->dispatch('client-notes-changed');
     }
@@ -78,6 +92,19 @@ final class ClientJournalPanel extends Component
         $note = $this->note($noteId);
         try {
             $pin->handle($note, ! $note->isPinned());
+        } catch (ClientRefused $e) {
+            $this->refuse($e);
+
+            return;
+        }
+        $this->dispatch('client-notes-changed');
+    }
+
+    public function completeReminder(string $noteId, CompleteClientReminder $complete): void
+    {
+        abort_unless(Gate::allows('clients.view'), 403);
+        try {
+            $complete->handle($this->note($noteId), $this->actorId());
         } catch (ClientRefused $e) {
             $this->refuse($e);
 
@@ -114,11 +141,13 @@ final class ClientJournalPanel extends Component
             'hasMore' => count($rows) > $this->limit,
             'filters' => $feed->filters(),
             'canPin' => Gate::allows('clients.manage'),
+            'audiences' => NoteAudience::writable(),
+            'minDate' => CarbonImmutable::now($this->timezone($branchId, $branches))->toDateString(),
             'canModerate' => Gate::allows('clients.merge'),
             'me' => $this->actorId(),
             'archived' => $person->trashed(),
             'locale' => app()->getLocale(),
-            'tz' => ($branchId === null ? null : $branches->timezone($branchId)) ?? (string) config('app.timezone'),
+            'tz' => $this->timezone($branchId, $branches),
         ]);
     }
 
@@ -134,9 +163,17 @@ final class ClientJournalPanel extends Component
         return Person::query()->findOrFail($this->personId);
     }
 
+    /** Une note que la personne connectée peut lire : on n'agit pas sur une note d'un autre public. */
     private function note(string $id): ClientNote
     {
-        return ClientNote::query()->where('person_id', $this->personId)->where('public_id', $id)->firstOrFail();
+        return ClientNote::query()->where('person_id', $this->personId)->where('public_id', $id)
+            ->visibleTo(NoteAudience::readable(), $this->actorId())
+            ->firstOrFail();
+    }
+
+    private function timezone(?int $branchId, Branches $branches): string
+    {
+        return ($branchId === null ? null : $branches->timezone($branchId)) ?? (string) config('app.timezone');
     }
 
     private function actorId(): ?int

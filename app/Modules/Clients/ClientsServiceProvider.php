@@ -23,6 +23,7 @@ use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Clients\ClientAlerts;
 use App\Support\Clients\ClientJournal;
 use App\Support\Commands\CommandAction;
 use App\Support\Commands\CommandRegistry;
@@ -40,6 +41,7 @@ final class ClientsServiceProvider extends ServiceProvider
         $this->app->bind(Clients::class, ClientDirectory::class);
         $this->app->singleton(ClientPanels::class);
         $this->app->singleton(ClientJournal::class);
+        $this->app->singleton(ClientAlerts::class);
     }
 
     public function boot(SettingsRegistry $registry, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands, ClientPanels $panels): void

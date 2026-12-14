@@ -165,6 +165,8 @@ return [
         'note_required' => 'Write the note (1,000 characters at most).',
         'too_many_pinned' => 'There are already 3 “good to know” notes: remove one first.',
         'note_not_yours' => 'Only its author can delete this note, on the same day. Otherwise, ask the manager.',
+        'reminder_invalid' => 'Pick a reminder date from today, within a year.',
+        'not_a_reminder' => 'This note is not a reminder.',
     ],
     'home' => [
         'figure_new' => 'New clients',
@@ -554,6 +556,9 @@ return [
         'offers_no' => 'Has not asked to receive offers on WhatsApp.',
         'close' => 'Close',
         'cancel' => 'Cancel',
+        'done' => 'Done',
+        'reminder' => 'Reminder for :date',
+        'reach' => 'Reach the client',
     ],
     'journal' => [
         'title' => 'Timeline',
@@ -586,6 +591,21 @@ return [
             'photo' => 'Photo saved',
             'merged' => 'Duplicate profile :code (:name) merged here',
             'archived' => 'Profile archived',
+        ],
+        'audience_label' => 'Who can read',
+        'remind' => 'Reminder',
+        'remind_label' => 'Reminder date',
+        'reminder_on' => 'Reminder on :date',
+        'reminder_done' => 'Reminder done',
+        'mark_done' => 'Mark as done',
+        'audiences' => [
+            'team' => 'Whole team',
+            'coaches' => 'Coaches',
+            'management' => 'Management',
+        ],
+        'for' => [
+            'coaches' => 'For coaches',
+            'management' => 'For management',
         ],
     ],
 ];

@@ -19,6 +19,13 @@
                             </div>
                             <button type="button" wire:click="clearClient" class="text-sm font-medium text-brand-ink hover:underline">{{ __('sales::sales.desk.change_client') }}</button>
                         </div>
+                        @if ($toKnow !== [])
+                            <ul aria-label="{{ __('sales::sales.desk.to_know') }}" class="mt-3 grid gap-1.5">
+                                @foreach ($toKnow as $note)
+                                    <li class="flex items-start gap-2 rounded-sm border border-brand bg-brand-soft px-2.5 py-1.5 text-[14px] font-semibold"><x-ui.icon name="pin" :size="15" class="mt-0.5 text-brand-ink" /><span class="min-w-0">{{ $note }}</span></li>
+                                @endforeach
+                            </ul>
+                        @endif
                     @else
                         <div class="grid gap-1.5">
                             <label for="f-client-search" class="text-[13px] font-semibold tracking-wide">{{ __('sales::sales.desk.find_client') }}</label>

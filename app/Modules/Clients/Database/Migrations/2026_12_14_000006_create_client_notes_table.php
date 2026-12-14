@@ -13,14 +13,19 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Notes de l'équipe sur un client. Une note « à savoir » (épinglée) s'affiche en tête de la
-        // fiche, partout où le client apparaît ; les autres restent dans le journal.
+        // Notes de l'équipe sur un client. Une note « à savoir » (épinglée, ou un rappel arrivé à sa
+        // date) s'affiche en tête de la fiche, au scan et à la caisse ; les autres restent dans le
+        // journal. Chaque note a son public : toute l'équipe, les coachs ou la direction.
         Schema::create('client_notes', function (Blueprint $table): void {
             $table->id();
             $table->ulid('public_id')->unique();
             $table->foreignId('person_id')->constrained('people')->cascadeOnDelete();
             $table->text('body');
             $table->dateTime('pinned_at')->nullable()->comment('Note « à savoir », montrée en tête de fiche');
+            $table->string('audience', 16)->default('team')->comment('team, coaches ou management : qui lit la note');
+            $table->date('remind_on')->nullable()->comment('Rappel daté : « à savoir » à partir de ce jour, jusqu\'à « Fait »');
+            $table->dateTime('done_at')->nullable();
+            $table->foreignId('done_by')->nullable()->constrained('staff')->nullOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('staff')->nullOnDelete();
             $table->dateTime('created_at');
             $table->dateTime('updated_at');

@@ -38,6 +38,7 @@ return [
         'no_client' => 'Ningún cliente encontrado.',
         'new_client' => 'Crear la ficha',
         'change_client' => 'Cambiar de cliente',
+        'to_know' => 'Importante',
         'offers' => 'Ofertas',
         'offer' => 'Oferta',
         'no_offers' => 'Ninguna oferta está a la venta en esta sucursal.',
@@ -130,5 +131,11 @@ return [
         'sell_to' => 'Vender a :name',
         'sale' => 'Venta :reference',
         'keywords' => 'vender, cobrar, caja, abono, renovar',
+    ],
+    'alerts' => [
+        'due' => 'Pendiente de pago: :amount',
+        'one' => 'Venta :reference del :date',
+        'many' => '{1} En :count venta|[2,*] En :count ventas',
+        'collect' => 'Cobrar',
     ],
 ];

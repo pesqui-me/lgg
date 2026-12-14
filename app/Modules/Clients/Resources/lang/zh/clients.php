@@ -165,6 +165,8 @@ return [
         'note_required' => '请填写备注（最多 1000 个字符）。',
         'too_many_pinned' => '已有 3 条“须知”备注：请先移除一条。',
         'note_not_yours' => '只有作者能在当天删除此备注。否则请联系经理。',
+        'reminder_invalid' => '请选择从今天起一年内的提醒日期。',
+        'not_a_reminder' => '这条备注不是提醒。',
     ],
     'home' => [
         'figure_new' => '新客户',
@@ -554,6 +556,9 @@ return [
         'offers_no' => '未要求通过 WhatsApp 接收优惠信息。',
         'close' => '关闭',
         'cancel' => '取消',
+        'done' => '完成',
+        'reminder' => ':date 的提醒',
+        'reach' => '联系客户',
     ],
     'journal' => [
         'title' => '动态',
@@ -586,6 +591,21 @@ return [
             'photo' => '照片已保存',
             'merged' => '重复档案 :code（:name）已合并到此',
             'archived' => '档案已归档',
+        ],
+        'audience_label' => '可见范围',
+        'remind' => '提醒',
+        'remind_label' => '提醒日期',
+        'reminder_on' => ':date 提醒',
+        'reminder_done' => '提醒已完成',
+        'mark_done' => '标记为完成',
+        'audiences' => [
+            'team' => '全体团队',
+            'coaches' => '教练',
+            'management' => '管理层',
+        ],
+        'for' => [
+            'coaches' => '仅教练可见',
+            'management' => '仅管理层可见',
         ],
     ],
 ];

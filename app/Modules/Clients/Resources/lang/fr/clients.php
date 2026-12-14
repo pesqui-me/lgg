@@ -165,6 +165,8 @@ return [
         'note_required' => 'Écrivez la note (1 000 caractères au plus).',
         'too_many_pinned' => 'Il y a déjà 3 notes « à savoir » : retirez-en une d\'abord.',
         'note_not_yours' => 'Seul son auteur peut supprimer cette note, et le jour même. Sinon, demandez au gérant.',
+        'reminder_invalid' => 'Choisissez une date de rappel à partir d\'aujourd\'hui, dans l\'année.',
+        'not_a_reminder' => 'Cette note n\'est pas un rappel.',
     ],
     'home' => [
         'figure_new' => 'Nouveaux clients',
@@ -554,6 +556,9 @@ return [
         'offers_no' => 'N\'a pas demandé à recevoir les offres sur WhatsApp.',
         'close' => 'Fermer',
         'cancel' => 'Annuler',
+        'done' => 'Fait',
+        'reminder' => 'Rappel du :date',
+        'reach' => 'Joindre le client',
     ],
     'journal' => [
         'title' => 'Journal',
@@ -586,6 +591,21 @@ return [
             'photo' => 'Photo enregistrée',
             'merged' => 'Fiche en double :code (:name) fusionnée ici',
             'archived' => 'Fiche archivée',
+        ],
+        'audience_label' => 'Pour qui',
+        'remind' => 'Rappel',
+        'remind_label' => 'Date du rappel',
+        'reminder_on' => 'Rappel le :date',
+        'reminder_done' => 'Rappel fait',
+        'mark_done' => 'Marquer comme fait',
+        'audiences' => [
+            'team' => 'Toute l\'équipe',
+            'coaches' => 'Coachs',
+            'management' => 'Direction',
+        ],
+        'for' => [
+            'coaches' => 'Pour les coachs',
+            'management' => 'Pour la direction',
         ],
     ],
 ];

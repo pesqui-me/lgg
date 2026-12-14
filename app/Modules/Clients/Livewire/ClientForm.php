@@ -6,6 +6,7 @@ namespace App\Modules\Clients\Livewire;
 
 use App\Modules\Clients\Actions\ArchiveClient;
 use App\Modules\Clients\Actions\ChangeClientPhoto;
+use App\Modules\Clients\Actions\CompleteClientReminder;
 use App\Modules\Clients\Actions\MergeClients;
 use App\Modules\Clients\Actions\NormalizeClient;
 use App\Modules\Clients\Actions\PinClientNote;
@@ -16,11 +17,13 @@ use App\Modules\Clients\Actions\UpdateClient;
 use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Data\ListStatus;
 use App\Modules\Clients\Enums\Gender;
+use App\Modules\Clients\Enums\NoteAudience;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Clients\Exceptions\PossibleDuplicates;
 use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Queries\ClientDirectory;
+use App\Modules\Clients\Queries\ToKnowNotes;
 use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Clients\Support\ClientPhoto;
 use App\Modules\Clients\Support\Phone;
@@ -30,6 +33,7 @@ use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\ClientAccess;
+use App\Support\Clients\ClientAlerts;
 use App\Support\I18n\Translate;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -129,8 +133,15 @@ final class ClientForm extends Component
     public function unpin(string $noteId, PinClientNote $pin): void
     {
         abort_unless(Gate::allows('clients.manage'), 403);
-        $note = ClientNote::query()->where('person_id', $this->person()->id)->where('public_id', $noteId)->firstOrFail();
-        $pin->handle($note, false);
+        $pin->handle($this->toKnowNote($noteId), false);
+        $this->dispatch('client-notes-changed');
+    }
+
+    /** « Fait » sur un rappel du bandeau « à savoir ». */
+    public function done(string $noteId, CompleteClientReminder $complete): void
+    {
+        abort_unless(Gate::allows('clients.view'), 403);
+        $complete->handle($this->toKnowNote($noteId), $this->actorId());
         $this->dispatch('client-notes-changed');
     }
 
@@ -269,7 +280,7 @@ final class ClientForm extends Component
         $this->redirect(route('clients.show', (string) $this->publicId), navigate: true);
     }
 
-    public function render(Branches $branches, ClientPanels $panels, BranchContext $context, NormalizeClient $normalize, StaffDirectory $staff): View
+    public function render(Branches $branches, ClientPanels $panels, BranchContext $context, NormalizeClient $normalize, StaffDirectory $staff, ToKnowNotes $toKnow): View
     {
         $person = $this->publicId !== null ? Person::withTrashed()->with(['convention', 'tags'])->where('public_id', $this->publicId)->first() : null;
         $allowed = fn (string $zone): array => array_keys(array_filter($panels->in($zone), fn (string $permission): bool => Gate::allows($permission)));
@@ -283,17 +294,18 @@ final class ClientForm extends Component
             'canMerge' => Gate::allows('clients.merge'),
             'main' => $allowed(ClientPanels::MAIN),
             'aside' => $allowed(ClientPanels::ASIDE),
-            'profile' => $person === null ? null : $this->profile($person, $context, $branches, $normalize, $staff),
+            'profile' => $person === null ? null : $this->profile($person, $context, $branches, $normalize, $staff, $toKnow),
+            'alerts' => $person === null || $person->trashed() ? [] : app(ClientAlerts::class)->for($person->id),
         ])->title($person !== null ? $person->fullName() : Translate::text('clients::clients.form.new'));
     }
 
     /**
      * Ce que la fiche montre en lecture : la formule et les gestes de l'en-tête, les notes « à
-     * savoir », le contact.
+     * savoir » (épinglées et rappels du jour), le contact.
      *
      * @return array<string, mixed>
      */
-    private function profile(Person $person, BranchContext $context, Branches $branches, NormalizeClient $normalize, StaffDirectory $staff): array
+    private function profile(Person $person, BranchContext $context, Branches $branches, NormalizeClient $normalize, StaffDirectory $staff, ToKnowNotes $toKnow): array
     {
         $branchId = $context->id();
         $locale = app()->getLocale();
@@ -301,7 +313,7 @@ final class ClientForm extends Component
         $check = ! $person->trashed() && app()->bound(ClientAccess::class) ? (app(ClientAccess::class)->for([$person->id], $branchId)[$person->id] ?? null) : null;
         $status = ListStatus::of($check);
         $canSell = Gate::allows('sales.sell') && $branchId !== null && ! $person->trashed();
-        $pinned = ClientNote::query()->where('person_id', $person->id)->pinned()->latest('pinned_at')->get();
+        $pinned = $toKnow->for($person->id);
         $names = $staff->names(array_values(array_filter($pinned->pluck('created_by')->all(), 'is_int')));
         $referrer = $person->referrer_id === null ? null : Person::withTrashed()->find($person->referrer_id);
         $date = fn (?CarbonImmutable $d, string $format): string => $d?->settings(['locale' => $locale])->isoFormat($format) ?? '';
@@ -313,11 +325,17 @@ final class ClientForm extends Component
             'sell' => $canSell ? route('sales.create', ['client' => $person->code]) : null,
             'since' => $date($person->created_at, 'MMMM YYYY'),
             'badge' => ClientDirectory::badge($person),
-            'pinned' => $pinned->map(fn (ClientNote $n): array => [
+            'pinned' => array_values($pinned->map(fn (ClientNote $n): array => [
                 'id' => $n->public_id,
                 'body' => $n->body,
-                'meta' => trim(($n->created_by !== null ? ($names[$n->created_by] ?? '') : '').' · '.$date($n->created_at, 'D MMM YYYY'), ' ·'),
-            ])->all(),
+                'reminder' => ! $n->isPinned(),
+                'meta' => implode(' · ', array_filter([
+                    $n->isPinned() ? Translate::text('clients::clients.profile.to_know') : Translate::text('clients::clients.profile.reminder', ['date' => $date($n->remind_on, 'D MMM')]),
+                    $n->audience !== NoteAudience::Team ? Translate::text('clients::clients.journal.for.'.$n->audience->value) : null,
+                    $n->created_by !== null ? ($names[$n->created_by] ?? null) : null,
+                    $n->isPinned() ? $date($n->created_at, 'D MMM YYYY') : null,
+                ])),
+            ])->all()),
             'phone' => Phone::display($person->phone, $prefix),
             'tel' => $person->phone === null ? null : 'tel:'.preg_replace('/[^\d+]/', '', $person->phone),
             'whatsapp' => WhatsApp::link($person->phone),
@@ -337,6 +355,14 @@ final class ClientForm extends Component
             'gender' => $person->gender === null ? null : Translate::text('clients::clients.genders.'.$person->gender->value),
             'offers' => $person->whatsapp_offers_at !== null,
         ];
+    }
+
+    /** Une note du bandeau, parmi celles que la personne connectée peut lire. */
+    private function toKnowNote(string $noteId): ClientNote
+    {
+        return ClientNote::query()->where('person_id', $this->person()->id)->where('public_id', $noteId)
+            ->visibleTo(NoteAudience::readable(), $this->actorId())
+            ->firstOrFail();
     }
 
     private function person(): Person

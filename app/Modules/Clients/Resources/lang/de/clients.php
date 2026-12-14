@@ -165,6 +165,8 @@ return [
         'note_required' => 'Schreiben Sie die Notiz (höchstens 1.000 Zeichen).',
         'too_many_pinned' => 'Es gibt bereits 3 „wichtige“ Notizen: Entfernen Sie zuerst eine.',
         'note_not_yours' => 'Nur der Verfasser kann diese Notiz löschen, am selben Tag. Sonst wenden Sie sich an die Leitung.',
+        'reminder_invalid' => 'Wählen Sie ein Erinnerungsdatum ab heute, innerhalb eines Jahres.',
+        'not_a_reminder' => 'Diese Notiz ist keine Erinnerung.',
     ],
     'home' => [
         'figure_new' => 'Neue Kunden',
@@ -554,6 +556,9 @@ return [
         'offers_no' => 'Hat keine Angebote per WhatsApp angefragt.',
         'close' => 'Schließen',
         'cancel' => 'Abbrechen',
+        'done' => 'Erledigt',
+        'reminder' => 'Erinnerung vom :date',
+        'reach' => 'Kunden erreichen',
     ],
     'journal' => [
         'title' => 'Verlauf',
@@ -586,6 +591,21 @@ return [
             'photo' => 'Foto gespeichert',
             'merged' => 'Doppeltes Profil :code (:name) hier zusammengeführt',
             'archived' => 'Profil archiviert',
+        ],
+        'audience_label' => 'Wer liest',
+        'remind' => 'Erinnerung',
+        'remind_label' => 'Datum der Erinnerung',
+        'reminder_on' => 'Erinnerung am :date',
+        'reminder_done' => 'Erinnerung erledigt',
+        'mark_done' => 'Als erledigt markieren',
+        'audiences' => [
+            'team' => 'Ganzes Team',
+            'coaches' => 'Trainer',
+            'management' => 'Leitung',
+        ],
+        'for' => [
+            'coaches' => 'Für Trainer',
+            'management' => 'Für die Leitung',
         ],
     ],
 ];

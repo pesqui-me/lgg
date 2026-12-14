@@ -97,17 +97,36 @@
     @error('photo')<x-ui.alert tone="danger">{{ $message }}</x-ui.alert>@enderror
     @error('firstName')@if (! $editing)<x-ui.alert tone="danger">{{ $message }}</x-ui.alert>@endif @enderror
 
+    {{-- Bandeaux des autres modules : reste à payer… --}}
+    @foreach ($alerts as $alert)
+        <div @class(['flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border px-4 py-3',
+            'border-warning bg-warning-soft' => $alert->tone === 'warning',
+            'border-danger bg-danger-soft' => $alert->tone === 'danger',
+            'border-line bg-info-soft' => ! in_array($alert->tone, ['warning', 'danger'], true)])>
+            <span @class(['flex size-8 shrink-0 items-center justify-center rounded-full', 'bg-warning text-ink-inverse' => $alert->tone === 'warning', 'bg-danger text-ink-inverse' => $alert->tone === 'danger', 'bg-info text-ink-inverse' => ! in_array($alert->tone, ['warning', 'danger'], true)]) aria-hidden="true"><x-ui.icon :name="$alert->icon" :size="16" /></span>
+            <div class="min-w-0 flex-1">
+                <p class="text-[15px] font-extrabold">{{ $alert->title }}</p>
+                @if ($alert->detail)<p class="text-[13px] text-ink-muted">{{ $alert->detail }}</p>@endif
+            </div>
+            @if ($alert->actionUrl)
+                <a href="{{ $alert->actionUrl }}" wire:navigate class="ng-press inline-flex h-10 items-center rounded-sm bg-chrome px-4 text-sm font-bold text-on-chrome hover:bg-[#3a3a37]">{{ $alert->actionLabel }}</a>
+            @endif
+        </div>
+    @endforeach
+
     {{-- À savoir : ce que toute l'équipe doit lire avant de parler au client. --}}
     @if ($profile['pinned'] !== [])
         <section aria-label="{{ $f('to_know') }}" class="grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]">
             @foreach ($profile['pinned'] as $pin)
                 <div wire:key="pin-{{ $pin['id'] }}" class="flex items-start gap-3 rounded-md border border-brand bg-brand-soft px-4 py-3">
-                    <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand" aria-hidden="true"><x-ui.icon name="pin" :size="16" /></span>
+                    <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand" aria-hidden="true"><x-ui.icon :name="$pin['reminder'] ? 'bell-ring' : 'pin'" :size="16" /></span>
                     <div class="min-w-0 flex-1">
                         <p class="text-[15px] font-bold whitespace-pre-line break-words">{{ $pin['body'] }}</p>
-                        <p class="mt-0.5 text-[12px] text-brand-ink">{{ $f('to_know') }}@if ($pin['meta'] !== '') · {{ $pin['meta'] }}@endif</p>
+                        <p class="mt-0.5 text-[12px] text-brand-ink">{{ $pin['meta'] }}</p>
                     </div>
-                    @if ($canManage && $live)
+                    @if ($live && $pin['reminder'])
+                        <button type="button" wire:click="done('{{ $pin['id'] }}')" class="ng-press inline-flex h-8 shrink-0 items-center gap-1 rounded-sm border border-brand bg-surface px-2.5 text-[13px] font-bold text-brand-ink hover:bg-brand hover:text-on-brand"><x-ui.icon name="check" :size="15" />{{ $f('done') }}</button>
+                    @elseif ($canManage && $live)
                         <button type="button" wire:click="unpin('{{ $pin['id'] }}')" class="ng-press flex size-8 shrink-0 items-center justify-center rounded-sm text-brand-ink hover:bg-surface" aria-label="{{ __('clients::clients.journal.unpin') }}" title="{{ __('clients::clients.journal.unpin') }}"><x-ui.icon name="x" :size="16" /></button>
                     @endif
                 </div>
@@ -136,7 +155,12 @@
                 </div>
                 @if ($profile['phone'] !== '')
                     <div class="mt-3 flex items-center gap-2">
-                        <a href="{{ $profile['tel'] }}" class="min-w-0 flex-1 truncate text-[19px] font-bold tabular-nums hover:underline">{{ $profile['phone'] }}</a>
+                        @if ($canManage)
+                            <a href="{{ $profile['tel'] }}" class="min-w-0 flex-1 truncate text-[19px] font-bold tabular-nums hover:underline">{{ $profile['phone'] }}</a>
+                        @else
+                            {{-- Le coach appelle ou écrit d'un toucher, sans voir les coordonnées complètes. --}}
+                            <span class="min-w-0 flex-1 text-sm text-ink-muted">{{ $f('reach') }}</span>
+                        @endif
                         @if ($profile['whatsapp'])
                             <a href="{{ $profile['whatsapp'] }}" target="_blank" rel="noopener" class="ng-press flex size-10 items-center justify-center rounded-sm border border-line-control hover:border-ink" aria-label="{{ $f('whatsapp') }}" title="{{ $f('whatsapp') }}"><x-ui.icon name="message-circle" :size="18" /></a>
                         @endif
@@ -144,12 +168,14 @@
                     </div>
                 @endif
                 <dl class="mt-3 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-[14px]">
+                    @if ($canManage)
                     <dt class="text-ink-muted">{{ __('clients::clients.fields.email') }}</dt>
                     <dd class="min-w-0 truncate">
                         @if ($person->email)<a href="mailto:{{ $person->email }}" title="{{ $person->email }}" class="hover:underline">{{ $person->email }}</a>
                         @elseif ($canManage && $live)<button type="button" x-on:click="edit = true" class="font-semibold text-brand-ink hover:underline">{{ $f('add') }}</button>
                         @else<span class="text-ink-muted">—</span>@endif
                     </dd>
+                    @endif
                     <dt class="text-ink-muted">{{ $f('birth_label') }}</dt>
                     <dd>{{ $profile['birth'] ?? '—' }}</dd>
                     <dt class="text-ink-muted">{{ $f('emergency_label') }}</dt>
@@ -160,14 +186,14 @@
                         @elseif ($canManage && $live)<button type="button" x-on:click="edit = true" class="font-semibold text-brand-ink hover:underline">{{ $f('add') }}</button>
                         @else<span class="text-ink-muted">—</span>@endif
                     </dd>
-                    @if ($profile['referrer'] || $profile['referrals'] > 0)
+                    @if ($canManage && ($profile['referrer'] || $profile['referrals'] > 0))
                         <dt class="text-ink-muted">{{ $f('referrer') }}</dt>
                         <dd>
                             @if ($profile['referrer'])<a href="{{ $profile['referrer']['url'] }}" wire:navigate class="font-semibold hover:underline">{{ $profile['referrer']['name'] }}</a>@else<span class="text-ink-muted">—</span>@endif
                             @if ($profile['referrals'] > 0)<span class="block text-[13px] text-ink-muted">{{ trans_choice('clients::clients.profile.referrals', $profile['referrals'], ['count' => $profile['referrals']]) }}</span>@endif
                         </dd>
                     @endif
-                    @if ($profile['source'])
+                    @if ($canManage && $profile['source'])
                         <dt class="text-ink-muted">{{ $f('source') }}</dt>
                         <dd>{{ $profile['source'] }}</dd>
                     @endif
@@ -188,7 +214,9 @@
                 @endforeach
             @endif
 
-            <p class="px-1 text-[13px] text-ink-muted">{{ $profile['offers'] ? $f('offers_yes') : $f('offers_no') }}</p>
+            @if ($canManage)
+                <p class="px-1 text-[13px] text-ink-muted">{{ $profile['offers'] ? $f('offers_yes') : $f('offers_no') }}</p>
+            @endif
         </aside>
 
         <div class="min-w-0 lg:col-start-1 {{ $live && $main !== [] ? 'lg:row-start-2' : 'lg:row-start-1' }}">

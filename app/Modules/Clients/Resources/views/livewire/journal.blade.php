@@ -24,15 +24,31 @@
                       @error('draft') aria-invalid="true" aria-describedby="journal-error" @enderror
                       class="w-full resize-y rounded-sm border border-line-control bg-surface px-3.5 py-2.5 text-base leading-snug placeholder:text-ink-muted aria-invalid:border-danger"></textarea>
             @error('draft')<p id="journal-error" role="alert" class="text-sm font-semibold text-danger">{{ $message }}</p>@enderror
+            @error('remindOn')<p role="alert" class="text-sm font-semibold text-danger">{{ $message }}</p>@enderror
             <div class="flex flex-wrap items-center gap-2">
                 @if ($canPin)
-                    <button type="button" x-on:click="pin = ! pin" x-bind:aria-pressed="pin ? 'true' : 'false'"
+                    <button type="button" x-on:click="pin = ! pin" x-bind:aria-pressed="pin ? 'true' : 'false'" title="{{ $j('pin_hint') }}"
                             class="ng-press inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold"
                             x-bind:class="pin ? 'border-brand bg-brand-soft text-brand-ink' : 'border-line-control bg-surface text-ink-muted hover:border-ink hover:text-ink'">
                         <x-ui.icon name="pin" :size="15" />{{ $j('pin') }}
                     </button>
-                    <span class="text-[12px] text-ink-muted" x-show="pin" x-cloak>{{ $j('pin_hint') }}</span>
                 @endif
+                {{-- Pour qui : un menu natif, lisible au clavier et au lecteur d'écran. --}}
+                <label class="relative inline-flex h-9 items-center rounded-full border border-line-control bg-surface pr-2 pl-3 text-[13px] font-semibold text-ink-muted focus-within:border-ink hover:border-ink">
+                    <x-ui.icon name="users" :size="15" class="mr-1.5" />
+                    <span class="sr-only">{{ $j('audience_label') }}</span>
+                    <select wire:model="audience" class="appearance-none bg-transparent pr-5 text-ink focus:outline-none">
+                        @foreach ($audiences as $a)
+                            <option value="{{ $a->value }}">{{ $j('audiences.'.$a->value) }}</option>
+                        @endforeach
+                    </select>
+                    <x-ui.icon name="chevron-down" :size="14" class="pointer-events-none absolute right-2" />
+                </label>
+                <label class="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-muted focus-within:border-ink hover:border-ink">
+                    <x-ui.icon name="bell" :size="15" />
+                    <span>{{ $j('remind') }}</span>
+                    <input type="date" wire:model="remindOn" min="{{ $minDate }}" class="w-[8.5rem] bg-transparent text-ink focus:outline-none" aria-label="{{ $j('remind_label') }}">
+                </label>
                 <button type="submit" class="ng-press ml-auto inline-flex h-9 items-center gap-1.5 rounded-sm bg-chrome px-3.5 text-sm font-bold text-on-chrome hover:bg-[#3a3a37]" wire:loading.attr="disabled" wire:target="addNote">
                     <x-ui.icon name="plus" :size="16" />{{ $j('add') }}
                 </button>
@@ -78,6 +94,10 @@
                     </span>
                     <span class="flex gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                         @if ($note && ! $archived)
+                            @if ($note->isReminder() && $note->done_at === null)
+                                <button type="button" wire:click="completeReminder('{{ $note->public_id }}')" class="ng-press flex size-9 items-center justify-center rounded-sm text-ink-muted hover:bg-surface hover:text-success"
+                                        aria-label="{{ $j('mark_done') }}" title="{{ $j('mark_done') }}"><x-ui.icon name="check" :size="16" /></button>
+                            @endif
                             @if ($canPin)
                                 <button type="button" wire:click="togglePin('{{ $note->public_id }}')" class="ng-press flex size-9 items-center justify-center rounded-sm text-ink-muted hover:bg-surface hover:text-brand-ink"
                                         aria-label="{{ $note->isPinned() ? $j('unpin') : $j('pin_it') }}" title="{{ $note->isPinned() ? $j('unpin') : $j('pin_it') }}"><x-ui.icon name="pin" :size="16" /></button>

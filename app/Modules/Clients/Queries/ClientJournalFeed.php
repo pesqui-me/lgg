@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Queries;
 
+use App\Modules\Clients\Enums\NoteAudience;
 use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Identity\Contracts\StaffDirectory;
@@ -56,8 +57,16 @@ final readonly class ClientJournalFeed
         /** @var list<array{entry: JournalEntry, note: ClientNote|null}> $items */
         $items = [];
         if (in_array($filter, [self::ALL, self::NOTES], true)) {
-            foreach (ClientNote::query()->where('person_id', $person->id)->latest('created_at')->latest('id')->limit($limit)->get() as $note) {
-                $items[] = ['entry' => new JournalEntry($note->created_at, self::NOTES, $note->isPinned() ? 'pin' : 'message-square', $note->body, $note->created_by), 'note' => $note];
+            $notes = ClientNote::query()->where('person_id', $person->id)
+                ->visibleTo(NoteAudience::readable(), $this->actorId())
+                ->latest('created_at')->latest('id')->limit($limit)->get();
+            foreach ($notes as $note) {
+                $icon = match (true) {
+                    $note->isPinned() => 'pin',
+                    $note->isReminder() => $note->done_at === null ? 'bell-ring' : 'bell',
+                    default => 'message-square',
+                };
+                $items[] = ['entry' => new JournalEntry($note->created_at, self::NOTES, $icon, $note->body, $note->created_by, detail: $this->noteDetail($note)), 'note' => $note];
             }
         }
         foreach ($this->journal->all() as $kind => $source) {
@@ -87,6 +96,30 @@ final readonly class ClientJournalFeed
             'detail' => $i['entry']->detail,
             'note' => $i['note'],
         ], $items);
+    }
+
+    /** Pour qui, et le rappel : « Pour les coachs · Rappel le 16 déc. ». */
+    private function noteDetail(ClientNote $note): ?string
+    {
+        $locale = app()->getLocale();
+        $parts = [];
+        if ($note->audience !== NoteAudience::Team) {
+            $parts[] = Translate::text('clients::clients.journal.for.'.$note->audience->value);
+        }
+        if ($note->remind_on !== null) {
+            $parts[] = $note->done_at !== null
+                ? Translate::text('clients::clients.journal.reminder_done')
+                : Translate::text('clients::clients.journal.reminder_on', ['date' => $note->remind_on->settings(['locale' => $locale])->isoFormat('ddd D MMM')]);
+        }
+
+        return $parts === [] ? null : implode(' · ', $parts);
+    }
+
+    private function actorId(): ?int
+    {
+        $id = auth()->id();
+
+        return is_int($id) ? $id : null;
     }
 
     /**

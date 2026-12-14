@@ -111,6 +111,7 @@ return [
         ],
         'unknown' => 'Code inconnu : :code',
         'no_photo' => 'Sans photo',
+        'to_know' => 'À savoir',
         'pre_registration' => 'Pré-inscription en ligne',
         'pre_registration_subtitle' => 'À reprendre à l\'accueil : formule et paiement',
         'facts' => [

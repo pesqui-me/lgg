@@ -38,6 +38,7 @@ return [
         'no_client' => '未找到客户。',
         'new_client' => '新建客户档案',
         'change_client' => '更换客户',
+        'to_know' => '须知',
         'offers' => '产品',
         'offer' => '产品',
         'no_offers' => '本门店暂无在售产品。',
@@ -130,5 +131,11 @@ return [
         'sell_to' => '向 :name 销售',
         'sale' => '销售 :reference',
         'keywords' => '销售, 收款, 收银, 会员, 续费',
+    ],
+    'alerts' => [
+        'due' => '待付款：:amount',
+        'one' => '销售 :reference（:date）',
+        'many' => '{1} 共 :count 笔销售|[2,*] 共 :count 笔销售',
+        'collect' => '收款',
     ],
 ];

@@ -6,6 +6,11 @@ return [
     'panel' => [
         'title' => '入场权益',
         'none' => '该客户没有入场权益。',
+        'current_title' => '当前套餐',
+        'none_current' => '暂无进行中的套餐。',
+        'progress' => '第 :done 天，共 :total 天',
+        'no_next' => '尚未预付下一期套餐。',
+        'past' => '{1} 过往套餐（:count）|[2,*] 过往套餐（:count）',
         'all_branches' => '所有门店',
         'period' => ':from 至 :to',
         'from' => '自 :from 起',

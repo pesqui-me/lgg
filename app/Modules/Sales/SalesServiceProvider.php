@@ -9,6 +9,7 @@ use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Modules\Sales\Events\SaleRefunded;
+use App\Modules\Sales\Journal\SalesAlerts;
 use App\Modules\Sales\Journal\SalesJournal;
 use App\Modules\Sales\Livewire\HomeHourly;
 use App\Modules\Sales\Livewire\HomeMyDay;
@@ -19,6 +20,7 @@ use App\Modules\Sales\Livewire\SaleShow;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\SaleCommands;
 use App\Modules\Sales\Queries\SalesFigures;
+use App\Support\Clients\ClientAlerts;
 use App\Support\Clients\ClientJournal;
 use App\Support\Commands\ClientCommand;
 use App\Support\Commands\CommandAction;
@@ -44,7 +46,7 @@ final class SalesServiceProvider extends ServiceProvider
         $this->app->scoped(BranchCodes::class);
     }
 
-    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientJournal $journal, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands): void
+    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientJournal $journal, ClientAlerts $alerts, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands): void
     {
         $navigation->add(new NavItem('sales', 'sales::sales.nav', 'sales.index', 'shopping-bag', ['sales.view'], order: 20, activeRoutes: 'sales.*'));
 
@@ -58,6 +60,8 @@ final class SalesServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'sales.show', class: SaleShow::class);
         // Sur la fiche, les ventes vivent dans le journal ; « Vendre » est dans l'en-tête.
         $journal->add('sales', SalesJournal::class, 'sales.view', 'shopping-bag');
+        // En tête de fiche : ce qui reste à payer.
+        $alerts->add(SalesAlerts::class, 'sales.view');
 
         Livewire::addComponent(name: 'sales.home-my-day', class: HomeMyDay::class);
         Livewire::addComponent(name: 'sales.home-hourly', class: HomeHourly::class);

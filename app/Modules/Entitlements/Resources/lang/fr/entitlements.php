@@ -6,6 +6,11 @@ return [
     'panel' => [
         'title' => 'Droits d\'accès',
         'none' => 'Aucun droit d\'accès pour ce client.',
+        'current_title' => 'Formule en cours',
+        'none_current' => 'Aucune formule en cours.',
+        'progress' => ':done jours sur :total',
+        'no_next' => 'Aucune formule déjà payée pour la suite.',
+        'past' => '{1} Formule passée (:count)|[2,*] Formules passées (:count)',
         'all_branches' => 'Toutes succursales',
         'period' => 'du :from au :to',
         'from' => 'à partir du :from',
