@@ -29,6 +29,8 @@ enum Permission: string
     case ClientsManage = 'clients.manage';
     case ClientsMerge = 'clients.merge';
     case ClientsConfigure = 'clients.configure';
+    /** Importer un fichier de clients et des photos en lot : direction seulement. */
+    case ClientsImport = 'clients.import';
     /** Lire les notes « pour les coachs » (blessure, programme) : coachs, gérant, direction. */
     case ClientsCoachNotes = 'clients.coach_notes';
     case EntitlementsView = 'entitlements.view';

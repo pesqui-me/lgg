@@ -59,8 +59,10 @@ final class ClientDirectory implements Clients
         if (preg_match('#/carte/([a-z2-9]{26})/?$#i', $value, $m) === 1) {
             return $this->follow(Person::withTrashed()->where('card_token', strtolower($m[1]))->first());
         }
+        // Code NOGYM, identifiant public, ou ancien code repris d'un autre logiciel (cartes nogymv2).
         $person = Person::withTrashed()
-            ->where(fn (Builder $q) => $q->where('code', mb_strtoupper($value))->orWhere('public_id', strtolower($value)))
+            ->where(fn (Builder $q) => $q->where('code', mb_strtoupper($value))->orWhere('public_id', strtolower($value))->orWhere('legacy_code', mb_strtoupper($value)))
+            ->orderByRaw('CASE WHEN legacy_code = ? THEN 1 ELSE 0 END', [mb_strtoupper($value)])
             ->first();
 
         return $this->follow($person);
@@ -120,6 +122,7 @@ final class ClientDirectory implements Clients
 
         return $query->where(function (Builder $q) use ($term, $like, $phoneKey): void {
             $q->where('code', mb_strtoupper($term))
+                ->orWhere('legacy_code', mb_strtoupper($term))
                 ->orWhereRaw("LOWER(CONCAT(first_name, ' ', last_name)) LIKE ?", [$like])
                 ->orWhereRaw("LOWER(CONCAT(last_name, ' ', first_name)) LIKE ?", [$like])
                 ->orWhereRaw('LOWER(email) LIKE ?', [$like]);

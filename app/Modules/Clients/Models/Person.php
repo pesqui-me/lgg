@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $public_id
  * @property string|null $code
  * @property string|null $card_token Lien de la carte sur téléphone (/carte/{jeton}), donné à la première carte
+ * @property string|null $legacy_code Code d'un ancien logiciel (nogymv2 : 13 chiffres), reconnu au scan
  * @property string $first_name
  * @property string $last_name
  * @property string|null $phone

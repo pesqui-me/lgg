@@ -22,6 +22,11 @@
                    class="h-full min-w-0 flex-1 bg-transparent text-base font-medium text-ink outline-none placeholder:text-ink-muted">
             <span wire:loading.delay wire:target="search" class="text-ink-muted"><x-ui.icon name="loader-circle" :size="18" class="animate-spin" /></span>
         </label>
+        @can('clients.import')
+            <x-ui.button variant="secondary" :href="route('settings.clients-import')" wire:navigate class="h-12" title="{{ __('clients::clients.import.title') }}">
+                <x-ui.icon name="upload" :size="20" /><span class="max-sm:sr-only">{{ $l('import') }}</span>
+            </x-ui.button>
+        @endcan
         @if ($canManage)
             <x-ui.button :href="route('clients.create')" wire:navigate class="h-12"><x-ui.icon name="plus" :size="20" />{{ $l('new') }}</x-ui.button>
         @endif
