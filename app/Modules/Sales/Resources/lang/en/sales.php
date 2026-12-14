@@ -125,4 +125,11 @@ return [
         'recent_more' => '{1} and :count more sale today|[2,*] and :count more sales today',
         'hour' => 'Hour',
     ],
+    'command' => [
+        'group' => 'Sales',
+        'new' => 'New sale',
+        'sell_to' => 'Sell to :name',
+        'sale' => 'Sale :reference',
+        'keywords' => 'sell, sale, cash, checkout, membership, renew',
+    ],
 ];

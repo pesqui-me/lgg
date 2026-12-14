@@ -70,4 +70,10 @@ return [
     'home' => [
         'figure_new' => '新客户',
     ],
+    'command' => [
+        'group' => '客户',
+        'new' => '新客户',
+        'new_named' => '新客户“:term”',
+        'keywords' => '客户, 会员, 注册, 添加, 新建',
+    ],
 ];

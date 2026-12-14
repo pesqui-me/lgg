@@ -27,6 +27,8 @@ use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Support\Branches\BranchContext;
+use App\Support\Commands\CommandAction;
+use App\Support\Commands\CommandRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Navigation\NavSection;
@@ -49,7 +51,7 @@ final class IdentityServiceProvider extends ServiceProvider
         $this->app->bind(StationMode::class, StationModeQuery::class);
     }
 
-    public function boot(NotificationCatalog $catalog, SettingsRegistry $settings, Navigation $navigation): void
+    public function boot(NotificationCatalog $catalog, SettingsRegistry $settings, Navigation $navigation, CommandRegistry $commands): void
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'identity');
@@ -90,6 +92,7 @@ final class IdentityServiceProvider extends ServiceProvider
         $settings->declare(new SettingDefinition('identity.station_lock_minutes', SettingType::Integer, 5, SettingScope::Branch, 1, 60));
 
         $navigation->add(new NavItem('stations', 'identity::station.admin.title', 'stations.index', 'monitor-smartphone', [Permission::IdentityManageStations->value, Permission::IdentityManageBranchStaff->value], NavSection::Settings, 15, description: 'identity::station.admin.nav_description'));
+        $commands->action(new CommandAction('account.show', 'identity::identity.command.account', 'account.show', 'user', keywords: 'identity::identity.command.account_keywords', order: 80));
 
         $catalog->declare(
             new EventDefinition('identity.staff_invited', StaffInvited::class, 'identity', defaultRules: [

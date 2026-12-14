@@ -94,6 +94,32 @@ caisse, etc.
   vente sur ce client. Un client déjà renouvelé d'avance n'y figure pas, ni une séance à l'unité.
 - **Les chiffres se rafraîchissent seuls** toutes les 1 à 2 minutes quand l'onglet est visible.
 
+## Barre de commande (module 0, 14 déc. 2026)
+
+Une seule barre, partout : **Ctrl K** (⌘ K sur Mac et iPad), le champ au centre de l'en-tête,
+la loupe sur téléphone, ou le grand champ de l'accueil du comptoir (taper une lettre l'ouvre
+avec cette lettre).
+
+- **On y tape ce qu'on a sous les yeux** : un nom, un téléphone, un code client, un numéro de
+  vente (« CAL-001282 », « cal 1282 » ou « 1282 » dans le club regardé). Les clients arrivent
+  avec leur statut d'accès dans ce club, en une ligne et en couleur : « actif, 12 jours »,
+  « actif, dernier jour », « en pause », « abonné à Fidjrossè », « commence le 20 déc. »,
+  « expiré le 30 nov. ».
+- **Le geste suit le résultat** : « Vendre à Awa » pour le premier client trouvé, « Nouveau
+  client « Kofi » » qui ouvre une fiche déjà remplie (le nom, ou le téléphone si l'on a tapé des
+  chiffres), puis les actions et les écrans qui correspondent (« relan » → Relances, sans
+  accents ni majuscules, chaque mot tapé commence un mot du libellé ou de ses mots-clés).
+- **Vide, elle propose** les gestes du métier (Nouvelle vente, Nouveau client, Relances) et les
+  écrans du menu.
+- **Rien que ce que la personne peut faire** : chaque ligne passe par les permissions ; un coach
+  cherche un client mais ne voit pas « Nouvelle vente ».
+- **Clavier d'abord** : ↑ ↓ pour choisir, Entrée pour ouvrir, Échap pour fermer ; **Ctrl Maj S**
+  nouvelle vente (sur un client trouvé : lui vendre), **Ctrl Maj E** nouveau client (Ctrl Maj N
+  est réservé par les navigateurs). **?** montre tous les raccourcis.
+- **Les modules s'y déclarent** au démarrage (`CommandRegistry` : gestes, gestes sur un client,
+  sources de recherche), comme pour le menu et les accueils ; le statut d'un client passe par le
+  contrat `ClientStatuses` que fournit le module des droits d'accès.
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

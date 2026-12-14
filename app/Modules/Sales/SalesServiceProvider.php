@@ -18,7 +18,11 @@ use App\Modules\Sales\Livewire\SaleDesk;
 use App\Modules\Sales\Livewire\SaleList;
 use App\Modules\Sales\Livewire\SaleShow;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\SaleCommands;
 use App\Modules\Sales\Queries\SalesFigures;
+use App\Support\Commands\ClientCommand;
+use App\Support\Commands\CommandAction;
+use App\Support\Commands\CommandRegistry;
 use App\Support\Home\HomeColumn;
 use App\Support\Home\HomeKind;
 use App\Support\Home\HomePanel;
@@ -40,7 +44,7 @@ final class SalesServiceProvider extends ServiceProvider
         $this->app->scoped(BranchCodes::class);
     }
 
-    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientPanels $panels, Navigation $navigation, HomeRegistry $home): void
+    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientPanels $panels, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands): void
     {
         $navigation->add(new NavItem('sales', 'sales::sales.nav', 'sales.index', 'shopping-bag', ['sales.view'], order: 20, activeRoutes: 'sales.*'));
 
@@ -64,6 +68,14 @@ final class SalesServiceProvider extends ServiceProvider
             new HomePanel('sales.recent', 'sales.home-recent', [HomeKind::Desk], HomeColumn::Main, 20, ['sales.view']),
         );
         $home->figures(SalesFigures::class);
+
+        // Barre de commande : une vente par son numéro, vendre (à un client trouvé ou non).
+        $commands->source(SaleCommands::class);
+        $commands->action(new CommandAction(
+            'sales.create', 'sales::sales.command.new', 'sales.create', 'shopping-bag',
+            abilities: ['sales.sell'], keywords: 'sales::sales.command.keywords', shortcut: 'mod+shift+s', order: 10, suggested: true,
+        ));
+        $commands->client(new ClientCommand('sales.sell', 'sales::sales.command.sell_to', 'sales.create', 'shopping-bag', abilities: ['sales.sell'], shortcut: 'mod+shift+s', order: 10));
 
         $registry->declare(
             // Remise maximale accordée à la caisse, en % du sous-total.

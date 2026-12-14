@@ -20,4 +20,8 @@ return [
         'last_owner' => 'Mindestens ein aktiver Inhaber muss bleiben.',
         'self' => 'Sie können Ihr eigenes Konto nicht sperren.',
     ],
+    'command' => [
+        'account' => 'Mein Konto',
+        'account_keywords' => 'Profil, Stationscode, Code, Passwort, Konto',
+    ],
 ];

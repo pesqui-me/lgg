@@ -15,6 +15,7 @@ use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Clients\Exceptions\PossibleDuplicates;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Support\ClientPanels;
+use App\Modules\Clients\Support\TypedClient;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
 use App\Support\I18n\Translate;
@@ -60,6 +61,8 @@ final class ClientForm extends Component
         if ($client === null) {
             abort_unless(Gate::allows('clients.manage'), 403);
             $this->homeBranchId = (string) ($context->id() ?? '');
+            $typed = request()->query('q');
+            $this->prefill(is_string($typed) ? $typed : '');
 
             return;
         }
@@ -207,5 +210,27 @@ final class ClientForm extends Component
         $id = auth()->id();
 
         return is_int($id) ? $id : null;
+    }
+
+    /**
+     * Ce qui a été tapé dans la barre de commande devient le point de départ de la fiche :
+     * un téléphone, ou un prénom suivi du nom.
+     */
+    private function prefill(string $typed): void
+    {
+        $typed = trim(mb_substr($typed, 0, 80));
+        if ($typed === '') {
+            return;
+        }
+
+        if (TypedClient::isPhone($typed)) {
+            $this->phone = $typed;
+
+            return;
+        }
+
+        $words = preg_split('/\s+/u', $typed, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $this->firstName = mb_convert_case((string) array_shift($words), MB_CASE_TITLE);
+        $this->lastName = implode(' ', $words);
     }
 }

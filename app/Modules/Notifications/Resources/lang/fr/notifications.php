@@ -89,4 +89,8 @@ return [
         'decide_none' => 'Rien n\'attend votre décision.',
         'decide_all' => 'Tout voir (:count)',
     ],
+    'command' => [
+        'inbox' => 'Mes notifications',
+        'keywords' => 'notifications, alertes, messages, cloche',
+    ],
 ];

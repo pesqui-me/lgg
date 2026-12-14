@@ -1,4 +1,4 @@
-<div class="grid gap-6">
+<div class="grid min-w-0 grid-cols-1 gap-6">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div class="min-w-0">
             @if ($backToAll)
@@ -24,17 +24,16 @@
     </div>
 
     @if ($canSearch)
-        {{-- Recherche d'un client (nom, téléphone, code) ; la barre de commande Ctrl+K arrive ensuite. --}}
-        <form method="GET" action="{{ route('clients.index') }}" role="search" class="relative">
-            <label for="home-search" class="sr-only">{{ __('shell::shell.home.search_label') }}</label>
-            <x-ui.icon name="search" :size="22" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" />
-            <input id="home-search" name="q" type="search" autocomplete="off" @if ($kind === \App\Support\Home\HomeKind::Desk) autofocus @endif
-                   placeholder="{{ __('shell::shell.home.search_placeholder') }}"
-                   class="h-14 w-full rounded-md border border-line-control bg-surface pl-12 pr-28 text-[17px] shadow-[0_1px_2px_rgba(0,0,0,.04)] placeholder:text-ink-muted focus:border-ink focus:outline-none focus:ring-2 focus:ring-focus/30">
-            <button type="submit" class="ng-press absolute right-2 top-1/2 h-10 -translate-y-1/2 rounded-sm bg-chrome px-4 text-sm font-semibold text-on-chrome hover:bg-[#3a3a37]">
-                {{ __('shell::shell.home.search_submit') }}
-            </button>
-        </form>
+        {{-- Grand champ de recherche du comptoir : ouvre la barre de commande (Ctrl+K), avec ce qui est tapé. --}}
+        <button type="button" x-data
+                x-on:click="$dispatch('ng-command')"
+                x-on:keydown="if ($event.key.length === 1 && ! $event.ctrlKey && ! $event.metaKey && ! $event.altKey) { $event.preventDefault(); $dispatch('ng-command', { term: $event.key }) }"
+                @if ($kind === \App\Support\Home\HomeKind::Desk) x-init="$el.focus({ preventScroll: true })" @endif
+                class="ng-press flex h-14 w-full min-w-0 items-center gap-3 rounded-md border border-line-control bg-surface pl-4 pr-2 text-left text-[17px] text-ink-muted shadow-[0_1px_2px_rgba(0,0,0,.04)] hover:border-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-focus/30">
+            <x-ui.icon name="search" :size="22" />
+            <span class="min-w-0 flex-1 truncate">{{ __('shell::shell.home.search_placeholder') }}</span>
+            @include('shell::partials.keys', ['keys' => ['mod', 'k'], 'class' => 'hidden sm:inline-flex'])
+        </button>
     @endif
 
     <div @class(['grid items-start gap-4', 'lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]' => $side !== []])>

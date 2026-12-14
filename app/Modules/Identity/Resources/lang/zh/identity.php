@@ -20,4 +20,8 @@ return [
         'last_owner' => '必须至少保留一名有效的所有者。',
         'self' => '您不能停用自己的账户。',
     ],
+    'command' => [
+        'account' => '我的账户',
+        'account_keywords' => '个人资料, 工位代码, 密码, 账户',
+    ],
 ];
