@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Crée une fiche client et lui donne son code (préfixe réglable + numéro sur 6 chiffres).
- * Refuse si une fiche ressemble déjà beaucoup, sauf confirmation explicite.
+ * Refuse si une fiche ressemble déjà beaucoup, sauf confirmation explicite, et refuse un
+ * parrain qui n'existe pas (ou plus : fiche fusionnée).
  */
 final readonly class RegisterClient
 {
@@ -31,6 +32,9 @@ final readonly class RegisterClient
         $data = $this->normalize->handle($input);
         if ($input->homeBranchId !== null && ! $this->branches->exists($input->homeBranchId)) {
             throw ClientRefused::because('unknown_branch');
+        }
+        if ($input->referrerId !== null && ! Person::query()->whereKey($input->referrerId)->whereNull('merged_into_id')->exists()) {
+            throw ClientRefused::because('unknown_referrer');
         }
 
         if (! $confirmedNotDuplicate) {

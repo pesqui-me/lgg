@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Models;
 
+use App\Modules\Clients\Enums\ClientSource;
 use App\Modules\Clients\Enums\Gender;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -23,6 +24,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $email
  * @property CarbonImmutable|null $birth_date
  * @property Gender|null $gender
+ * @property string|null $photo_path
+ * @property CarbonImmutable|null $photo_at
+ * @property string|null $emergency_name
+ * @property string|null $emergency_phone
+ * @property int|null $referrer_id
+ * @property ClientSource|null $source
  * @property int|null $home_branch_id
  * @property string|null $notes
  * @property int|null $merged_into_id
@@ -41,6 +48,7 @@ final class Person extends Model
     protected $fillable = [
         'code', 'first_name', 'last_name', 'phone', 'phone_key', 'email', 'birth_date', 'gender',
         'home_branch_id', 'notes', 'merged_into_id', 'created_by',
+        'emergency_name', 'emergency_phone', 'referrer_id', 'source',
     ];
 
     /**
@@ -61,6 +69,11 @@ final class Person extends Model
      */
     protected function casts(): array
     {
-        return ['birth_date' => 'immutable_date', 'gender' => Gender::class];
+        return [
+            'birth_date' => 'immutable_date',
+            'gender' => Gender::class,
+            'photo_at' => 'immutable_datetime',
+            'source' => ClientSource::class,
+        ];
     }
 }

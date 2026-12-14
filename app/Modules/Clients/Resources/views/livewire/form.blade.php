@@ -1,5 +1,23 @@
 <div class="grid max-w-3xl gap-6">
-    <div>
+    <div class="flex flex-wrap items-start gap-5" @if ($person) x-data="ngPhoto({ model: 'photo', after: 'savePhoto', initial: @js($photoUrl) })" x-on:ng-photo-changed.window="preview = $event.detail.url" @endif>
+        @if ($person)
+            <div class="relative shrink-0">
+                <img x-show="preview" :src="preview" alt="{{ __('clients::clients.photo.alt', ['name' => $person->fullName()]) }}" class="size-[104px] rounded-md object-cover" @if (! $photoUrl) x-cloak @endif>
+                <span x-show="!preview" class="flex size-[104px] flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-brand bg-warning-soft text-warning" @if ($photoUrl) x-cloak @endif>
+                    <span class="text-[34px] font-black leading-none ng-condensed" aria-hidden="true">{{ \App\Support\Ui\Initials::of($person->fullName()) }}</span>
+                    <span class="text-xs font-bold">{{ __('clients::clients.photo.none') }}</span>
+                </span>
+                @if ($canManage && ! $person->trashed())
+                    <button type="button" x-on:click="open('webcam')" class="ng-press absolute -bottom-2 -right-2 flex size-10 items-center justify-center rounded-full border border-line bg-surface shadow-float hover:bg-surface-sunken">
+                        <span class="sr-only" x-text="preview ? @js(__('clients::clients.photo.change')) : @js(__('clients::clients.photo.add'))"></span><x-ui.icon name="camera" :size="18" />
+                    </button>
+                @endif
+            </div>
+            @if ($canManage && ! $person->trashed())
+                @include('clients::partials.photo-dialog', ['title' => __('clients::clients.photo.title', ['name' => $person->fullName()])])
+            @endif
+        @endif
+        <div class="min-w-0 flex-1">
         <a href="{{ route('clients.index') }}" wire:navigate class="text-sm font-semibold text-ink-muted hover:text-brand-ink">← {{ __('clients::clients.list.title') }}</a>
         <div class="mt-2 flex flex-wrap items-center gap-3">
             <h1 class="text-[28px] font-bold leading-tight tracking-tight">{{ $person ? $person->fullName() : __('clients::clients.form.new') }}</h1>
@@ -12,7 +30,12 @@
         </div>
         @if ($person)
             <p class="mt-1 text-sm text-ink-muted">{{ __('clients::clients.form.since', ['date' => $person->created_at->format('d/m/Y')]) }}</p>
+            @if ($photoUrl && $canManage && ! $person->trashed())
+                <button type="button" wire:click="removePhoto" wire:confirm="{{ __('clients::clients.photo.remove_confirm') }}" class="mt-2 text-sm font-medium text-ink-muted hover:text-danger hover:underline">{{ __('clients::clients.photo.remove') }}</button>
+            @endif
+            @error('photo')<p class="mt-2 text-sm font-semibold text-danger">{{ $message }}</p>@enderror
         @endif
+        </div>
     </div>
 
     @if (session('clients.saved'))

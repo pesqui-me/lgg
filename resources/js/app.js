@@ -1,3 +1,5 @@
+import './photo';
+
 // Dernière action de la personne (clic, touche, défilement) : sert au verrouillage
 // automatique du poste d'accueil partagé. Les rafraîchissements automatiques n'en sont pas.
 let lastInput = Date.now();

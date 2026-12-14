@@ -110,6 +110,7 @@ return [
             'none' => '拒绝入场 · 没有会籍',
         ],
         'unknown' => '未知代码：:code',
+        'no_photo' => '无照片',
         'facts' => [
             'days_left' => '剩余天数',
             'ends' => '结束',

@@ -26,6 +26,42 @@ final class Phone
         return $digits === '' ? null : ($plus ? '+' : '').$digits;
     }
 
+    /**
+     * Ajoute l'indicatif réglé (« +229 ») à un numéro saisi sans indicatif.
+     * Un numéro qui commence par « + » ou « 00 » est gardé tel quel.
+     */
+    public static function withPrefix(?string $raw, string $prefix): ?string
+    {
+        $clean = self::clean($raw);
+        $prefixDigits = (string) preg_replace('/\D+/', '', $prefix);
+        if ($clean === null || str_starts_with($clean, '+') || $prefixDigits === '') {
+            return $clean;
+        }
+
+        return '+'.$prefixDigits.$clean;
+    }
+
+    /** « +2290197000001 » → « +229 01 97 00 00 01 » (indicatif réglé, puis paires de chiffres). */
+    public static function display(?string $clean, string $prefix = ''): string
+    {
+        if ($clean === null || $clean === '') {
+            return '';
+        }
+        // Les fiches anciennes gardent parfois des espaces ou des tirets : on ne garde que « + » et les chiffres.
+        $clean = (str_starts_with(ltrim($clean), '+') ? '+' : '').preg_replace('/\D+/', '', $clean);
+        $prefixDigits = (string) preg_replace('/\D+/', '', $prefix);
+        $head = '';
+        $rest = ltrim($clean, '+');
+        if (str_starts_with($clean, '+') && $prefixDigits !== '' && str_starts_with($rest, $prefixDigits)) {
+            $head = '+'.$prefixDigits.' ';
+            $rest = substr($rest, strlen($prefixDigits));
+        } elseif (str_starts_with($clean, '+')) {
+            $head = '+';
+        }
+
+        return $head.trim(chunk_split($rest, 2, ' '));
+    }
+
     public static function key(?string $raw): ?string
     {
         $digits = (string) preg_replace('/\D+/', '', (string) $raw);

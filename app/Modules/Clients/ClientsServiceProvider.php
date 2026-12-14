@@ -7,6 +7,7 @@ namespace App\Modules\Clients;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientList;
+use App\Modules\Clients\Livewire\ClientRegister;
 use App\Modules\Clients\Queries\ClientCommands;
 use App\Modules\Clients\Queries\ClientDirectory;
 use App\Modules\Clients\Queries\ClientFigures;
@@ -42,6 +43,7 @@ final class ClientsServiceProvider extends ServiceProvider
 
         Livewire::addComponent(name: 'clients.list', class: ClientList::class);
         Livewire::addComponent(name: 'clients.form', class: ClientForm::class);
+        Livewire::addComponent(name: 'clients.register', class: ClientRegister::class);
         $home->figures(ClientFigures::class);
 
         // Barre de commande : trouver un client, en créer un (la saisie devient son nom ou son téléphone).
@@ -55,5 +57,7 @@ final class ClientsServiceProvider extends ServiceProvider
 
         // Préfixe des codes clients (ex. « LG » → LG000123). Vide par défaut.
         $registry->declare(new SettingDefinition('clients.code_prefix', SettingType::String, ''));
+        // Indicatif ajouté aux numéros saisis sans « + » (ex. « +229 »). Vide par défaut.
+        $registry->declare(new SettingDefinition('clients.phone_prefix', SettingType::String, ''));
     }
 }

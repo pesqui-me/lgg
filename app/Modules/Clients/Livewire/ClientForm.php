@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Clients\Livewire;
 
 use App\Modules\Clients\Actions\ArchiveClient;
+use App\Modules\Clients\Actions\ChangeClientPhoto;
 use App\Modules\Clients\Actions\MergeClients;
 use App\Modules\Clients\Actions\RegisterClient;
+use App\Modules\Clients\Actions\RemoveClientPhoto;
 use App\Modules\Clients\Actions\RestoreClient;
 use App\Modules\Clients\Actions\UpdateClient;
 use App\Modules\Clients\Data\ClientInput;
@@ -15,6 +17,7 @@ use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Clients\Exceptions\PossibleDuplicates;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Support\ClientPanels;
+use App\Modules\Clients\Support\ClientPhoto;
 use App\Modules\Clients\Support\TypedClient;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
@@ -24,6 +27,8 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 /**
  * Fiche client : création (avec alerte doublon), modification, archivage et fusion d'un doublon.
@@ -31,6 +36,8 @@ use Livewire\Component;
 #[Layout('layouts::admin')]
 final class ClientForm extends Component
 {
+    use WithFileUploads;
+
     public ?string $publicId = null;
 
     public string $firstName = '';
@@ -53,6 +60,9 @@ final class ClientForm extends Component
     public array $duplicates = [];
 
     public string $mergeCode = '';
+
+    /** Nouvelle photo prise depuis la fiche, enregistrée aussitôt (savePhoto). */
+    public ?TemporaryUploadedFile $photo = null;
 
     public function mount(BranchContext $context, ?string $client = null): void
     {
@@ -101,6 +111,7 @@ final class ClientForm extends Component
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        $current = $this->publicId !== null ? $this->person() : null;
         $input = new ClientInput(
             $this->firstName,
             $this->lastName,
@@ -110,6 +121,11 @@ final class ClientForm extends Component
             Gender::tryFrom($this->gender),
             $this->homeBranchId === '' ? null : (int) $this->homeBranchId,
             $this->notes,
+            // Champs « plus tard » de l'inscription express : gardés tels quels ici.
+            emergencyName: $current?->emergency_name,
+            emergencyPhone: $current?->emergency_phone,
+            referrerId: $current?->referrer_id,
+            source: $current?->source,
         );
 
         try {
@@ -144,6 +160,34 @@ final class ClientForm extends Component
     public function createAnyway(RegisterClient $register, UpdateClient $update): void
     {
         $this->save($register, $update, true);
+    }
+
+    public function savePhoto(ChangeClientPhoto $photos): void
+    {
+        abort_unless(Gate::allows('clients.manage'), 403);
+        $this->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']]);
+        $file = $this->photo;
+        $this->photo = null;
+        if ($file === null) {
+            return;
+        }
+        try {
+            $photos->handle($this->person(), (string) file_get_contents($file->getRealPath()));
+        } catch (ClientRefused $e) {
+            $this->addError('photo', $e->getMessage());
+
+            return;
+        }
+        $this->dispatch('ng-photo-changed', url: ClientPhoto::url($this->person()));
+        session()->flash('clients.saved', Translate::text('clients::clients.photo.saved'));
+    }
+
+    public function removePhoto(RemoveClientPhoto $remove): void
+    {
+        abort_unless(Gate::allows('clients.manage'), 403);
+        $remove->handle($this->person());
+        $this->dispatch('ng-photo-changed', url: null);
+        session()->flash('clients.saved', Translate::text('clients::clients.photo.removed'));
     }
 
     public function archive(ArchiveClient $archive): void
@@ -192,6 +236,7 @@ final class ClientForm extends Component
 
         return view('clients::livewire.form', [
             'person' => $person,
+            'photoUrl' => $person !== null ? ClientPhoto::url($person) : null,
             'branches' => $branches->names(),
             'genders' => Gender::cases(),
             'canManage' => Gate::allows('clients.manage'),

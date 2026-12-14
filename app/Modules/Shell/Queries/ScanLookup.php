@@ -64,6 +64,7 @@ final readonly class ScanLookup
             $subtitle,
             $this->facts($check, $client),
             $this->actions($check, $client),
+            $client->photoUrl,
         );
     }
 

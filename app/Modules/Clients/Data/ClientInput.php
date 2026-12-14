@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Data;
 
+use App\Modules\Clients\Enums\ClientSource;
 use App\Modules\Clients\Enums\Gender;
 use Carbon\CarbonImmutable;
 
 /**
- * Ce qu'on saisit sur une fiche client.
+ * Ce qu'on saisit sur une fiche client. Seuls le nom et un contact sont obligatoires ;
+ * le reste se complète « plus tard », quand le client a le temps.
  */
 final readonly class ClientInput
 {
@@ -21,5 +23,9 @@ final readonly class ClientInput
         public ?Gender $gender = null,
         public ?int $homeBranchId = null,
         public ?string $notes = null,
+        public ?string $emergencyName = null,
+        public ?string $emergencyPhone = null,
+        public ?int $referrerId = null,
+        public ?ClientSource $source = null,
     ) {}
 }
