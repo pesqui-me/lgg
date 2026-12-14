@@ -75,7 +75,7 @@ final readonly class EndingRights
             );
 
             if (! $renewed) {
-                $rights[] = new EndingRight($entitlement->id, $entitlement->person_id, $entitlement->offer_name, $ends, (int) $today->diffInDays($ends, false));
+                $rights[] = new EndingRight($entitlement->id, $entitlement->person_id, $entitlement->offer_name, $ends, (int) $today->diffInDays($ends, false), $entitlement->offer_code);
             }
         }
 

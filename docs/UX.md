@@ -120,6 +120,30 @@ avec cette lettre).
   sources de recherche), comme pour le menu et les accueils ; le statut d'un client passe par le
   contrat `ClientStatuses` que fournit le module des droits d'accès.
 
+## Scan partout (module 0, 14 déc. 2026)
+
+Une carte passée à la **douchette** est reconnue sur tous les écrans : pas besoin de cliquer
+dans un champ. Le bouton orange **Scanner** de l'en-tête ouvre la **caméra** (code-barres ou
+QR code), avec la saisie du code à la main en secours. Choix techniques : ADR 0008.
+
+- **La fiche arrive en moins d'une seconde** :
+  - le verdict en couleur, avec un son différent selon le cas (deux notes claires, ou deux notes
+    graves) ;
+  - le client (initiales en attendant les photos du module Clients), son code et sa formule ;
+  - les jours restants, la fin, et depuis quand il est client.
+- **Un refus dit pourquoi** : « expiré depuis 3 jours », « en pause jusqu'au 17 déc. », « abonné à
+  Fidjrossè », « commence le 20 déc. », « aucun abonnement ».
+- **Un geste d'un clic** :
+  - « Renouveler · 17 500 FCFA » ouvre la caisse sur le client et la même formule, au prix du
+    club ;
+  - puis « Ouvrir la fiche » et « Vendre ».
+- **Code inconnu** : « Chercher » ouvre la barre de commande sur ce code, et « Créer le client »
+  ouvre une fiche vide.
+- **Au comptoir**, la fiche reste posée en haut de l'accueil, avec les deux scans d'avant
+  au-dessus (« il y a 12 s »). **Ailleurs**, elle flotte en haut à droite, ou en bas sur
+  téléphone, sans bloquer l'écran.
+- **Rien n'est enregistré** pour l'instant : les passages arriveront avec le module Accès.
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

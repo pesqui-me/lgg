@@ -72,6 +72,7 @@
      }"
      x-on:keydown.window="key($event)"
      x-on:ng-command.window="show($event.detail?.term ?? '')"
+     x-on:ng-scan.window="if (open) { hide(); $wire.$set('term', '') }"
      x-on:ng-shortcuts.window="hide(); help = true">
 
     {{-- La barre --}}

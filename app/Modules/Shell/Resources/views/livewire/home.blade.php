@@ -38,6 +38,10 @@
 
     <div @class(['grid items-start gap-4', 'lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]' => $side !== []])>
         <div class="grid min-w-0 gap-4">
+            @if ($canSearch && $kind === \App\Support\Home\HomeKind::Desk)
+                {{-- Au comptoir, la fiche du dernier scan est posée en haut de la page. --}}
+                <livewire:shell.scan inline key="home-scan" />
+            @endif
             @foreach ($main as $panel)
                 @livewire($panel->component, [], key('home-'.$panel->key))
             @endforeach

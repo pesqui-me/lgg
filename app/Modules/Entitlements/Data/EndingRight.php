@@ -18,5 +18,6 @@ final readonly class EndingRight
         public CarbonImmutable $endsOn,
         /** Jours avant la fin : 0 = dernier jour aujourd'hui, négatif = déjà fini. */
         public int $daysLeft,
+        public string $offerCode = '',
     ) {}
 }

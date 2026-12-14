@@ -95,7 +95,7 @@ final class ClientDirectory implements Clients
 
     public static function card(Person $person): ClientCard
     {
-        return new ClientCard($person->id, $person->public_id, (string) $person->code, $person->fullName(), $person->phone, $person->email, $person->home_branch_id);
+        return new ClientCard($person->id, $person->public_id, (string) $person->code, $person->fullName(), $person->phone, $person->email, $person->home_branch_id, $person->created_at);
     }
 
     private function follow(?Person $person): ?ClientCard

@@ -35,6 +35,10 @@ final class SaleDesk extends Component
     #[Url(as: 'client')]
     public string $clientRef = '';
 
+    /** Offre déjà choisie, par son code (« Renouveler » depuis un scan ou une relance). */
+    #[Url(as: 'offre')]
+    public string $offerCode = '';
+
     public ?int $personId = null;
 
     public string $clientSearch = '';
@@ -53,13 +57,22 @@ final class SaleDesk extends Component
 
     public string $error = '';
 
-    public function mount(Clients $clients, BranchContext $context, BranchClock $clock): void
+    public function mount(Clients $clients, Offers $offers, BranchContext $context, BranchClock $clock): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
         if ($this->clientRef !== '') {
             $this->personId = $clients->find($this->clientRef)?->id;
         }
-        $this->lines = [['offer' => '', 'startsOn' => $clock->today($context->id())]];
+        $offer = '';
+        $branchId = $context->id();
+        if ($this->offerCode !== '' && $branchId !== null) {
+            foreach ($offers->forBranch($branchId) as $summary) {
+                if ($summary->code === mb_strtoupper($this->offerCode)) {
+                    $offer = $summary->publicId;
+                }
+            }
+        }
+        $this->lines = [['offer' => $offer, 'startsOn' => $clock->today($branchId)]];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
 
