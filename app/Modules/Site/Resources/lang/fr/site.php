@@ -52,6 +52,7 @@ return [
         'title' => 'Votre commande',
         'paid' => 'Paiement confirmé',
         'thanks' => 'Merci :name !',
+        'thanks_plain' => 'Merci !',
         'code_label' => 'Votre code de commande',
         'next' => 'Présentez ce code à l\'accueil de :club pour activer votre accès.',
         'email_sent' => 'Un reçu a été envoyé à :email.',
@@ -89,7 +90,7 @@ return [
             'login_quote' => 'Citation de la page de connexion',
         ],
     ],
-    'orders' => ['nav' => 'Ventes en ligne', 'title' => 'Ventes en ligne', 'intro' => 'Les achats faits sur le site. Quand un client se présente avec son code, activez son accès ici : il est rattaché à sa fiche client avec son droit d\'accès.', 'search' => 'Rechercher', 'search_hint' => 'Code, nom, téléphone ou e-mail', 'filter' => 'Filtrer', 'filters' => ['paid' => 'À recevoir', 'handled' => 'Reçus', 'pending' => 'Non payés', 'all' => 'Toutes'], 'none' => 'Aucune vente en ligne ici.', 'status' => ['paid' => 'Payé', 'handled' => 'Client reçu', 'pending' => 'Non payé', 'activated' => 'Accès activé'], 'mark_handled' => 'Client reçu', 'activate' => 'Activer l\'accès', 'activation' => ['client' => 'Fiche du client', 'new' => 'Créer une fiche pour :name', 'lookalikes' => 'Ces fiches ont le même téléphone ou le même e-mail que la commande.', 'starts_on' => 'Début de l\'accès', 'confirm' => 'Activer', 'close' => 'Fermer']],
+    'orders' => ['erased' => 'Données du client effacées', 'nav' => 'Ventes en ligne', 'title' => 'Ventes en ligne', 'intro' => 'Les achats faits sur le site. Quand un client se présente avec son code, activez son accès ici : il est rattaché à sa fiche client avec son droit d\'accès.', 'search' => 'Rechercher', 'search_hint' => 'Code, nom, téléphone ou e-mail', 'filter' => 'Filtrer', 'filters' => ['paid' => 'À recevoir', 'handled' => 'Reçus', 'pending' => 'Non payés', 'all' => 'Toutes'], 'none' => 'Aucune vente en ligne ici.', 'status' => ['paid' => 'Payé', 'handled' => 'Client reçu', 'pending' => 'Non payé', 'activated' => 'Accès activé'], 'mark_handled' => 'Client reçu', 'activate' => 'Activer l\'accès', 'activation' => ['client' => 'Fiche du client', 'new' => 'Créer une fiche pour :name', 'lookalikes' => 'Ces fiches ont le même téléphone ou le même e-mail que la commande.', 'starts_on' => 'Début de l\'accès', 'confirm' => 'Activer', 'close' => 'Fermer']],
     'images' => [
         'title' => 'Images du site',
         'intro' => 'Chaque image est recadrée au centre aux proportions indiquées, puis allégée pour le téléphone et l\'ordinateur. Largeur minimale : :min pixels. Sans image, le site garde sa présentation sobre.',

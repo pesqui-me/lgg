@@ -52,6 +52,7 @@ return [
         'title' => 'Su pedido',
         'paid' => 'Pago confirmado',
         'thanks' => '¡Gracias, :name!',
+        'thanks_plain' => '¡Gracias!',
         'code_label' => 'Su código de pedido',
         'next' => 'Muestre este código en la recepción de :club para activar su acceso.',
         'email_sent' => 'Se envió un recibo a :email.',
@@ -89,7 +90,7 @@ return [
             'login_quote' => 'Cita de la página de inicio de sesión',
         ],
     ],
-    'orders' => ['nav' => 'Ventas en línea', 'title' => 'Ventas en línea', 'intro' => 'Las compras hechas en el sitio. Cuando un cliente muestre su código, active aquí su acceso: queda vinculado a su ficha de cliente con un derecho de acceso.', 'search' => 'Buscar', 'search_hint' => 'Código, nombre, teléfono o correo', 'filter' => 'Filtrar', 'filters' => ['paid' => 'Por recibir', 'handled' => 'Recibidos', 'pending' => 'Sin pagar', 'all' => 'Todas'], 'none' => 'No hay ventas en línea aquí.', 'status' => ['paid' => 'Pagado', 'handled' => 'Cliente recibido', 'pending' => 'Sin pagar', 'activated' => 'Acceso activado'], 'mark_handled' => 'Cliente recibido', 'activate' => 'Activar el acceso', 'activation' => ['client' => 'Ficha del cliente', 'new' => 'Crear una ficha para :name', 'lookalikes' => 'Estas fichas tienen el mismo teléfono o correo que el pedido.', 'starts_on' => 'Inicio del acceso', 'confirm' => 'Activar', 'close' => 'Cerrar']],
+    'orders' => ['erased' => 'Datos del cliente borrados', 'nav' => 'Ventas en línea', 'title' => 'Ventas en línea', 'intro' => 'Las compras hechas en el sitio. Cuando un cliente muestre su código, active aquí su acceso: queda vinculado a su ficha de cliente con un derecho de acceso.', 'search' => 'Buscar', 'search_hint' => 'Código, nombre, teléfono o correo', 'filter' => 'Filtrar', 'filters' => ['paid' => 'Por recibir', 'handled' => 'Recibidos', 'pending' => 'Sin pagar', 'all' => 'Todas'], 'none' => 'No hay ventas en línea aquí.', 'status' => ['paid' => 'Pagado', 'handled' => 'Cliente recibido', 'pending' => 'Sin pagar', 'activated' => 'Acceso activado'], 'mark_handled' => 'Cliente recibido', 'activate' => 'Activar el acceso', 'activation' => ['client' => 'Ficha del cliente', 'new' => 'Crear una ficha para :name', 'lookalikes' => 'Estas fichas tienen el mismo teléfono o correo que el pedido.', 'starts_on' => 'Inicio del acceso', 'confirm' => 'Activar', 'close' => 'Cerrar']],
     'images' => [
         'title' => 'Imágenes del sitio',
         'intro' => 'Cada imagen se recorta al centro con la proporción indicada y se aligera para móvil y ordenador. Ancho mínimo: :min píxeles. Sin imagen, el sitio mantiene su diseño sobrio.',

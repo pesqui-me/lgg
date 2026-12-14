@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Site;
 
+use App\Modules\Clients\Events\ClientErased;
 use App\Modules\Payments\Events\PaymentSucceeded;
 use App\Modules\Site\Contracts\Showcase;
 use App\Modules\Site\Http\SetSiteLocale;
+use App\Modules\Site\Listeners\ForgetOrdersOnErase;
 use App\Modules\Site\Listeners\MarkOrderPaidOnPayment;
 use App\Modules\Site\Livewire\ImageStudio;
 use App\Modules\Site\Livewire\OrderList;
@@ -58,5 +60,7 @@ final class SiteServiceProvider extends ServiceProvider
         Livewire::addPersistentMiddleware([SetSiteLocale::class]);
 
         Event::listen(PaymentSucceeded::class, MarkOrderPaidOnPayment::class);
+        // Un client efface ses données : ses coordonnées partent aussi de ses commandes en ligne.
+        Event::listen(ClientErased::class, ForgetOrdersOnErase::class);
     }
 }

@@ -408,7 +408,7 @@ CSV suffit, et rien n'est créé avant d'avoir vu ce qui va se passer (ADR 0011)
 - **Reprise de nogymv2** : exporter les clients en Excel, puis les photos nommées par code. Les
   pièces jointes (CNI, certificats) seront reprises avec la bascule réelle.
 
-## Accords datés, dossier complet et export (module 1, 14 déc. 2026)
+## Accords datés, dossier complet, export et effacement (module 1, 14 déc. 2026)
 
 nogymv2 notait l'accord WhatsApp une fois, sans date ni historique, et n'avait ni export ni copie
 des données pour le client.
@@ -431,8 +431,14 @@ des données pour le client.
   le fichier se réimporte tel quel, le code NOGYM devenant l'ancien code. Dates AAAA-MM-JJ, formule
   en cours, photo oui/non et les quatre accords. Envoyé par formulaire : la recherche ne passe pas
   dans l'adresse. Rien à exporter sur le filtre « Pré-inscriptions ».
-- **Effacement** des données d'un client (identité et photo effacées, ventes gardées) : PR
-  suivante.
+- **Effacement** à la demande du client (direction ; menu « … » de la fiche › « Effacer ses
+  données ») : une fenêtre montre ce qui part (nom, coordonnées, naissance, contact d'urgence,
+  photo, pièces jointes, notes, carte et ancien code, convention et étiquettes, coordonnées des
+  commandes en ligne et de leur paiement, motifs de pause) et ce qui reste (la fiche archivée sous
+  son code, ventes et paiements, abonnements passés, accords datés comme preuve). Refusé tant
+  qu'un abonnement court ou qu'il reste à payer : la fenêtre dit quoi régler. On confirme en
+  tapant le code du client. La fiche devient « Client effacé », avec un bandeau daté et signé ;
+  elle ne peut plus être remise en service. **Archiver n'efface rien.**
 
 ## Ordre des maquettes
 

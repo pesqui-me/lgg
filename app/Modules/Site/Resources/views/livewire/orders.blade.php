@@ -30,9 +30,10 @@
                     <li wire:key="order-{{ $order->public_id }}" class="grid gap-3 px-4 py-4 sm:grid-cols-[auto_1fr_auto] sm:items-center sm:px-6">
                         <span class="font-mono text-lg font-bold tracking-widest">{{ $order->code }}</span>
                         <div class="min-w-0">
-                            <p class="font-semibold">{{ $order->customer_name }} · <span class="font-normal">{{ $order->offer_name }}</span></p>
+                            {{-- Après l'effacement des données du client, nom et coordonnées sont vides. --}}
+                            <p class="font-semibold">{{ $order->customer_name !== '' ? $order->customer_name : __('site::site.orders.erased') }} · <span class="font-normal">{{ $order->offer_name }}</span></p>
                             <p class="text-sm text-ink-muted">
-                                {{ $order->customer_phone }} · {{ $order->customer_email }} · {{ $branchNames[$order->branch_id] ?? '' }} · {{ $order->created_at->setTimezone($timezones[$order->branch_id] ?? config('app.timezone'))->format('d/m/Y H:i') }}
+                                {{ implode(' · ', array_filter([$order->customer_phone, $order->customer_email, $branchNames[$order->branch_id] ?? '', $order->created_at->setTimezone($timezones[$order->branch_id] ?? config('app.timezone'))->format('d/m/Y H:i')])) }}
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-3 sm:justify-end">

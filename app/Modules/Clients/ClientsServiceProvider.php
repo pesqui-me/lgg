@@ -9,6 +9,7 @@ use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Livewire\ClientCardPanel;
 use App\Modules\Clients\Livewire\ClientConsentsPanel;
 use App\Modules\Clients\Livewire\ClientDocumentsPanel;
+use App\Modules\Clients\Livewire\ClientEraseDialog;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientGroupsPanel;
 use App\Modules\Clients\Livewire\ClientGroupsSettings;
@@ -30,6 +31,7 @@ use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Support\Clients\ClientAlerts;
+use App\Support\Clients\ClientErasure;
 use App\Support\Clients\ClientJournal;
 use App\Support\Commands\CommandAction;
 use App\Support\Commands\CommandRegistry;
@@ -48,6 +50,7 @@ final class ClientsServiceProvider extends ServiceProvider
         $this->app->singleton(ClientPanels::class);
         $this->app->singleton(ClientJournal::class);
         $this->app->singleton(ClientAlerts::class);
+        $this->app->singleton(ClientErasure::class);
     }
 
     public function boot(SettingsRegistry $registry, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands, ClientPanels $panels, ClientAlerts $alerts): void
@@ -75,6 +78,7 @@ final class ClientsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'clients.cards', class: MemberCardsPage::class);
         Livewire::addComponent(name: 'clients.import', class: ClientImportPage::class);
         Livewire::addComponent(name: 'clients.consents', class: ClientConsentsPanel::class);
+        Livewire::addComponent(name: 'clients.erase', class: ClientEraseDialog::class);
         // Fiche : documents (sous le contact), carte de membre, convention et étiquettes, puis les
         // accords, avant les panneaux des autres modules. Le coach ne voit ni les pièces d'identité,
         // ni la carte, ni les accords.

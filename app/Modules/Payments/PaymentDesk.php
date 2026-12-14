@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Payments;
 
+use App\Modules\Payments\Actions\ForgetPaymentCustomer;
 use App\Modules\Payments\Actions\StartPayment;
 use App\Modules\Payments\Contracts\Payments;
 use App\Modules\Payments\Data\NewPayment;
@@ -15,6 +16,7 @@ final readonly class PaymentDesk implements Payments
     public function __construct(
         private ProviderDirectory $providers,
         private StartPayment $start,
+        private ForgetPaymentCustomer $forget,
     ) {}
 
     public function isAvailable(string $currency): bool
@@ -32,5 +34,10 @@ final readonly class PaymentDesk implements Payments
     public function checkoutUrl(string $publicId): string
     {
         return route('payments.checkout', ['payment' => $publicId]);
+    }
+
+    public function forgetCustomer(string $publicId): void
+    {
+        $this->forget->handle($publicId);
     }
 }

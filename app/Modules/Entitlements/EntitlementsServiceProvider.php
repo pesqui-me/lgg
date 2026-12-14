@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Entitlements;
 
+use App\Modules\Clients\Events\ClientErased;
 use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Entitlements\Contracts\Entitlements;
+use App\Modules\Entitlements\Journal\EntitlementErasureCheck;
 use App\Modules\Entitlements\Journal\EntitlementJournal;
+use App\Modules\Entitlements\Listeners\ForgetPauseReasonsOnErase;
 use App\Modules\Entitlements\Listeners\MoveEntitlementsOnMerge;
 use App\Modules\Entitlements\Livewire\ClientEntitlements;
 use App\Modules\Entitlements\Livewire\HomeRenewals;
@@ -23,6 +26,7 @@ use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Support\Clients\ClientAccess;
+use App\Support\Clients\ClientErasure;
 use App\Support\Clients\ClientJournal;
 use App\Support\Clients\ClientSegments;
 use App\Support\Clients\ClientStatuses;
@@ -47,7 +51,7 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $this->app->bind(ClientSegments::class, EntitlementClientSegments::class);
     }
 
-    public function boot(SettingsRegistry $registry, ClientPanels $panels, ClientJournal $journal, HomeRegistry $home, CommandRegistry $commands): void
+    public function boot(SettingsRegistry $registry, ClientPanels $panels, ClientJournal $journal, ClientErasure $erasure, HomeRegistry $home, CommandRegistry $commands): void
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'entitlements');
@@ -73,5 +77,8 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $registry->declare(new SettingDefinition('entitlements.pause_max_days', SettingType::Integer, 30, SettingScope::Branch, 0, 365));
 
         Event::listen(ClientsMerged::class, MoveEntitlementsOnMerge::class);
+        // Effacement d'un client : refusé tant qu'un abonnement court ; ses motifs de pause partent.
+        $erasure->add(EntitlementErasureCheck::class);
+        Event::listen(ClientErased::class, ForgetPauseReasonsOnErase::class);
     }
 }

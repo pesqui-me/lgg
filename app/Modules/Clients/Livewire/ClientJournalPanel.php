@@ -13,6 +13,7 @@ use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Queries\ClientJournalFeed;
+use App\Modules\Clients\Support\ClientToday;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
 use Carbon\CarbonImmutable;
@@ -172,9 +173,10 @@ final class ClientJournalPanel extends Component
             ->firstOrFail();
     }
 
+    /** En vue « toutes les succursales », l'heure de la première succursale (comme l'accueil). */
     private function timezone(?int $branchId, Branches $branches): string
     {
-        return ($branchId === null ? null : $branches->timezone($branchId)) ?? (string) config('app.timezone');
+        return ($branchId === null ? null : $branches->timezone($branchId)) ?? app(ClientToday::class)->zone();
     }
 
     private function actorId(): ?int

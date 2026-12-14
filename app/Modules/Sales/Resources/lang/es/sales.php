@@ -138,4 +138,7 @@ return [
         'many' => '{1} En :count venta|[2,*] En :count ventas',
         'collect' => 'Cobrar',
     ],
+    'erase' => [
+        'due' => 'Importe pendiente: :amount, cobrarlo primero.',
+    ],
 ];

@@ -52,6 +52,7 @@ return [
         'title' => 'Ihre Bestellung',
         'paid' => 'Zahlung bestätigt',
         'thanks' => 'Danke, :name!',
+        'thanks_plain' => 'Danke!',
         'code_label' => 'Ihr Bestellcode',
         'next' => 'Zeigen Sie diesen Code am Empfang von :club, um Ihren Zugang zu aktivieren.',
         'email_sent' => 'Eine Quittung wurde an :email gesendet.',
@@ -89,7 +90,7 @@ return [
             'login_quote' => 'Zitat auf der Anmeldeseite',
         ],
     ],
-    'orders' => ['nav' => 'Online-Verkäufe', 'title' => 'Online-Verkäufe', 'intro' => 'Käufe über die Website. Wenn ein Kunde seinen Code zeigt, aktivieren Sie hier seinen Zugang: Er wird mit seiner Kundenkarte und einem Zugangsrecht verknüpft.', 'search' => 'Suchen', 'search_hint' => 'Code, Name, Telefon oder E-Mail', 'filter' => 'Filtern', 'filters' => ['paid' => 'Zu empfangen', 'handled' => 'Empfangen', 'pending' => 'Unbezahlt', 'all' => 'Alle'], 'none' => 'Hier keine Online-Verkäufe.', 'status' => ['paid' => 'Bezahlt', 'handled' => 'Kunde empfangen', 'pending' => 'Unbezahlt', 'activated' => 'Zugang aktiviert'], 'mark_handled' => 'Kunde empfangen', 'activate' => 'Zugang aktivieren', 'activation' => ['client' => 'Kundenkarte', 'new' => 'Kundenkarte für :name anlegen', 'lookalikes' => 'Diese Karten haben dieselbe Telefonnummer oder E-Mail wie die Bestellung.', 'starts_on' => 'Beginn des Zugangs', 'confirm' => 'Aktivieren', 'close' => 'Schließen']],
+    'orders' => ['erased' => 'Kundendaten gelöscht', 'nav' => 'Online-Verkäufe', 'title' => 'Online-Verkäufe', 'intro' => 'Käufe über die Website. Wenn ein Kunde seinen Code zeigt, aktivieren Sie hier seinen Zugang: Er wird mit seiner Kundenkarte und einem Zugangsrecht verknüpft.', 'search' => 'Suchen', 'search_hint' => 'Code, Name, Telefon oder E-Mail', 'filter' => 'Filtern', 'filters' => ['paid' => 'Zu empfangen', 'handled' => 'Empfangen', 'pending' => 'Unbezahlt', 'all' => 'Alle'], 'none' => 'Hier keine Online-Verkäufe.', 'status' => ['paid' => 'Bezahlt', 'handled' => 'Kunde empfangen', 'pending' => 'Unbezahlt', 'activated' => 'Zugang aktiviert'], 'mark_handled' => 'Kunde empfangen', 'activate' => 'Zugang aktivieren', 'activation' => ['client' => 'Kundenkarte', 'new' => 'Kundenkarte für :name anlegen', 'lookalikes' => 'Diese Karten haben dieselbe Telefonnummer oder E-Mail wie die Bestellung.', 'starts_on' => 'Beginn des Zugangs', 'confirm' => 'Aktivieren', 'close' => 'Schließen']],
     'images' => [
         'title' => 'Bilder der Website',
         'intro' => 'Jedes Bild wird mittig auf das angegebene Format zugeschnitten und für Handy und Computer verkleinert. Mindestbreite: :min Pixel. Ohne Bild bleibt die Website schlicht.',

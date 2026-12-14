@@ -33,6 +33,8 @@ enum Permission: string
     case ClientsImport = 'clients.import';
     /** Exporter la liste des clients, et le dossier complet d'un client : direction seulement. */
     case ClientsExport = 'clients.export';
+    /** Effacer les données personnelles d'un client qui le demande (irréversible) : direction seulement. */
+    case ClientsErase = 'clients.erase';
     /** Lire les notes « pour les coachs » (blessure, programme) : coachs, gérant, direction. */
     case ClientsCoachNotes = 'clients.coach_notes';
     case EntitlementsView = 'entitlements.view';

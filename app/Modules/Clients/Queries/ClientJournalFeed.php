@@ -126,7 +126,7 @@ final readonly class ClientJournalFeed
     }
 
     /**
-     * La vie de la fiche elle-même : création, photo, fiches fusionnées ici.
+     * La vie de la fiche elle-même : création, photo, fiches fusionnées ici, archivage, effacement.
      *
      * @return list<JournalEntry>
      */
@@ -145,8 +145,14 @@ final readonly class ClientJournalFeed
                 $entries[] = new JournalEntry($merged->deleted_at, self::RECORD, 'users', $t('merged', ['name' => $merged->fullName(), 'code' => (string) $merged->code]));
             }
         }
-        if ($person->deleted_at !== null && $person->merged_into_id === null) {
+        // Une fiche effacée est archivée du même geste : une seule ligne, « Données effacées ».
+        $archivedByErasure = $person->erased_at !== null && $person->deleted_at !== null
+            && abs($person->deleted_at->diffInSeconds($person->erased_at)) <= 5;
+        if ($person->deleted_at !== null && $person->merged_into_id === null && ! $archivedByErasure) {
             $entries[] = new JournalEntry($person->deleted_at, self::RECORD, 'archive', $t('archived'));
+        }
+        if ($person->erased_at !== null) {
+            $entries[] = new JournalEntry($person->erased_at, self::RECORD, 'eraser', $t('erased'), $person->erased_by);
         }
         // Les pièces jointes, pour qui gère les clients (le coach ne les voit pas). Placées avant
         // la fiche : à la même seconde, l'ajout passe au-dessus de la création.

@@ -138,4 +138,7 @@ return [
         'many' => '{1} 共 :count 笔销售|[2,*] 共 :count 笔销售',
         'collect' => '收款',
     ],
+    'erase' => [
+        'due' => '未付金额：:amount，请先收款。',
+    ],
 ];
