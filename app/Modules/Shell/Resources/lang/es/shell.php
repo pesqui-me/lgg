@@ -138,4 +138,15 @@ return [
             'submit' => 'Confirmar',
         ],
     ],
+    'app' => [
+        'description' => 'Gestión del club: recepción, escaneo, ventas y clientes.',
+        'install' => 'Instalar la aplicación',
+        'ios_before' => 'Toque Compartir',
+        'ios_after' => 'y luego «Añadir a pantalla de inicio».',
+        'offline' => [
+            'title' => 'Sin conexión',
+            'text' => 'El dispositivo ya no está conectado a internet. La página se recargará sola en cuanto vuelva la red.',
+            'retry' => 'Reintentar',
+        ],
+    ],
 ];

@@ -138,4 +138,15 @@ return [
             'submit' => 'Valider',
         ],
     ],
+    'app' => [
+        'description' => 'La gestion du club : accueil, scan, ventes et clients.',
+        'install' => 'Installer l\'application',
+        'ios_before' => 'Touchez Partager',
+        'ios_after' => 'puis « Sur l\'écran d\'accueil ».',
+        'offline' => [
+            'title' => 'Pas de connexion',
+            'text' => 'L\'appareil n\'est plus connecté à internet. La page se rechargera toute seule dès le retour du réseau.',
+            'retry' => 'Réessayer',
+        ],
+    ],
 ];

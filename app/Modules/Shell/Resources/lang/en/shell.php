@@ -138,4 +138,15 @@ return [
             'submit' => 'Confirm',
         ],
     ],
+    'app' => [
+        'description' => 'Club management: front desk, scanning, sales and clients.',
+        'install' => 'Install the app',
+        'ios_before' => 'Tap Share',
+        'ios_after' => 'then “Add to Home Screen”.',
+        'offline' => [
+            'title' => 'No connection',
+            'text' => 'This device is no longer connected to the internet. The page will reload by itself as soon as the network is back.',
+            'retry' => 'Try again',
+        ],
+    ],
 ];

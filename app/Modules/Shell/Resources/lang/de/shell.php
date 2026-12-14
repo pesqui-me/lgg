@@ -138,4 +138,15 @@ return [
             'submit' => 'Bestätigen',
         ],
     ],
+    'app' => [
+        'description' => 'Clubverwaltung: Empfang, Scannen, Verkäufe und Kunden.',
+        'install' => 'App installieren',
+        'ios_before' => 'Tippen Sie auf Teilen',
+        'ios_after' => 'und dann auf „Zum Home-Bildschirm“.',
+        'offline' => [
+            'title' => 'Keine Verbindung',
+            'text' => 'Das Gerät ist nicht mehr mit dem Internet verbunden. Die Seite lädt automatisch neu, sobald das Netz zurück ist.',
+            'retry' => 'Erneut versuchen',
+        ],
+    ],
 ];

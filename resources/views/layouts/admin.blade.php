@@ -12,6 +12,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ isset($title) ? $title.' · ' : '' }}{{ $brand->name }}</title>
     <style>{!! $brand->css() !!}</style>
+    @include('shell::partials.app-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
@@ -65,6 +66,18 @@
             </ul>
 
             <div class="mt-auto grid gap-2.5">
+                {{-- Installer l'application : proposé seulement quand le navigateur le permet (ou sur iPhone/iPad). --}}
+                <div x-data="{ state: window.ngInstallState ? window.ngInstallState() : 'none', help: false }"
+                     x-on:ng-installable.window="state = window.ngInstallState()"
+                     x-cloak x-show="state === 'prompt' || state === 'ios'">
+                    <button type="button" x-on:click="state === 'ios' ? (help = ! help) : window.ngInstall()" x-bind:aria-expanded="state === 'ios' ? help : null"
+                            class="ng-press flex h-11 w-full items-center gap-3 rounded-sm px-3 text-[15px] font-semibold text-on-chrome-muted hover:bg-on-chrome/8 hover:text-on-chrome">
+                        <x-ui.icon name="download" />{{ __('shell::shell.app.install') }}
+                    </button>
+                    <p x-show="help" x-transition.opacity.duration.100ms class="mx-1 mt-1 rounded-sm bg-on-chrome/8 p-3 text-sm text-on-chrome">
+                        {{ __('shell::shell.app.ios_before') }} <x-ui.icon name="share" :size="16" class="inline align-[-2px]" /> {{ __('shell::shell.app.ios_after') }}
+                    </p>
+                </div>
                 @if ($settingsEntries !== [])
                     <a href="{{ route('settings.index') }}" @if ($shell->settingsActive()) aria-current="page" @endif
                        @class([
