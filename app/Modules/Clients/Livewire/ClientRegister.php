@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Livewire;
 
+use App\Modules\Clients\Actions\AssignConvention;
 use App\Modules\Clients\Actions\ChangeClientPhoto;
 use App\Modules\Clients\Actions\ClaimPreRegistration;
 use App\Modules\Clients\Actions\NormalizeClient;
 use App\Modules\Clients\Actions\RegisterClient;
+use App\Modules\Clients\Actions\SetClientTags;
 use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Enums\ClientSource;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Clients\Exceptions\PossibleDuplicates;
+use App\Modules\Clients\Models\Convention;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Models\PreRegistration;
 use App\Modules\Clients\Queries\ClientDirectory;
+use App\Modules\Clients\Queries\ClientGroups;
 use App\Modules\Clients\Queries\DuplicateFinder;
 use App\Modules\Clients\Queries\PendingPreRegistrations;
 use App\Modules\Clients\Support\ClientPhoto;
@@ -65,6 +69,14 @@ final class ClientRegister extends Component
     public string $referrerSearch = '';
 
     public string $source = '';
+
+    /** Convention choisie (identifiant public), et le matricule si elle en demande un. */
+    public string $conventionId = '';
+
+    public string $conventionRef = '';
+
+    /** @var list<int> étiquettes choisies */
+    public array $tagIds = [];
 
     /** Photo prise et recadrée au poste, en attente de la création de la fiche. */
     public ?TemporaryUploadedFile $photo = null;
@@ -141,6 +153,13 @@ final class ClientRegister extends Component
         $this->referrerId = null;
     }
 
+    public function toggleTag(int $id): void
+    {
+        $this->tagIds = in_array($id, $this->tagIds, true)
+            ? array_values(array_diff($this->tagIds, [$id]))
+            : [...$this->tagIds, $id];
+    }
+
     public function forgetPhoto(): void
     {
         $this->photo = null;
@@ -157,8 +176,9 @@ final class ClientRegister extends Component
         $this->register($register, $photos, $finder, $context, $pending, $claim, sell: true);
     }
 
-    public function render(DuplicateFinder $finder, NormalizeClient $normalize, Settings $settings, PendingPreRegistrations $pending): View
+    public function render(DuplicateFinder $finder, NormalizeClient $normalize, Settings $settings, PendingPreRegistrations $pending, ClientGroups $groups): View
     {
+        $conventions = $groups->conventions();
         $prefix = $normalize->prefix();
         $typedPhone = Phone::withPrefix($this->phone, $prefix);
         $current = $this->preCode === null ? null : $pending->byCode($this->preCode);
@@ -180,6 +200,9 @@ final class ClientRegister extends Component
             'phoneMatch' => $phoneMatch === null ? null : ['code' => $phoneMatch->code, 'name' => $phoneMatch->fullName(), 'since' => $this->since($phoneMatch)],
             'waiting' => $this->preCode === null ? $this->waiting($pending) : [],
             'waitingCount' => $this->preCode === null ? $pending->count() : 0,
+            'conventions' => $conventions,
+            'chosenConvention' => $conventions->firstWhere('public_id', $this->conventionId),
+            'tags' => $groups->tags(),
         ])->title(Translate::text('clients::clients.register.title'));
     }
 
@@ -196,6 +219,9 @@ final class ClientRegister extends Component
             'emergencyPhone' => ['nullable', 'string', 'max:32'],
             'source' => ['nullable', 'in:'.implode(',', array_column(ClientSource::cases(), 'value'))],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+            'conventionRef' => ['nullable', 'string', 'max:40'],
+            'tagIds' => ['array'],
+            'tagIds.*' => ['integer'],
         ], [
             'phone.required_without' => Translate::text('clients::clients.errors.contact_required'),
         ]);
@@ -241,6 +267,7 @@ final class ClientRegister extends Component
         if ($pre !== null) {
             $claim->handle($pre, $person->refresh(), $this->usePrePhoto);
         }
+        $this->applyGroups($person);
         session()->flash('clients.saved', $message);
 
         $this->redirect($sell && Route::has('sales.create') && Gate::allows('sales.sell')
@@ -306,6 +333,18 @@ final class ClientRegister extends Component
             ->orderBy('last_name')->limit(5)->get()
             ->map(fn (Person $p): array => ['id' => $p->id, 'name' => $p->fullName(), 'code' => (string) $p->code, 'photoUrl' => ClientPhoto::url($p)])
             ->all());
+    }
+
+    /** Convention et étiquettes choisies à l'inscription (une convention terminée est ignorée). */
+    private function applyGroups(Person $person): void
+    {
+        $convention = $this->conventionId === '' ? null : Convention::query()->active()->where('public_id', $this->conventionId)->first();
+        if ($convention !== null) {
+            app(AssignConvention::class)->handle($person, $convention, $convention->asks_reference ? $this->conventionRef : null);
+        }
+        if ($this->tagIds !== []) {
+            app(SetClientTags::class)->handle($person, $this->tagIds, $this->actorId());
+        }
     }
 
     /**

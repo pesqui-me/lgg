@@ -68,6 +68,8 @@ final readonly class ScanLookup
             $this->facts($check, $client),
             $this->actions($check, $client),
             $client->photoUrl,
+            $client->convention?->name,
+            $client->convention?->color,
         );
     }
 

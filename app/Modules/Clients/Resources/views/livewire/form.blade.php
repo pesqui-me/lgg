@@ -23,6 +23,9 @@
             <h1 class="text-[28px] font-bold leading-tight tracking-tight">{{ $person ? $person->fullName() : __('clients::clients.form.new') }}</h1>
             @if ($person)
                 <x-ui.badge tone="brand"><span class="font-mono tracking-wider">{{ $person->code }}</span></x-ui.badge>
+                @if ($person->convention && ! $person->convention->isArchived())
+                    <x-ui.partner :label="$person->convention->name->in()" :color="$person->convention->color" />
+                @endif
                 @if ($person->trashed())
                     <x-ui.badge tone="warning">{{ __('clients::clients.form.archived_badge') }}</x-ui.badge>
                 @endif

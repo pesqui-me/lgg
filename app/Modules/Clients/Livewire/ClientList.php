@@ -47,7 +47,7 @@ final class ClientList extends Component
     public function render(Branches $branches): View
     {
         $query = $this->showArchived ? Person::onlyTrashed()->whereNull('merged_into_id') : Person::query();
-        $clients = ClientDirectory::filter($query, $this->search)
+        $clients = ClientDirectory::filter($query->with('convention'), $this->search)
             ->orderByDesc('id')
             ->paginate(25);
 

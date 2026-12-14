@@ -109,11 +109,16 @@
                 </div>
             @endforeach
 
-            <div x-data="{ more: { email: @js($email !== ''), birth: @js($birthDate !== ''), emergency: @js($emergencyName !== '' || $emergencyPhone !== ''), referrer: @js($referrerId !== null), source: @js($source !== '') } }" class="grid gap-3.5">
+            @php
+                $later = ['email' => 'mail', 'birth' => 'cake', 'emergency' => 'heart-pulse', 'referrer' => 'users', 'source' => 'megaphone'];
+                if ($conventions->isNotEmpty()) { $later['convention'] = 'shield'; }
+                if ($tags->isNotEmpty()) { $later['tags'] = 'tag'; }
+            @endphp
+            <div x-data="{ more: { email: @js($email !== ''), birth: @js($birthDate !== ''), emergency: @js($emergencyName !== '' || $emergencyPhone !== ''), referrer: @js($referrerId !== null), source: @js($source !== ''), convention: @js($conventionId !== ''), tags: @js($tagIds !== []) } }" class="grid gap-3.5">
                 <div>
                     <p class="mb-2 text-[13px] font-bold">{{ $r('later') }}</p>
                     <div class="flex flex-wrap gap-2">
-                        @foreach (['email' => 'mail', 'birth' => 'cake', 'emergency' => 'heart-pulse', 'referrer' => 'users', 'source' => 'megaphone'] as $key => $icon)
+                        @foreach ($later as $key => $icon)
                             <button type="button" x-show="!more.{{ $key }}" x-on:click="more.{{ $key }} = true; $nextTick(() => $refs.{{ $key }}?.focus())"
                                     class="ng-press inline-flex h-10 items-center gap-1.5 rounded-full border border-dashed border-line-control bg-surface px-3.5 text-sm font-semibold hover:bg-surface-sunken">
                                 <x-ui.icon name="plus" :size="16" />{{ $r('more.'.$key) }}
@@ -180,6 +185,43 @@
                             @endforeach
                         </select>
                     </div>
+                    @if ($conventions->isNotEmpty())
+                        <div x-show="more.convention" x-cloak class="grid gap-2 sm:col-span-2">
+                            <p id="r-conv-label" class="text-[13px] font-bold">{{ __('clients::clients.groups.convention') }}</p>
+                            <div role="radiogroup" aria-labelledby="r-conv-label" class="flex flex-wrap gap-2">
+                                <button type="button" role="radio" x-ref="convention" aria-checked="{{ $conventionId === '' ? 'true' : 'false' }}" wire:click="$set('conventionId', '')"
+                                        class="ng-press inline-flex h-10 items-center rounded-full border px-3.5 text-[15px] font-semibold {{ $conventionId === '' ? 'border-ink bg-ink text-ink-inverse' : 'border-line-control bg-surface hover:bg-surface-sunken' }}">{{ __('clients::clients.groups.none') }}</button>
+                                @foreach ($conventions as $c)
+                                    @php($on = $conventionId === $c->public_id)
+                                    <button type="button" role="radio" aria-checked="{{ $on ? 'true' : 'false' }}" wire:key="r-conv-{{ $c->public_id }}" wire:click="$set('conventionId', '{{ $c->public_id }}')"
+                                            class="ng-press inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-[15px] font-semibold {{ $on ? 'border-ink bg-ink text-ink-inverse' : 'border-line-control bg-surface hover:bg-surface-sunken' }}">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="{{ $on ? $c->color : 'none' }}" stroke="{{ $c->color }}" stroke-width="2" stroke-linejoin="round" aria-hidden="true" class="shrink-0">{!! \App\Support\Ui\Icons::paths('shield') !!}</svg>{{ $c->name->in() }}
+                                    </button>
+                                @endforeach
+                            </div>
+                            @if ($chosenConvention?->asks_reference)
+                                <div class="grid max-w-sm gap-1.5">
+                                    <label for="r-conv-ref" class="text-[13px] font-bold">{{ __('clients::clients.groups.reference') }}</label>
+                                    <input id="r-conv-ref" wire:model.blur="conventionRef" maxlength="40" autocomplete="off" class="{{ $field }}" @error('conventionRef') aria-invalid="true" @enderror>
+                                    @error('conventionRef')<p class="text-sm text-danger">{{ $message }}</p>@enderror
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+                    @if ($tags->isNotEmpty())
+                        <div x-show="more.tags" x-cloak class="grid gap-2 sm:col-span-2">
+                            <p class="text-[13px] font-bold">{{ __('clients::clients.groups.tags') }}</p>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach ($tags as $t)
+                                    @php($on = in_array($t->id, $tagIds, true))
+                                    <button type="button" aria-pressed="{{ $on ? 'true' : 'false' }}" wire:key="r-tag-{{ $t->public_id }}" wire:click="toggleTag({{ $t->id }})" @if ($loop->first) x-ref="tags" @endif
+                                            class="ng-press inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-[15px] font-semibold {{ $on ? 'border-ink bg-ink text-ink-inverse' : 'border-dashed border-line-control bg-surface hover:bg-surface-sunken' }}">
+                                        <x-ui.icon :name="$on ? 'check' : 'plus'" :size="16" :stroke="2" />{{ $t->name->in() }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </div>
         </section>

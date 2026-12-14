@@ -26,6 +26,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -96,6 +97,10 @@ final class ClientForm extends Component
         $this->homeBranchId = (string) ($person->home_branch_id ?? '');
         $this->notes = (string) $person->notes;
     }
+
+    /** Le panneau des conventions a changé quelque chose : l'en-tête (badge) se redessine. */
+    #[On('client-groups-changed')]
+    public function refreshGroups(): void {}
 
     public function save(RegisterClient $register, UpdateClient $update, bool $confirmed = false): void
     {

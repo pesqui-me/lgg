@@ -8,6 +8,7 @@ use App\Modules\Clients\Actions\RegisterClient;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Clients\Data\ClientInput;
+use App\Modules\Clients\Data\ConventionBadge;
 use App\Modules\Clients\Data\PreRegistrationCard;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Models\PreRegistration;
@@ -56,7 +57,7 @@ final class ClientDirectory implements Clients
         }
 
         $cards = [];
-        foreach (Person::query()->whereIn('id', array_values(array_unique($ids)))->whereNull('merged_into_id')->get() as $person) {
+        foreach (Person::query()->with('convention')->whereIn('id', array_values(array_unique($ids)))->whereNull('merged_into_id')->get() as $person) {
             $cards[$person->id] = self::card($person);
         }
 
@@ -65,7 +66,7 @@ final class ClientDirectory implements Clients
 
     public function search(string $term, int $limit = 10): array
     {
-        return array_values(self::filter(Person::query(), $term)
+        return array_values(self::filter(Person::query()->with('convention'), $term)
             ->orderBy('last_name')->orderBy('first_name')
             ->limit($limit)->get()
             ->map(fn (Person $p): ClientCard => self::card($p))->all());
@@ -111,8 +112,18 @@ final class ClientDirectory implements Clients
     {
         return new ClientCard(
             $person->id, $person->public_id, (string) $person->code, $person->fullName(), $person->phone, $person->email,
-            $person->home_branch_id, $person->created_at, ClientPhoto::url($person),
+            $person->home_branch_id, $person->created_at, ClientPhoto::url($person), self::badge($person),
         );
+    }
+
+    /** Le badge de la convention du client, sauf si elle est terminée. */
+    public static function badge(Person $person): ?ConventionBadge
+    {
+        $convention = $person->convention;
+
+        return $convention === null || $convention->isArchived()
+            ? null
+            : new ConventionBadge($convention->name->in(), $convention->badge, $convention->color);
     }
 
     private function follow(?Person $person): ?ClientCard
