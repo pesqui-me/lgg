@@ -25,5 +25,7 @@ final readonly class ScanCard
         public array $facts = [],
         public array $actions = [],
         public ?string $photoUrl = null,
+        public ?string $partner = null,
+        public ?string $partnerColor = null,
     ) {}
 }

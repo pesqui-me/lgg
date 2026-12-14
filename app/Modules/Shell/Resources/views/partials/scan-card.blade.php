@@ -57,8 +57,15 @@
         <div class="min-w-0">
             <p @class(['truncate font-extrabold leading-tight tracking-tight ng-condensed', 'text-[30px] sm:text-[34px]' => ! $compact, 'text-2xl' => $compact])>{{ $card->name }}</p>
             <p class="mt-0.5 truncate text-[15px] text-ink-muted">{{ $card->subtitle }}</p>
-            @if ($card->photoUrl === null)
-                <p @class(['mt-1 inline-flex items-center gap-1 rounded-xs bg-warning-soft px-2 py-0.5 text-xs font-bold text-warning', 'sm:hidden' => ! $compact])><x-ui.icon name="camera" :size="14" />{{ __('shell::shell.scan.no_photo') }}</p>
+            @if ($card->partner !== null || $card->photoUrl === null)
+                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    @if ($card->partner !== null)
+                        <x-ui.partner :label="$card->partner" :color="(string) $card->partnerColor" :size="$compact ? 'sm' : 'md'" />
+                    @endif
+                    @if ($card->photoUrl === null)
+                        <p @class(['inline-flex items-center gap-1 rounded-xs bg-warning-soft px-2 py-0.5 text-xs font-bold text-warning', 'sm:hidden' => ! $compact])><x-ui.icon name="camera" :size="14" />{{ __('shell::shell.scan.no_photo') }}</p>
+                    @endif
+                </div>
             @endif
             @if ($card->facts !== [] && ! $compact)
                 <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">

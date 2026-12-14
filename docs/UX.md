@@ -221,6 +221,29 @@ téléphone, avant ou pendant la file. À l'accueil, il ne reste qu'à scanner e
 - **Données** : une pré-inscription jamais reprise est effacée au bout de 7 jours, selfie
   compris (tâche horaire). Anti-robots : champ piège et 5 essais par appareil et 10 minutes.
 
+## Conventions et étiquettes (module 1, 14 déc. 2026)
+
+Une convention est un partenaire (ministère, entreprise, école, association) dont les membres
+portent un badge. Elle remplace l'habitude d'ajouter « (MJ) » au nom de famille et la carte
+« spéciale » détournée.
+
+- **Réglages › Conventions et étiquettes** (direction seulement, permission `clients.configure` ;
+  le gérant ne l'a pas) : on part d'un type de partenaire, qui propose une couleur et le
+  matricule. Nom, abréviation (12 caractères), couleur parmi 8 lisibles sur fond clair ou une
+  autre, matricule demandé ou non. L'aperçu montre les deux badges pendant la saisie. Rien ne
+  s'efface : « Terminer » masque le badge au scan et garde les fiches ; « Reprendre » le remet.
+- **Reprise de l'existant** : si des fiches portent « (MJ) » dans le prénom ou le nom, l'écran
+  le dit et « Les rattacher et nettoyer le nom » les rattache d'un geste. Une fiche déjà dans
+  une autre convention n'est pas touchée.
+- **Étiquettes** : une liste courte et fermée (suggestions : Étudiant, Coaching perso, Matin,
+  Soir, Cours collectifs). L'accueil choisit, sans en inventer. Une étiquette retirée reste sur
+  les fiches qui l'ont.
+- **Où le badge s'affiche** : nom complet au scan et sur la fiche, abréviation dans la liste
+  (et sur la carte, PR 8). Bouclier et contour à la couleur de la convention, texte à l'encre.
+- **Inscription et fiche** : « Convention » et « Étiquettes » rejoignent « Plus tard, si le
+  client a le temps » ; sur la fiche, un panneau enregistre à chaque toucher. Le coach voit
+  sans pouvoir changer.
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

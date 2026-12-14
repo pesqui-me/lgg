@@ -7,6 +7,8 @@ namespace App\Modules\Clients;
 use App\Modules\Clients\Console\PurgePreRegistrationsCommand;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Livewire\ClientForm;
+use App\Modules\Clients\Livewire\ClientGroupsPanel;
+use App\Modules\Clients\Livewire\ClientGroupsSettings;
 use App\Modules\Clients\Livewire\ClientList;
 use App\Modules\Clients\Livewire\ClientRegister;
 use App\Modules\Clients\Livewire\PreRegister;
@@ -37,9 +39,10 @@ final class ClientsServiceProvider extends ServiceProvider
         $this->app->singleton(ClientPanels::class);
     }
 
-    public function boot(SettingsRegistry $registry, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands): void
+    public function boot(SettingsRegistry $registry, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands, ClientPanels $panels): void
     {
         $navigation->add(new NavItem('clients', 'clients::clients.nav', 'clients.index', 'users', ['clients.view'], order: 10, activeRoutes: 'clients.*'));
+        $navigation->add(new NavItem('clients-groups', 'clients::clients.groups.nav', 'settings.conventions', 'shield', ['clients.configure'], NavSection::Settings, 24, description: 'clients::clients.groups.nav_description'));
         $navigation->add(new NavItem('clients-pre', 'clients::clients.pre_settings.nav', 'settings.pre-registration', 'qr-code', ['organization.manage_branch_settings'], NavSection::Settings, 25, description: 'clients::clients.pre_settings.nav_description'));
 
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
@@ -52,6 +55,10 @@ final class ClientsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'clients.register', class: ClientRegister::class);
         Livewire::addComponent(name: 'clients.pre-register', class: PreRegister::class);
         Livewire::addComponent(name: 'clients.pre-settings', class: PreRegistrationSettings::class);
+        Livewire::addComponent(name: 'clients.groups-settings', class: ClientGroupsSettings::class);
+        Livewire::addComponent(name: 'clients.groups', class: ClientGroupsPanel::class);
+        // Fiche : convention et étiquettes, avant les panneaux des autres modules.
+        $panels->add('clients.groups', 'clients.view');
         $home->figures(ClientFigures::class);
 
         if ($this->app->runningInConsole()) {

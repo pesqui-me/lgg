@@ -8,6 +8,7 @@ use App\Modules\Clients\Http\Controllers\PreRegistrationPhotoController;
 use App\Modules\Clients\Http\Controllers\PreRegistrationPosterController;
 use App\Modules\Clients\Http\Controllers\RelayPhoneController;
 use App\Modules\Clients\Livewire\ClientForm;
+use App\Modules\Clients\Livewire\ClientGroupsSettings;
 use App\Modules\Clients\Livewire\ClientList;
 use App\Modules\Clients\Livewire\ClientRegister;
 use App\Modules\Clients\Livewire\PreRegister;
@@ -21,6 +22,7 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::get('/clients/photo-relais/{relay}', [PhotoRelayController::class, 'show'])->name('clients.relay.show');
     Route::get('/clients/photo-relais/{relay}/image', [PhotoRelayController::class, 'image'])->name('clients.relay.image');
     Route::delete('/clients/photo-relais/{relay}', [PhotoRelayController::class, 'destroy'])->name('clients.relay.close');
+    Route::livewire('/clients/conventions', ClientGroupsSettings::class)->name('settings.conventions');
     Route::livewire('/clients/pre-inscription', PreRegistrationSettings::class)->name('settings.pre-registration');
     Route::get('/clients/pre-inscription/affiche/{club}', PreRegistrationPosterController::class)->name('settings.pre-registration.poster');
     Route::get('/clients/pre-inscriptions/{pre}/photo', PreRegistrationPhotoController::class)->name('clients.pre.photo');

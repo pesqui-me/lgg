@@ -7,8 +7,11 @@ namespace App\Modules\Clients\Models;
 use App\Modules\Clients\Enums\ClientSource;
 use App\Modules\Clients\Enums\Gender;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -31,6 +34,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|null $referrer_id
  * @property ClientSource|null $source
  * @property CarbonImmutable|null $whatsapp_offers_at
+ * @property int|null $convention_id
+ * @property string|null $convention_ref
+ * @property Convention|null $convention
+ * @property Collection<int, Tag> $tags
  * @property int|null $home_branch_id
  * @property string|null $notes
  * @property int|null $merged_into_id
@@ -58,6 +65,22 @@ final class Person extends Model
     public function uniqueIds(): array
     {
         return ['public_id'];
+    }
+
+    /**
+     * @return BelongsTo<Convention, $this>
+     */
+    public function convention(): BelongsTo
+    {
+        return $this->belongsTo(Convention::class);
+    }
+
+    /**
+     * @return BelongsToMany<Tag, $this>
+     */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class, 'client_person_tag', 'person_id', 'tag_id');
     }
 
     public function fullName(): string
