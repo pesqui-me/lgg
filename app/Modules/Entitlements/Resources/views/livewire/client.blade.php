@@ -1,12 +1,14 @@
-<x-ui.card :title="__('entitlements::entitlements.panel.title')">
+{{-- Même gabarit que les autres blocs de la fiche client : titre sur une bande, lignes bord à bord. --}}
+<section aria-labelledby="ent-title" class="rounded-md border border-line bg-surface">
+    <h2 id="ent-title" class="border-b border-line px-4 py-3 text-lg font-extrabold sm:px-5">{{ __('entitlements::entitlements.panel.title') }}</h2>
     @if ($error !== '')
-        <x-ui.alert tone="danger" class="mb-4">{{ $error }}</x-ui.alert>
+        <div class="px-4 pt-4 sm:px-5"><x-ui.alert tone="danger">{{ $error }}</x-ui.alert></div>
     @endif
 
     @if ($entitlements->isEmpty())
-        <p class="text-ink-muted">{{ __('entitlements::entitlements.panel.none') }}</p>
+        <p class="px-4 py-5 text-ink-muted sm:px-5">{{ __('entitlements::entitlements.panel.none') }}</p>
     @else
-        <ul class="-mx-4 divide-y divide-line border-y border-line sm:-mx-6">
+        <ul class="divide-y divide-line">
             @foreach ($entitlements as $e)
                 @php
                     $today = $todayFor($e->branch_id);
@@ -16,7 +18,7 @@
                     $left = $pauseMax($e->branch_id) - $e->pausedDays();
                     $mine = $currentBranch === null || $currentBranch === $e->branch_id;
                 @endphp
-                <li wire:key="ent-{{ $e->public_id }}" class="grid gap-2 px-4 py-4 sm:px-6">
+                <li wire:key="ent-{{ $e->public_id }}" class="grid gap-2 px-4 py-4 sm:px-5">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="font-semibold">{{ $e->offer_name }}</span>
                         <x-ui.badge :tone="$status->tone()">{{ __('entitlements::entitlements.status.'.$status->value) }}</x-ui.badge>
@@ -86,7 +88,7 @@
     @endif
 
     @if ($canGrant)
-        <form wire:submit="grant" class="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <form wire:submit="grant" class="grid gap-3 border-t border-line px-4 py-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:px-5">
             @if ($currentBranch === null)
                 <div class="grid gap-1.5 sm:col-span-3">
                     <label for="f-ent-branch" class="text-[13px] font-semibold tracking-wide">{{ __('entitlements::entitlements.grant.branch') }}</label>
@@ -113,4 +115,4 @@
             <p class="text-sm text-ink-muted sm:col-span-3">{{ __('entitlements::entitlements.grant.hint') }}</p>
         </form>
     @endif
-</x-ui.card>
+</section>

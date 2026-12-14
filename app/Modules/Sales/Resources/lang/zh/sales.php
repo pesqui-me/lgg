@@ -79,10 +79,9 @@ return [
         'close' => '关闭',
         'refunded' => ':date 已退款：:reason',
     ],
-    'panel' => [
-        'title' => '购买记录',
-        'none' => '该客户暂无前台购买记录。',
-        'sell' => '向该客户销售',
+    'journal' => [
+        'sold' => '购买 :total · :reference',
+        'refunded' => '销售 :reference 已退款',
     ],
     'receipt' => [
         'title' => '收据',

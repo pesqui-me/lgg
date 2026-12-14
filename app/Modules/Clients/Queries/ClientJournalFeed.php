@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Clients\Queries;
+
+use App\Modules\Clients\Models\ClientNote;
+use App\Modules\Clients\Models\Person;
+use App\Modules\Identity\Contracts\StaffDirectory;
+use App\Support\Clients\ClientJournal;
+use App\Support\Clients\JournalEntry;
+use App\Support\I18n\Translate;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Le journal d'une fiche : les notes de l'équipe, la vie de la fiche, et ce que les autres modules
+ * racontent (abonnement, ventes, plus tard les passages), du plus récent au plus ancien.
+ */
+final readonly class ClientJournalFeed
+{
+    public const string ALL = 'all';
+
+    public const string NOTES = 'notes';
+
+    public const string RECORD = 'record';
+
+    public function __construct(
+        private ClientJournal $journal,
+        private StaffDirectory $staff,
+    ) {}
+
+    /**
+     * Les filtres proposés : tout, les notes, chaque source que la personne peut lire, la fiche.
+     *
+     * @return list<string>
+     */
+    public function filters(): array
+    {
+        $kinds = [self::ALL, self::NOTES];
+        foreach ($this->journal->all() as $kind => $source) {
+            if (Gate::allows($source['permission'])) {
+                $kinds[] = $kind;
+            }
+        }
+        $kinds[] = self::RECORD;
+
+        return $kinds;
+    }
+
+    /**
+     * @return list<array{at: CarbonImmutable, kind: string, icon: string, text: string, who: string|null, url: string|null, detail: string|null, note: ClientNote|null}>
+     */
+    public function rows(Person $person, string $filter, int $limit): array
+    {
+        /** @var list<array{entry: JournalEntry, note: ClientNote|null}> $items */
+        $items = [];
+        if (in_array($filter, [self::ALL, self::NOTES], true)) {
+            foreach (ClientNote::query()->where('person_id', $person->id)->latest('created_at')->latest('id')->limit($limit)->get() as $note) {
+                $items[] = ['entry' => new JournalEntry($note->created_at, self::NOTES, $note->isPinned() ? 'pin' : 'message-square', $note->body, $note->created_by), 'note' => $note];
+            }
+        }
+        foreach ($this->journal->all() as $kind => $source) {
+            if (($filter === self::ALL || $filter === $kind) && Gate::allows($source['permission'])) {
+                foreach (app($source['source'])->entries($person->id, $limit) as $entry) {
+                    $items[] = ['entry' => $entry, 'note' => null];
+                }
+            }
+        }
+        if (in_array($filter, [self::ALL, self::RECORD], true)) {
+            foreach ($this->record($person) as $entry) {
+                $items[] = ['entry' => $entry, 'note' => null];
+            }
+        }
+
+        usort($items, fn (array $a, array $b): int => $b['entry']->at <=> $a['entry']->at);
+        $items = array_slice($items, 0, $limit);
+        $names = $this->staff->names(array_values(array_filter(array_map(fn (array $i): ?int => $i['entry']->by, $items))));
+
+        return array_map(fn (array $i): array => [
+            'at' => $i['entry']->at,
+            'kind' => $i['entry']->kind,
+            'icon' => $i['entry']->icon,
+            'text' => $i['entry']->text,
+            'who' => $i['entry']->by === null ? null : ($names[$i['entry']->by] ?? null),
+            'url' => $i['entry']->url,
+            'detail' => $i['entry']->detail,
+            'note' => $i['note'],
+        ], $items);
+    }
+
+    /**
+     * La vie de la fiche elle-même : création, photo, fiches fusionnées ici.
+     *
+     * @return list<JournalEntry>
+     */
+    private function record(Person $person): array
+    {
+        $t = fn (string $key, array $replace = []): string => Translate::text('clients::clients.journal.record.'.$key, $replace);
+        $entries = [new JournalEntry(
+            $person->created_at, self::RECORD, 'user-plus', $t('created'), $person->created_by,
+            detail: $person->source === null ? null : Translate::text('clients::clients.journal.record.source', ['source' => Translate::text('clients::clients.sources.'.$person->source->value)]),
+        )];
+        if ($person->photo_at !== null) {
+            $entries[] = new JournalEntry($person->photo_at, self::RECORD, 'camera', $t('photo'));
+        }
+        foreach (Person::onlyTrashed()->where('merged_into_id', $person->id)->get() as $merged) {
+            if ($merged->deleted_at !== null) {
+                $entries[] = new JournalEntry($merged->deleted_at, self::RECORD, 'users', $t('merged', ['name' => $merged->fullName(), 'code' => (string) $merged->code]));
+            }
+        }
+        if ($person->deleted_at !== null && $person->merged_into_id === null) {
+            $entries[] = new JournalEntry($person->deleted_at, self::RECORD, 'archive', $t('archived'));
+        }
+
+        return $entries;
+    }
+}

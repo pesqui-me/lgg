@@ -267,6 +267,31 @@ La liste sert à agir, pas seulement à chercher : un toucher pour un groupe, un
 - **Plus tard** : « Dernier passage » avec le module Accès ; « Imprimer les cartes » avec les
   cartes de membre (PR 8).
 
+## Fiche client sur une page (module 1, 14 déc. 2026)
+
+Remplace les 9 onglets de nogymv2 : tout ce qu'il faut pour parler au client tient sur un écran.
+
+- **En-tête** : photo (ou initiales en pointillé orange), nom, code, « client depuis », badge de
+  convention et étiquettes ; la formule en pastille avec sa date de fin ; un seul geste principal,
+  « Renouveler » (caisse avec le client et la formule) ou « Vendre », plus « Autre vente ». Le
+  menu ⋯ garde le reste : modifier, photo, « C'est un doublon », archiver.
+- **À savoir** : jusqu'à 3 notes épinglées, en bandeau orange sous l'en-tête, lues par toute
+  l'équipe (dans nogymv2, les notes épinglées n'apparaissaient que dans leur onglet). L'accueil
+  et au-dessus épinglent ou retirent ; une 4ᵉ est refusée.
+- **Journal** : notes de l'équipe, abonnement (ouvert, pause, reprise, annulation), ventes et
+  remboursements, vie de la fiche (création, photo, doublon fusionné, archivage), du plus récent
+  au plus ancien, groupés par jour, filtrables d'un toucher. Chaque module y écrit par le
+  registre `ClientJournal` (contrat `JournalSource`) ; le filtre n'apparaît que si la personne a
+  le droit de lire la source (le coach ne voit pas les ventes). Toute l'équipe écrit une note, le
+  coach aussi ; l'auteur peut la retirer le jour même, ensuite seul un gérant.
+- **Contact** à droite (sous la formule sur téléphone) : appeler, WhatsApp, e-mail, naissance et
+  âge, personne à prévenir, parrain et filleuls, provenance. Un champ vide propose « Ajouter ».
+- **Modifier** s'ouvre dans une fenêtre ; Entrée enregistre. L'ancien champ « notes internes »
+  devient une note « à savoir » (migration), et une remarque saisie à l'inscription devient la
+  première note du journal.
+- **Plus tard** : passages (module Accès), documents à date d'expiration (PR 7), carte de membre
+  (PR 8).
+
 ## Ordre des maquettes
 
 1. Accueil du site public et tunnel d'achat (téléphone).

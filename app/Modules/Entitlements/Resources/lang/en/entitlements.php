@@ -97,4 +97,10 @@ return [
         'scheduled' => 'starts on :date',
         'expired' => 'expired on :date',
     ],
+    'journal' => [
+        'granted' => ':offer, from :date',
+        'paused' => '{0} :offer paused from :from to :to|{1} :offer paused for one day, :from|[2,*] :offer paused for :count days, :from to :to',
+        'resumed' => ':offer resumed',
+        'cancelled' => ':offer cancelled',
+    ],
 ];

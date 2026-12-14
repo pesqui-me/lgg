@@ -1,123 +1,240 @@
-<div class="grid max-w-3xl gap-6">
-    <div class="flex flex-wrap items-start gap-5" @if ($person) x-data="ngPhoto({ model: 'photo', after: 'savePhoto', initial: @js($photoUrl), who: () => [$wire.firstName, $wire.lastName] })" x-on:ng-photo-changed.window="preview = $event.detail.url" @endif>
-        @if ($person)
-            <div class="relative shrink-0">
-                <img x-show="preview" :src="preview" alt="{{ __('clients::clients.photo.alt', ['name' => $person->fullName()]) }}" class="size-[104px] rounded-md object-cover" @if (! $photoUrl) x-cloak @endif>
-                <span x-show="!preview" class="flex size-[104px] flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-brand bg-warning-soft text-warning" @if ($photoUrl) x-cloak @endif>
-                    <span class="text-[34px] font-black leading-none ng-condensed" aria-hidden="true">{{ \App\Support\Ui\Initials::of($person->fullName()) }}</span>
-                    <span class="text-xs font-bold">{{ __('clients::clients.photo.none') }}</span>
-                </span>
-                @if ($canManage && ! $person->trashed())
-                    <button type="button" x-on:click="open('webcam')" class="ng-press absolute -bottom-2 -right-2 flex size-10 items-center justify-center rounded-full border border-line bg-surface shadow-float hover:bg-surface-sunken">
-                        <span class="sr-only" x-text="preview ? @js(__('clients::clients.photo.change')) : @js(__('clients::clients.photo.add'))"></span><x-ui.icon name="camera" :size="18" />
-                    </button>
-                @endif
-            </div>
-            @if ($canManage && ! $person->trashed())
-                @include('clients::partials.photo-dialog', ['title' => __('clients::clients.photo.title', ['name' => $person->fullName()])])
-            @endif
-        @endif
-        <div class="min-w-0 flex-1">
-        <a href="{{ route('clients.index') }}" wire:navigate class="text-sm font-semibold text-ink-muted hover:text-brand-ink">← {{ __('clients::clients.list.title') }}</a>
-        <div class="mt-2 flex flex-wrap items-center gap-3">
-            <h1 class="text-[28px] font-bold leading-tight tracking-tight">{{ $person ? $person->fullName() : __('clients::clients.form.new') }}</h1>
-            @if ($person)
-                <x-ui.badge tone="brand"><span class="font-mono tracking-wider">{{ $person->code }}</span></x-ui.badge>
-                @if ($person->convention && ! $person->convention->isArchived())
-                    <x-ui.partner :label="$person->convention->name->in()" :color="$person->convention->color" />
-                @endif
-                @if ($person->trashed())
-                    <x-ui.badge tone="warning">{{ __('clients::clients.form.archived_badge') }}</x-ui.badge>
-                @endif
+@php
+    $f = fn (string $key, array $replace = []): string => __('clients::clients.profile.'.$key, $replace);
+    $tones = [
+        'success' => 'bg-success-soft text-success',
+        'warning' => 'bg-warning-soft text-warning',
+        'danger' => 'bg-danger-soft text-danger',
+        'neutral' => 'bg-surface-sunken text-ink-muted',
+    ];
+    $live = $person && ! $person->trashed();
+    $menuItem = 'ng-press flex h-11 w-full items-center gap-2.5 rounded-sm px-3 text-left text-[15px] font-semibold hover:bg-surface-sunken';
+@endphp
+<div class="grid gap-5"
+     @if ($person) x-data="ngPhoto({ model: 'photo', after: 'savePhoto', initial: @js($photoUrl), who: () => [$wire.firstName, $wire.lastName] })" x-on:ng-photo-changed.window="preview = $event.detail.url" @endif>
+
+@if (! $person)
+    {{-- Création directe (ancien chemin, gardé pour la barre de commande et les tests). --}}
+    <h1 class="text-[34px] font-extrabold leading-none tracking-tight ng-condensed">{{ __('clients::clients.form.new') }}</h1>
+    @include('clients::partials.client-fields', ['withActions' => true])
+@else
+    <div class="contents" x-data="{ edit: $wire.entangle('editing'), merge: $wire.entangle('merging'), menu: false }">
+    <header class="grid gap-x-5 gap-y-4 rounded-md border border-line bg-surface p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-5 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:items-center">
+        <div class="relative w-fit shrink-0 self-start">
+            <img x-show="preview" :src="preview" alt="{{ __('clients::clients.photo.alt', ['name' => $person->fullName()]) }}" class="size-28 rounded-md object-cover sm:size-32" @if (! $photoUrl) x-cloak @endif>
+            <span x-show="!preview" class="flex size-28 flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-brand bg-warning-soft text-warning sm:size-32" @if ($photoUrl) x-cloak @endif>
+                <span class="text-[38px] font-black leading-none ng-condensed" aria-hidden="true">{{ \App\Support\Ui\Initials::of($person->fullName()) }}</span>
+                <span class="text-xs font-bold">{{ __('clients::clients.photo.none') }}</span>
+            </span>
+            @if ($canManage && $live)
+                <button type="button" x-on:click="open('webcam')" class="ng-press absolute -right-2 -bottom-2 flex size-10 items-center justify-center rounded-full border border-line bg-surface shadow-float hover:bg-surface-sunken">
+                    <span class="sr-only" x-text="preview ? @js(__('clients::clients.photo.change')) : @js(__('clients::clients.photo.add'))"></span><x-ui.icon name="camera" :size="18" />
+                </button>
             @endif
         </div>
-        @if ($person)
-            <p class="mt-1 text-sm text-ink-muted">{{ __('clients::clients.form.since', ['date' => $person->created_at->format('d/m/Y')]) }}</p>
-            @if ($photoUrl && $canManage && ! $person->trashed())
-                <button type="button" wire:click="removePhoto" wire:confirm="{{ __('clients::clients.photo.remove_confirm') }}" class="mt-2 text-sm font-medium text-ink-muted hover:text-danger hover:underline">{{ __('clients::clients.photo.remove') }}</button>
+
+        <div class="min-w-0">
+            <a href="{{ route('clients.index') }}" wire:navigate class="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-ink hover:underline"><x-ui.icon name="chevron-left" :size="14" />{{ __('clients::clients.list.title') }}</a>
+            <h1 class="mt-0.5 text-[34px] font-extrabold leading-none tracking-tight ng-condensed sm:text-[40px]">{{ $person->fullName() }}</h1>
+            <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[14px] text-ink-muted">
+                <span class="font-mono font-semibold tracking-wide text-ink">{{ $person->code }}</span>
+                <span aria-hidden="true">·</span>
+                <span>{{ $f('since', ['date' => $profile['since']]) }}</span>
+                @if ($profile['badge'])
+                    <x-ui.partner :label="$profile['badge']->name" :color="$profile['badge']->color" />
+                @endif
+                @foreach ($person->tags as $tag)
+                    <span class="inline-flex h-7 items-center gap-1 rounded-full bg-surface-sunken px-2.5 text-[13px] font-semibold text-ink"><x-ui.icon name="tag" :size="13" class="text-ink-muted" />{{ $tag->name->in() }}</span>
+                @endforeach
+                @if ($person->trashed())
+                    <span class="inline-flex h-7 items-center gap-1 rounded-full bg-warning-soft px-2.5 text-[13px] font-bold text-warning"><x-ui.icon name="archive" :size="13" />{{ __('clients::clients.form.archived_badge') }}</span>
+                @endif
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-3 sm:col-span-2 xl:col-span-1 xl:justify-end">
+            @if ($profile['status'])
+                <div class="grid gap-0.5 xl:text-right">
+                    <span class="inline-flex h-7 items-center gap-1.5 justify-self-start rounded-full px-3 text-[13px] font-bold xl:justify-self-end {{ $tones[$profile['status']->tone] }}"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ $profile['status']->label }}</span>
+                    <span class="text-[13px] text-ink-muted">{{ $profile['status']->detail }}@if ($profile['endsOn']) · {{ $f('until', ['date' => $profile['endsOn']]) }}@endif</span>
+                </div>
             @endif
-            @error('photo')<p class="mt-2 text-sm font-semibold text-danger">{{ $message }}</p>@enderror
+            <div class="flex w-full items-center gap-2 sm:ml-auto sm:w-auto xl:ml-0">
+                @if ($profile['renew'])
+                    <a href="{{ $profile['renew'] }}" wire:navigate class="ng-press inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-sm bg-brand px-5 whitespace-nowrap sm:flex-none text-[15px] font-extrabold text-on-brand hover:bg-brand-strong"><x-ui.icon name="refresh-cw" :size="18" />{{ $f('renew') }}</a>
+                    <a href="{{ $profile['sell'] }}" wire:navigate class="ng-press inline-flex h-12 items-center rounded-sm border border-line-control bg-surface px-3 text-[15px] font-semibold whitespace-nowrap hover:border-ink sm:px-4">{{ $f('other_sale') }}</a>
+                @elseif ($profile['sell'])
+                    <a href="{{ $profile['sell'] }}" wire:navigate class="ng-press inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-sm bg-brand px-5 whitespace-nowrap sm:flex-none text-[15px] font-extrabold text-on-brand hover:bg-brand-strong"><x-ui.icon name="shopping-bag" :size="18" />{{ $f('sell') }}</a>
+                @endif
+                @if ($canManage)
+                    <div class="relative" x-on:keydown.escape="menu = false" x-on:click.outside="menu = false">
+                        <button type="button" x-on:click="menu = ! menu" x-bind:aria-expanded="menu" aria-haspopup="menu" aria-label="{{ $f('more') }}" title="{{ $f('more') }}"
+                                class="ng-press flex size-12 items-center justify-center rounded-sm border border-line-control bg-surface hover:border-ink"><x-ui.icon name="ellipsis" :size="22" /></button>
+                        <div x-show="menu" x-cloak x-transition.origin.top.right role="menu" class="absolute top-full right-0 z-30 mt-2 w-72 rounded-md border border-line bg-surface p-1.5 shadow-xl">
+                            @if ($live)
+                                <button type="button" role="menuitem" x-on:click="menu = false; edit = true" class="{{ $menuItem }}"><x-ui.icon name="pencil" :size="18" />{{ $f('edit') }}</button>
+                                <button type="button" role="menuitem" x-on:click="menu = false; open('webcam')" class="{{ $menuItem }}"><x-ui.icon name="camera" :size="18" /><span x-text="preview ? @js(__('clients::clients.photo.change')) : @js(__('clients::clients.photo.add'))"></span></button>
+                                @if ($photoUrl)
+                                    <button type="button" role="menuitem" wire:click="removePhoto" wire:confirm="{{ __('clients::clients.photo.remove_confirm') }}" x-on:click="menu = false" class="{{ $menuItem }}"><x-ui.icon name="x" :size="18" />{{ __('clients::clients.photo.remove') }}</button>
+                                @endif
+                                @if ($canMerge)
+                                    <button type="button" role="menuitem" x-on:click="menu = false; merge = true" class="{{ $menuItem }}"><x-ui.icon name="merge" :size="18" />{{ $f('duplicate') }}</button>
+                                @endif
+                                <div class="my-1 h-px bg-line" role="separator"></div>
+                                <button type="button" role="menuitem" wire:click="archive" wire:confirm="{{ __('clients::clients.form.archive_confirm') }}" x-on:click="menu = false" class="{{ $menuItem }} text-danger"><x-ui.icon name="archive" :size="18" />{{ __('clients::clients.form.archive') }}</button>
+                            @else
+                                <button type="button" role="menuitem" wire:click="restore" x-on:click="menu = false" class="{{ $menuItem }}"><x-ui.icon name="refresh-cw" :size="18" />{{ __('clients::clients.form.restore') }}</button>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+            </div>
+        </div>
+    </header>
+
+    @if (session('clients.saved'))
+        <x-ui.alert tone="success">{{ session('clients.saved') }}</x-ui.alert>
+    @endif
+    @error('photo')<x-ui.alert tone="danger">{{ $message }}</x-ui.alert>@enderror
+    @error('firstName')@if (! $editing)<x-ui.alert tone="danger">{{ $message }}</x-ui.alert>@endif @enderror
+
+    {{-- À savoir : ce que toute l'équipe doit lire avant de parler au client. --}}
+    @if ($profile['pinned'] !== [])
+        <section aria-label="{{ $f('to_know') }}" class="grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]">
+            @foreach ($profile['pinned'] as $pin)
+                <div wire:key="pin-{{ $pin['id'] }}" class="flex items-start gap-3 rounded-md border border-brand bg-brand-soft px-4 py-3">
+                    <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand" aria-hidden="true"><x-ui.icon name="pin" :size="16" /></span>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[15px] font-bold whitespace-pre-line break-words">{{ $pin['body'] }}</p>
+                        <p class="mt-0.5 text-[12px] text-brand-ink">{{ $f('to_know') }}@if ($pin['meta'] !== '') · {{ $pin['meta'] }}@endif</p>
+                    </div>
+                    @if ($canManage && $live)
+                        <button type="button" wire:click="unpin('{{ $pin['id'] }}')" class="ng-press flex size-8 shrink-0 items-center justify-center rounded-sm text-brand-ink hover:bg-surface" aria-label="{{ __('clients::clients.journal.unpin') }}" title="{{ __('clients::clients.journal.unpin') }}"><x-ui.icon name="x" :size="16" /></button>
+                    @endif
+                </div>
+            @endforeach
+        </section>
+    @endif
+
+    {{-- Téléphone : formule, puis contact, puis le journal (long) en dernier. Grand écran : le
+         contact reste à droite, à côté de la formule et du journal. --}}
+    <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]">
+        @if ($live && $main !== [])
+            <div class="grid min-w-0 gap-5 lg:col-start-1 lg:row-start-1">
+                @foreach ($main as $panel)
+                    @livewire($panel, ['personId' => $person->id], key('panel-'.$panel.'-'.$person->id))
+                @endforeach
+            </div>
         @endif
+
+        <aside class="grid min-w-0 gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <section aria-labelledby="contact-title" class="rounded-md border border-line bg-surface p-4 sm:p-5">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 id="contact-title" class="text-lg font-extrabold">{{ $f('contact') }}</h2>
+                    @if ($canManage && $live)
+                        <button type="button" x-on:click="edit = true" class="ng-press inline-flex h-9 items-center gap-1.5 rounded-sm px-2.5 text-sm font-semibold text-brand-ink hover:bg-surface-sunken"><x-ui.icon name="pencil" :size="15" />{{ $f('edit_short') }}</button>
+                    @endif
+                </div>
+                @if ($profile['phone'] !== '')
+                    <div class="mt-3 flex items-center gap-2">
+                        <a href="{{ $profile['tel'] }}" class="min-w-0 flex-1 truncate text-[19px] font-bold tabular-nums hover:underline">{{ $profile['phone'] }}</a>
+                        @if ($profile['whatsapp'])
+                            <a href="{{ $profile['whatsapp'] }}" target="_blank" rel="noopener" class="ng-press flex size-10 items-center justify-center rounded-sm border border-line-control hover:border-ink" aria-label="{{ $f('whatsapp') }}" title="{{ $f('whatsapp') }}"><x-ui.icon name="message-circle" :size="18" /></a>
+                        @endif
+                        <a href="{{ $profile['tel'] }}" class="ng-press flex size-10 items-center justify-center rounded-sm border border-line-control hover:border-ink" aria-label="{{ $f('call') }}" title="{{ $f('call') }}"><x-ui.icon name="phone" :size="18" /></a>
+                    </div>
+                @endif
+                <dl class="mt-3 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-[14px]">
+                    <dt class="text-ink-muted">{{ __('clients::clients.fields.email') }}</dt>
+                    <dd class="min-w-0 truncate">
+                        @if ($person->email)<a href="mailto:{{ $person->email }}" title="{{ $person->email }}" class="hover:underline">{{ $person->email }}</a>
+                        @elseif ($canManage && $live)<button type="button" x-on:click="edit = true" class="font-semibold text-brand-ink hover:underline">{{ $f('add') }}</button>
+                        @else<span class="text-ink-muted">—</span>@endif
+                    </dd>
+                    <dt class="text-ink-muted">{{ $f('birth_label') }}</dt>
+                    <dd>{{ $profile['birth'] ?? '—' }}</dd>
+                    <dt class="text-ink-muted">{{ $f('emergency_label') }}</dt>
+                    <dd class="min-w-0">
+                        @if ($profile['emergency'])
+                            @if ($profile['emergency']['name'])<span class="block">{{ $profile['emergency']['name'] }}</span>@endif
+                            @if ($profile['emergency']['phone'])<a href="{{ $profile['emergency']['tel'] }}" class="block tabular-nums hover:underline">{{ $profile['emergency']['phone'] }}</a>@endif
+                        @elseif ($canManage && $live)<button type="button" x-on:click="edit = true" class="font-semibold text-brand-ink hover:underline">{{ $f('add') }}</button>
+                        @else<span class="text-ink-muted">—</span>@endif
+                    </dd>
+                    @if ($profile['referrer'] || $profile['referrals'] > 0)
+                        <dt class="text-ink-muted">{{ $f('referrer') }}</dt>
+                        <dd>
+                            @if ($profile['referrer'])<a href="{{ $profile['referrer']['url'] }}" wire:navigate class="font-semibold hover:underline">{{ $profile['referrer']['name'] }}</a>@else<span class="text-ink-muted">—</span>@endif
+                            @if ($profile['referrals'] > 0)<span class="block text-[13px] text-ink-muted">{{ trans_choice('clients::clients.profile.referrals', $profile['referrals'], ['count' => $profile['referrals']]) }}</span>@endif
+                        </dd>
+                    @endif
+                    @if ($profile['source'])
+                        <dt class="text-ink-muted">{{ $f('source') }}</dt>
+                        <dd>{{ $profile['source'] }}</dd>
+                    @endif
+                    @if ($profile['home'] && count($branches) > 1)
+                        <dt class="text-ink-muted">{{ $f('home') }}</dt>
+                        <dd>{{ $profile['home'] }}</dd>
+                    @endif
+                    @if ($profile['gender'])
+                        <dt class="text-ink-muted">{{ __('clients::clients.fields.gender') }}</dt>
+                        <dd>{{ $profile['gender'] }}</dd>
+                    @endif
+                </dl>
+            </section>
+
+            @if ($live)
+                @foreach ($aside as $panel)
+                    @livewire($panel, ['personId' => $person->id], key('panel-'.$panel.'-'.$person->id))
+                @endforeach
+            @endif
+
+            <p class="px-1 text-[13px] text-ink-muted">{{ $profile['offers'] ? $f('offers_yes') : $f('offers_no') }}</p>
+        </aside>
+
+        <div class="min-w-0 lg:col-start-1 {{ $live && $main !== [] ? 'lg:row-start-2' : 'lg:row-start-1' }}">
+            @livewire('clients.journal', ['personId' => $person->id], key('journal-'.$person->id))
         </div>
     </div>
 
-    @if (session('clients.saved'))
-        <x-ui.alert tone="success" role="status">{{ session('clients.saved') }}</x-ui.alert>
-    @endif
-
-    @if ($duplicates !== [])
-        <x-ui.alert tone="warning">
-            <p class="font-semibold">{{ __('clients::clients.duplicates.title') }}</p>
-            <ul class="mt-2 grid gap-1">
-                @foreach ($duplicates as $d)
-                    <li><a href="{{ route('clients.show', $d['publicId']) }}" wire:navigate class="font-semibold underline">{{ $d['code'] }} · {{ $d['name'] }}</a> <span class="text-sm">{{ collect([$d['phone'], $d['email']])->filter()->implode(' · ') }}</span></li>
-                @endforeach
-            </ul>
-            <div class="mt-3"><x-ui.button variant="secondary" wire:click="createAnyway">{{ __('clients::clients.duplicates.create_anyway') }}</x-ui.button></div>
-        </x-ui.alert>
-    @endif
-
-    <x-ui.card :title="__('clients::clients.form.identity')">
-        <form wire:submit="save" class="grid gap-4">
-            <fieldset @disabled(! $canManage) class="grid gap-4 sm:grid-cols-2">
-                <x-ui.input name="firstName" wire:model="firstName" :label="__('clients::clients.fields.first_name')" required autocomplete="off" />
-                <x-ui.input name="lastName" wire:model="lastName" :label="__('clients::clients.fields.last_name')" required autocomplete="off" />
-                <x-ui.input name="phone" type="tel" wire:model="phone" :label="__('clients::clients.fields.phone')" autocomplete="off" />
-                <x-ui.input name="email" type="email" wire:model="email" :label="__('clients::clients.fields.email')" autocomplete="off" />
-                <x-ui.input name="birthDate" type="date" wire:model="birthDate" :label="__('clients::clients.fields.birth_date')" />
-                <div class="grid gap-1.5">
-                    <label for="f-gender" class="text-[13px] font-semibold tracking-wide">{{ __('clients::clients.fields.gender') }}</label>
-                    <select id="f-gender" wire:model="gender" class="h-11 rounded-sm border border-line-control bg-surface px-3 text-base">
-                        <option value="">{{ __('clients::clients.fields.not_said') }}</option>
-                        @foreach ($genders as $g)
-                            <option value="{{ $g->value }}">{{ __('clients::clients.genders.'.$g->value) }}</option>
-                        @endforeach
-                    </select>
+    {{-- Modifier la fiche --}}
+    @if ($canManage && $live)
+        <div x-show="edit" x-cloak x-transition.opacity.duration.150ms class="fixed inset-0 z-40 flex items-end justify-center bg-scrim sm:items-center sm:p-6" x-on:keydown.escape.window="edit = false">
+            <section role="dialog" aria-modal="true" aria-labelledby="edit-title" x-trap.noscroll="edit" class="flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-lg bg-surface shadow-sheet sm:rounded-lg">
+                <div class="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
+                    <h2 id="edit-title" class="text-xl font-extrabold">{{ $f('edit') }}</h2>
+                    <button type="button" x-on:click="edit = false" class="ng-press flex size-10 items-center justify-center rounded-sm hover:bg-surface-sunken" aria-label="{{ $f('close') }}"><x-ui.icon name="x" :size="20" /></button>
                 </div>
-                <div class="grid gap-1.5">
-                    <label for="f-home" class="text-[13px] font-semibold tracking-wide">{{ __('clients::clients.fields.home_branch') }}</label>
-                    <select id="f-home" wire:model="homeBranchId" class="h-11 rounded-sm border border-line-control bg-surface px-3 text-base">
-                        <option value="">—</option>
-                        @foreach ($branches as $id => $name)
-                            <option value="{{ $id }}">{{ $name }}</option>
-                        @endforeach
-                    </select>
+                <div class="overflow-y-auto px-5 py-4">
+                    @include('clients::partials.client-fields', ['withActions' => false])
                 </div>
-                <div class="grid gap-1.5 sm:col-span-2">
-                    <label for="f-notes" class="text-[13px] font-semibold tracking-wide">{{ __('clients::clients.fields.notes') }}</label>
-                    <textarea id="f-notes" wire:model="notes" rows="3" maxlength="2000" class="rounded-sm border border-line-control bg-surface px-3 py-2 text-base"></textarea>
+                <div class="flex items-center justify-end gap-2 border-t border-line bg-surface-sunken/50 px-5 py-3">
+                    <x-ui.button variant="ghost" x-on:click="edit = false">{{ $f('cancel') }}</x-ui.button>
+                    <x-ui.button type="submit" form="client-fields" wire:loading.attr="disabled" wire:target="save">{{ __('clients::clients.form.save') }}</x-ui.button>
                 </div>
-            </fieldset>
-            <p class="text-sm text-ink-muted">{{ __('clients::clients.form.contact_hint') }}</p>
-            @if ($canManage && ! $person?->trashed())
-                <div><x-ui.button type="submit" wire:loading.attr="disabled">{{ $person ? __('clients::clients.form.save') : __('clients::clients.form.create') }}</x-ui.button></div>
-            @endif
-        </form>
-    </x-ui.card>
-
-    @if ($person && ! $person->trashed())
-        @foreach ($panels as $panel)
-            @livewire($panel, ['personId' => $person->id], key('panel-'.$panel.'-'.$person->id))
-        @endforeach
+            </section>
+        </div>
+        @include('clients::partials.photo-dialog', ['title' => __('clients::clients.photo.title', ['name' => $person->fullName()])])
     @endif
 
-    @if ($person && $canMerge && ! $person->trashed())
-        <x-ui.card :title="__('clients::clients.merge.title')">
-            <p class="-mt-2 mb-4 text-sm text-ink-muted">{{ __('clients::clients.merge.intro', ['code' => $person->code]) }}</p>
-            <form wire:submit="merge" class="flex flex-wrap items-end gap-3">
-                <div class="min-w-48 flex-1"><x-ui.input name="mergeCode" wire:model="mergeCode" :label="__('clients::clients.merge.code')" autocomplete="off" /></div>
-                <x-ui.button type="submit" variant="secondary" wire:confirm="{{ __('clients::clients.merge.confirm') }}">{{ __('clients::clients.merge.action') }}</x-ui.button>
-            </form>
-        </x-ui.card>
-    @endif
-
-    @if ($person && $canManage)
-        <div>
-            @if ($person->trashed())
-                <button type="button" wire:click="restore" class="text-sm font-medium text-brand-ink hover:underline">{{ __('clients::clients.form.restore') }}</button>
-            @else
-                <button type="button" wire:click="archive" wire:confirm="{{ __('clients::clients.form.archive_confirm') }}" class="text-sm font-medium text-danger hover:underline">{{ __('clients::clients.form.archive') }}</button>
-            @endif
+    {{-- C'est un doublon : fusionner une autre fiche dans celle-ci --}}
+    @if ($canMerge && $live)
+        <div x-show="merge" x-cloak x-transition.opacity.duration.150ms class="fixed inset-0 z-40 flex items-end justify-center bg-scrim sm:items-center sm:p-6" x-on:keydown.escape.window="merge = false">
+            <section role="dialog" aria-modal="true" aria-labelledby="merge-title" x-trap.noscroll="merge" class="w-full max-w-lg rounded-t-lg bg-surface shadow-sheet sm:rounded-lg">
+                <div class="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
+                    <h2 id="merge-title" class="text-xl font-extrabold">{{ __('clients::clients.merge.title') }}</h2>
+                    <button type="button" x-on:click="merge = false" class="ng-press flex size-10 items-center justify-center rounded-sm hover:bg-surface-sunken" aria-label="{{ $f('close') }}"><x-ui.icon name="x" :size="20" /></button>
+                </div>
+                <form wire:submit="merge" class="grid gap-4 px-5 py-4">
+                    <p class="text-sm text-ink-muted">{{ __('clients::clients.merge.intro', ['code' => $person->code]) }}</p>
+                    <x-ui.input name="mergeCode" wire:model="mergeCode" :label="__('clients::clients.merge.code')" autocomplete="off" />
+                    <div class="flex justify-end gap-2">
+                        <x-ui.button variant="ghost" x-on:click="merge = false">{{ $f('cancel') }}</x-ui.button>
+                        <x-ui.button type="submit" wire:confirm="{{ __('clients::clients.merge.confirm') }}">{{ __('clients::clients.merge.action') }}</x-ui.button>
+                    </div>
+                </form>
+            </section>
         </div>
     @endif
+    </div>
+@endif
 </div>

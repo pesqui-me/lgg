@@ -14,6 +14,7 @@ use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Clients\Exceptions\PossibleDuplicates;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientList;
+use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Support\Phone;
 use App\Modules\Identity\Actions\InviteStaff;
@@ -104,7 +105,9 @@ it('fusionne un doublon : informations reprises, doublon archivé, événement �
     $kept->refresh();
     expect($kept->email)->toBe('awa@example.test')
         ->and($kept->birth_date?->toDateString())->toBe('1992-01-02')
-        ->and($kept->notes)->toBe('Préfère le matin')
+        ->and($kept->notes)->toBeNull()
+        // La remarque saisie à l'inscription du doublon est une note du journal : elle suit la fiche gardée.
+        ->and(ClientNote::query()->where('person_id', $kept->id)->pluck('body')->all())->toBe(['Préfère le matin'])
         ->and(Person::query()->count())->toBe(1)
         ->and(Person::withTrashed()->find($removed->id)?->merged_into_id)->toBe($kept->id);
     Event::assertDispatched(ClientsMerged::class, fn (ClientsMerged $e): bool => $e->keptId === $kept->id && $e->removedId === $removed->id);

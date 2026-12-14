@@ -79,10 +79,9 @@ return [
         'close' => 'Cerrar',
         'refunded' => 'Reembolsada el :date: :reason',
     ],
-    'panel' => [
-        'title' => 'Compras',
-        'none' => 'Ninguna compra en recepción para este cliente.',
-        'sell' => 'Vender a este cliente',
+    'journal' => [
+        'sold' => 'Compra de :total · :reference',
+        'refunded' => 'Venta :reference reembolsada',
     ],
     'receipt' => [
         'title' => 'Recibo',

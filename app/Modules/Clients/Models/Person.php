@@ -39,7 +39,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property Convention|null $convention
  * @property Collection<int, Tag> $tags
  * @property int|null $home_branch_id
- * @property string|null $notes
+ * @property string|null $notes Ancien champ libre, plus écrit : les notes vivent dans client_notes.
  * @property int|null $merged_into_id
  * @property int|null $created_by
  * @property CarbonImmutable $created_at

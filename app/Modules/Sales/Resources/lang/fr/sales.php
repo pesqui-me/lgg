@@ -79,10 +79,9 @@ return [
         'close' => 'Fermer',
         'refunded' => 'Remboursée le :date : :reason',
     ],
-    'panel' => [
-        'title' => 'Achats',
-        'none' => 'Aucun achat au comptoir pour ce client.',
-        'sell' => 'Vendre à ce client',
+    'journal' => [
+        'sold' => 'Achat de :total · :reference',
+        'refunded' => 'Remboursement de la vente :reference',
     ],
     'receipt' => [
         'title' => 'Reçu',

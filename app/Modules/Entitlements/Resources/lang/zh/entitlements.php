@@ -97,4 +97,10 @@ return [
         'scheduled' => ':date 开始',
         'expired' => ':date 已到期',
     ],
+    'journal' => [
+        'granted' => ':offer，自 :date 起',
+        'paused' => '{0} :offer 暂停，:from 至 :to|{1} :offer 暂停一天，:from|[2,*] :offer 暂停 :count 天，:from 至 :to',
+        'resumed' => ':offer 已恢复',
+        'cancelled' => ':offer 已取消',
+    ],
 ];

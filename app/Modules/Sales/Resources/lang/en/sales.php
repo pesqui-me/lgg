@@ -79,10 +79,9 @@ return [
         'close' => 'Close',
         'refunded' => 'Refunded on :date: :reason',
     ],
-    'panel' => [
-        'title' => 'Purchases',
-        'none' => 'No front-desk purchase for this client.',
-        'sell' => 'Sell to this client',
+    'journal' => [
+        'sold' => 'Purchase of :total · :reference',
+        'refunded' => 'Sale :reference refunded',
     ],
     'receipt' => [
         'title' => 'Receipt',

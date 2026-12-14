@@ -79,10 +79,9 @@ return [
         'close' => 'Schließen',
         'refunded' => 'Erstattet am :date: :reason',
     ],
-    'panel' => [
-        'title' => 'Käufe',
-        'none' => 'Keine Käufe am Empfang für diesen Kunden.',
-        'sell' => 'An diesen Kunden verkaufen',
+    'journal' => [
+        'sold' => 'Kauf über :total · :reference',
+        'refunded' => 'Verkauf :reference erstattet',
     ],
     'receipt' => [
         'title' => 'Beleg',

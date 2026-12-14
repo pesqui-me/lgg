@@ -9,6 +9,7 @@ use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientGroupsPanel;
 use App\Modules\Clients\Livewire\ClientGroupsSettings;
+use App\Modules\Clients\Livewire\ClientJournalPanel;
 use App\Modules\Clients\Livewire\ClientList;
 use App\Modules\Clients\Livewire\ClientRegister;
 use App\Modules\Clients\Livewire\PreRegister;
@@ -22,6 +23,7 @@ use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Clients\ClientJournal;
 use App\Support\Commands\CommandAction;
 use App\Support\Commands\CommandRegistry;
 use App\Support\Home\HomeRegistry;
@@ -37,6 +39,7 @@ final class ClientsServiceProvider extends ServiceProvider
     {
         $this->app->bind(Clients::class, ClientDirectory::class);
         $this->app->singleton(ClientPanels::class);
+        $this->app->singleton(ClientJournal::class);
     }
 
     public function boot(SettingsRegistry $registry, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands, ClientPanels $panels): void
@@ -57,8 +60,9 @@ final class ClientsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'clients.pre-settings', class: PreRegistrationSettings::class);
         Livewire::addComponent(name: 'clients.groups-settings', class: ClientGroupsSettings::class);
         Livewire::addComponent(name: 'clients.groups', class: ClientGroupsPanel::class);
+        Livewire::addComponent(name: 'clients.journal', class: ClientJournalPanel::class);
         // Fiche : convention et étiquettes, avant les panneaux des autres modules.
-        $panels->add('clients.groups', 'clients.view');
+        $panels->add('clients.groups', 'clients.view', ClientPanels::ASIDE);
         $home->figures(ClientFigures::class);
 
         if ($this->app->runningInConsole()) {
