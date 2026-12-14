@@ -27,6 +27,10 @@ final readonly class UpdateClient
         if ($input->homeBranchId !== null && ! $this->branches->exists($input->homeBranchId)) {
             throw ClientRefused::because('unknown_branch');
         }
+        if ($input->referrerId !== null && ($input->referrerId === $person->id
+            || ! Person::query()->whereKey($input->referrerId)->whereNull('merged_into_id')->exists())) {
+            throw ClientRefused::because('unknown_referrer');
+        }
         $person->fill($this->normalize->handle($input))->save();
 
         return $person;

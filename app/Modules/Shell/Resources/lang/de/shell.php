@@ -110,6 +110,7 @@ return [
             'none' => 'Zutritt verweigert · keine Mitgliedschaft',
         ],
         'unknown' => 'Unbekannter Code: :code',
+        'no_photo' => 'Kein Foto',
         'facts' => [
             'days_left' => 'Verbleibende Tage',
             'ends' => 'Ende',

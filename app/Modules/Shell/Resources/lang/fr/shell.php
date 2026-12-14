@@ -110,6 +110,7 @@ return [
             'none' => 'Accès refusé · aucun abonnement',
         ],
         'unknown' => 'Code inconnu : :code',
+        'no_photo' => 'Sans photo',
         'facts' => [
             'days_left' => 'Jours restants',
             'ends' => 'Fin',

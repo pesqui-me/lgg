@@ -24,5 +24,6 @@ final readonly class ScanCard
         public ?string $subtitle = null,
         public array $facts = [],
         public array $actions = [],
+        public ?string $photoUrl = null,
     ) {}
 }

@@ -129,7 +129,7 @@ QR code), avec la saisie du code à la main en secours. Choix techniques : ADR 0
 - **La fiche arrive en moins d'une seconde** :
   - le verdict en couleur, avec un son différent selon le cas (deux notes claires, ou deux notes
     graves) ;
-  - le client (initiales en attendant les photos du module Clients), son code et sa formule ;
+  - le client (sa photo, ou « Sans photo » en orange), son code et sa formule ;
   - les jours restants, la fin, et depuis quand il est client.
 - **Un refus dit pourquoi** : « expiré depuis 3 jours », « en pause jusqu'au 17 déc. », « abonné à
   Fidjrossè », « commence le 20 déc. », « aucun abonnement ».
@@ -158,6 +158,32 @@ sur l'écran d'accueil et une fenêtre sans barre d'adresse. Choix techniques : 
 - **Rien de privé n'est gardé sur l'appareil** : seules les feuilles de style et les scripts
   sont en cache.
 - **L'application des clients** viendra avec l'espace client.
+
+## Inscription express et photo au poste (module 1, 14 déc. 2026)
+
+Créer un client prend moins d'une minute, photo comprise. Seuls le nom et le téléphone sont
+obligatoires ; le reste se complète « plus tard, si le client a le temps ».
+
+- **Une seule page** : prénom, nom, téléphone, puis des pastilles « + E-mail », « + Date de
+  naissance », « + Contact d'urgence », « + Parrain », « + Comment nous a-t-il connus ? » qui
+  ouvrent chacune leur champ. Deux boutons : « Créer seulement » et « Créer et vendre » (la caisse
+  s'ouvre sur le nouveau client).
+- **Le téléphone se tape comme on le dit** : l'indicatif du pays (réglage
+  `clients.phone_prefix`, vide par défaut) est ajouté seul, et la page montre « Enregistré comme
+  +229 01 97 00 00 01 ».
+- **Pas de doublon par mégarde** : dès que le numéro, l'e-mail ou le nom avec la date de naissance
+  ressemble à une fiche existante, un bandeau la montre avec sa photo, son code et son ancienneté :
+  « Ouvrir sa fiche » ou « Ce n'est pas la même personne ». La création attend une réponse.
+- **La photo au poste, en trois temps** : *Prendre* (webcam du poste, ovale de cadrage, lumière et
+  netteté mesurées en direct, barre d'espace pour déclencher), *Vérifier* (« un peu sombre » ou
+  « floue » avec « Reprendre » mis en avant, mais « Garder quand même » possible), *Recadrer*
+  (glisser, zoom, flèches du clavier, aperçu carte et liste). « Importer un fichier » suit les
+  mêmes étapes. Le bouton principal de chaque étape a le focus : Espace, puis Entrée, puis Entrée.
+- **Une photo légère et privée** : 400 × 400 px en JPEG (environ 50 Ko), refaite par le serveur,
+  rangée sur le disque privé sous un nom imprévisible et servie seulement à l'équipe connectée.
+- **Sans photo, ça se voit** : au scan, un cadre orange « Sans photo » remplace le visage, pour
+  que l'accueil pense à la prendre. La fiche garde un bouton appareil photo pour la changer ou la
+  retirer.
 
 ## Ordre des maquettes
 

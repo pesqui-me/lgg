@@ -37,15 +37,27 @@
 
 @if ($card->name !== null)
     <div @class(['grid gap-x-5 gap-y-4 p-4 sm:p-6', 'sm:grid-cols-[104px_minmax(0,1fr)]' => ! $compact, 'grid-cols-[56px_minmax(0,1fr)]' => $compact])>
-        {{-- La photo viendra avec le module Clients ; en attendant, les initiales. --}}
-        <div @class([
-            'flex items-center justify-center rounded-md bg-brand-soft font-black text-brand-ink ng-condensed',
-            'hidden size-[104px] text-[44px] sm:flex' => ! $compact,
-            'size-14 text-2xl' => $compact,
-        ]) aria-hidden="true">{{ $card->initials }}</div>
+        {{-- La photo pour reconnaître le client d'un coup d'œil ; sans photo, on le dit en orange. --}}
+        @if ($card->photoUrl !== null)
+            <img src="{{ $card->photoUrl }}" alt="" @class(['rounded-md object-cover', 'hidden size-[104px] sm:block' => ! $compact, 'size-14' => $compact])>
+        @else
+            <div @class([
+                'flex flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-brand bg-warning-soft text-warning',
+                'hidden size-[104px] sm:flex' => ! $compact,
+                'size-14' => $compact,
+            ])>
+                <span @class(['font-black leading-none ng-condensed', 'text-[40px]' => ! $compact, 'text-xl' => $compact]) aria-hidden="true">{{ $card->initials }}</span>
+                @unless ($compact)
+                    <span class="text-xs font-bold">{{ __('shell::shell.scan.no_photo') }}</span>
+                @endunless
+            </div>
+        @endif
         <div class="min-w-0">
             <p @class(['truncate font-extrabold leading-tight tracking-tight ng-condensed', 'text-[30px] sm:text-[34px]' => ! $compact, 'text-2xl' => $compact])>{{ $card->name }}</p>
             <p class="mt-0.5 truncate text-[15px] text-ink-muted">{{ $card->subtitle }}</p>
+            @if ($card->photoUrl === null)
+                <p @class(['mt-1 inline-flex items-center gap-1 rounded-xs bg-warning-soft px-2 py-0.5 text-xs font-bold text-warning', 'sm:hidden' => ! $compact])><x-ui.icon name="camera" :size="14" />{{ __('shell::shell.scan.no_photo') }}</p>
+            @endif
             @if ($card->facts !== [] && ! $compact)
                 <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
                     @foreach ($card->facts as $fact)

@@ -110,6 +110,7 @@ return [
             'none' => 'Access denied · no membership',
         ],
         'unknown' => 'Unknown code: :code',
+        'no_photo' => 'No photo',
         'facts' => [
             'days_left' => 'Days left',
             'ends' => 'Ends',

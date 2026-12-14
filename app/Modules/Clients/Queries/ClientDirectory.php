@@ -9,6 +9,7 @@ use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Models\Person;
+use App\Modules\Clients\Support\ClientPhoto;
 use App\Modules\Clients\Support\Phone;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -95,7 +96,10 @@ final class ClientDirectory implements Clients
 
     public static function card(Person $person): ClientCard
     {
-        return new ClientCard($person->id, $person->public_id, (string) $person->code, $person->fullName(), $person->phone, $person->email, $person->home_branch_id, $person->created_at);
+        return new ClientCard(
+            $person->id, $person->public_id, (string) $person->code, $person->fullName(), $person->phone, $person->email,
+            $person->home_branch_id, $person->created_at, ClientPhoto::url($person),
+        );
     }
 
     private function follow(?Person $person): ?ClientCard

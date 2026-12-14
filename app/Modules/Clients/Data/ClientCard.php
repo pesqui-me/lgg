@@ -20,5 +20,6 @@ final readonly class ClientCard
         public ?string $email,
         public ?int $homeBranchId,
         public ?CarbonImmutable $since = null,
+        public ?string $photoUrl = null,
     ) {}
 }
