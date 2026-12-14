@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients;
 
+use App\Modules\Clients\Console\PurgePreRegistrationsCommand;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Livewire\ClientForm;
 use App\Modules\Clients\Livewire\ClientList;
 use App\Modules\Clients\Livewire\ClientRegister;
+use App\Modules\Clients\Livewire\PreRegister;
+use App\Modules\Clients\Livewire\PreRegistrationSettings;
 use App\Modules\Clients\Queries\ClientCommands;
 use App\Modules\Clients\Queries\ClientDirectory;
 use App\Modules\Clients\Queries\ClientFigures;
 use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Clients\Support\TypedClient;
 use App\Modules\Organization\Data\SettingDefinition;
+use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Support\Commands\CommandAction;
@@ -21,6 +25,7 @@ use App\Support\Commands\CommandRegistry;
 use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
+use App\Support\Navigation\NavSection;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -35,6 +40,7 @@ final class ClientsServiceProvider extends ServiceProvider
     public function boot(SettingsRegistry $registry, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands): void
     {
         $navigation->add(new NavItem('clients', 'clients::clients.nav', 'clients.index', 'users', ['clients.view'], order: 10, activeRoutes: 'clients.*'));
+        $navigation->add(new NavItem('clients-pre', 'clients::clients.pre_settings.nav', 'settings.pre-registration', 'qr-code', ['organization.manage_branch_settings'], NavSection::Settings, 25, description: 'clients::clients.pre_settings.nav_description'));
 
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'clients');
@@ -44,7 +50,13 @@ final class ClientsServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'clients.list', class: ClientList::class);
         Livewire::addComponent(name: 'clients.form', class: ClientForm::class);
         Livewire::addComponent(name: 'clients.register', class: ClientRegister::class);
+        Livewire::addComponent(name: 'clients.pre-register', class: PreRegister::class);
+        Livewire::addComponent(name: 'clients.pre-settings', class: PreRegistrationSettings::class);
         $home->figures(ClientFigures::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([PurgePreRegistrationsCommand::class]);
+        }
 
         // Barre de commande : trouver un client, en créer un (la saisie devient son nom ou son téléphone).
         $commands->source(ClientCommands::class);
@@ -59,5 +71,7 @@ final class ClientsServiceProvider extends ServiceProvider
         $registry->declare(new SettingDefinition('clients.code_prefix', SettingType::String, ''));
         // Indicatif ajouté aux numéros saisis sans « + » (ex. « +229 »). Vide par défaut.
         $registry->declare(new SettingDefinition('clients.phone_prefix', SettingType::String, ''));
+        // Pré-inscription par QR code (affiche du club) : ouverte par défaut, fermable par succursale.
+        $registry->declare(new SettingDefinition('clients.pre_registration', SettingType::Boolean, true, SettingScope::Branch));
     }
 }

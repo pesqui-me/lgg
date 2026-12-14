@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $emergency_phone
  * @property int|null $referrer_id
  * @property ClientSource|null $source
+ * @property CarbonImmutable|null $whatsapp_offers_at
  * @property int|null $home_branch_id
  * @property string|null $notes
  * @property int|null $merged_into_id
@@ -73,6 +74,7 @@ final class Person extends Model
             'birth_date' => 'immutable_date',
             'gender' => Gender::class,
             'photo_at' => 'immutable_datetime',
+            'whatsapp_offers_at' => 'immutable_datetime',
             'source' => ClientSource::class,
         ];
     }

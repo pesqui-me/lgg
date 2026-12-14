@@ -111,6 +111,8 @@ return [
         ],
         'unknown' => 'Código desconocido: :code',
         'no_photo' => 'Sin foto',
+        'pre_registration' => 'Preinscripción en línea',
+        'pre_registration_subtitle' => 'Para terminar en recepción: plan y pago',
         'facts' => [
             'days_left' => 'Días restantes',
             'ends' => 'Fin',
@@ -119,6 +121,8 @@ return [
             'branch' => 'Abonado en',
             'starts' => 'Empieza el',
             'since' => 'Cliente desde',
+            'pre_since' => 'Rellenada',
+            'pre_until' => 'Válida hasta',
         ],
         'actions' => [
             'renew' => 'Renovar · :price',
@@ -127,6 +131,7 @@ return [
             'sell' => 'Vender',
             'search' => 'Buscar',
             'create' => 'Crear el cliente',
+            'resume' => 'Terminar la inscripción',
         ],
         'camera' => [
             'open' => 'Cámara',

@@ -111,6 +111,8 @@ return [
         ],
         'unknown' => 'Unbekannter Code: :code',
         'no_photo' => 'Kein Foto',
+        'pre_registration' => 'Online-Voranmeldung',
+        'pre_registration_subtitle' => 'Am Empfang abschließen: Tarif und Zahlung',
         'facts' => [
             'days_left' => 'Verbleibende Tage',
             'ends' => 'Ende',
@@ -119,6 +121,8 @@ return [
             'branch' => 'Mitglied in',
             'starts' => 'Beginnt am',
             'since' => 'Kunde seit',
+            'pre_since' => 'Ausgefüllt',
+            'pre_until' => 'Gültig bis',
         ],
         'actions' => [
             'renew' => 'Verlängern · :price',
@@ -127,6 +131,7 @@ return [
             'sell' => 'Verkaufen',
             'search' => 'Suchen',
             'create' => 'Kunden anlegen',
+            'resume' => 'Anmeldung abschließen',
         ],
         'camera' => [
             'open' => 'Kamera',

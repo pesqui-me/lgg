@@ -61,4 +61,13 @@ final class PhotoImage
 
         return (string) ob_get_clean();
     }
+
+    /** Recadre au centre en carré de $size px et réencode en JPEG. */
+    public static function square(string $contents, int $size, int $quality): string
+    {
+        [$source, $width, $height] = self::open($contents);
+        $side = min($width, $height);
+
+        return self::jpeg($source, intdiv($width - $side, 2), intdiv($height - $side, 2), $side, $side, $size, $size, $quality);
+    }
 }

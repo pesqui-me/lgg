@@ -111,6 +111,8 @@ return [
         ],
         'unknown' => 'Unknown code: :code',
         'no_photo' => 'No photo',
+        'pre_registration' => 'Online pre-registration',
+        'pre_registration_subtitle' => 'To finish at the front desk: plan and payment',
         'facts' => [
             'days_left' => 'Days left',
             'ends' => 'Ends',
@@ -119,6 +121,8 @@ return [
             'branch' => 'Member at',
             'starts' => 'Starts on',
             'since' => 'Client since',
+            'pre_since' => 'Filled in',
+            'pre_until' => 'Valid until',
         ],
         'actions' => [
             'renew' => 'Renew · :price',
@@ -127,6 +131,7 @@ return [
             'sell' => 'Sell',
             'search' => 'Search',
             'create' => 'Create client',
+            'resume' => 'Finish the sign-up',
         ],
         'camera' => [
             'open' => 'Camera',

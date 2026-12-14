@@ -111,6 +111,8 @@ return [
         ],
         'unknown' => '未知代码：:code',
         'no_photo' => '无照片',
+        'pre_registration' => '线上预登记',
+        'pre_registration_subtitle' => '请在前台完成：选择套餐并付款',
         'facts' => [
             'days_left' => '剩余天数',
             'ends' => '结束',
@@ -119,6 +121,8 @@ return [
             'branch' => '所属门店',
             'starts' => '开始日期',
             'since' => '客户始于',
+            'pre_since' => '填写于',
+            'pre_until' => '有效期至',
         ],
         'actions' => [
             'renew' => '续费 · :price',
@@ -127,6 +131,7 @@ return [
             'sell' => '销售',
             'search' => '查找',
             'create' => '新建客户',
+            'resume' => '完成登记',
         ],
         'camera' => [
             'open' => '摄像头',

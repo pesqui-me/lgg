@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Clients\Livewire;
 
 use App\Modules\Clients\Actions\ChangeClientPhoto;
+use App\Modules\Clients\Actions\ClaimPreRegistration;
 use App\Modules\Clients\Actions\NormalizeClient;
 use App\Modules\Clients\Actions\RegisterClient;
 use App\Modules\Clients\Data\ClientInput;
@@ -12,8 +13,10 @@ use App\Modules\Clients\Enums\ClientSource;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Clients\Exceptions\PossibleDuplicates;
 use App\Modules\Clients\Models\Person;
+use App\Modules\Clients\Models\PreRegistration;
 use App\Modules\Clients\Queries\ClientDirectory;
 use App\Modules\Clients\Queries\DuplicateFinder;
+use App\Modules\Clients\Queries\PendingPreRegistrations;
 use App\Modules\Clients\Support\ClientPhoto;
 use App\Modules\Clients\Support\Phone;
 use App\Modules\Clients\Support\TypedClient;
@@ -26,6 +29,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -34,6 +38,8 @@ use Livewire\WithFileUploads;
  * Inscription express au comptoir : prénom, nom, téléphone, photo, et c'est fini. Le reste
  * (naissance, urgence, parrain, provenance) se complète « plus tard » en un geste. Une fiche
  * qui ressemble s'affiche dès la saisie du téléphone, avec sa photo, pour éviter le doublon.
+ * Une pré-inscription faite sur le téléphone du client (code scanné, numéro tapé ou liste des
+ * personnes en attente) remplit la fiche et apporte son selfie.
  */
 #[Layout('layouts::admin')]
 final class ClientRegister extends Component
@@ -66,11 +72,55 @@ final class ClientRegister extends Component
     /** @var list<int> fiches écartées par « Ce n'est pas lui / elle » */
     public array $distinct = [];
 
-    public function mount(): void
+    /** Code de la pré-inscription reprise, s'il y en a une. */
+    #[Locked]
+    public ?string $preCode = null;
+
+    /** Le selfie de la pré-inscription sera la photo de la fiche (tant que l'accueil ne l'écarte pas). */
+    #[Locked]
+    public bool $usePrePhoto = false;
+
+    public function mount(PendingPreRegistrations $pending): void
     {
         abort_unless(Gate::allows('clients.manage'), 403);
+        $pre = request()->query('pre');
+        if (is_string($pre) && $pre !== '') {
+            $this->resume($pre, $pending);
+
+            return;
+        }
         $typed = request()->query('q');
         $this->prefill(is_string($typed) ? $typed : '');
+    }
+
+    /** Reprend une pré-inscription : ses champs remplissent la fiche, son selfie devient la photo. */
+    public function resume(string $code, PendingPreRegistrations $pending): void
+    {
+        abort_unless(Gate::allows('clients.manage'), 403);
+        $pre = $pending->byCode($code);
+        if ($pre === null) {
+            $this->addError('pre', Translate::text('clients::clients.register.pre.gone'));
+
+            return;
+        }
+        $prefix = app(NormalizeClient::class)->prefix();
+        $this->preCode = $pre->code;
+        $this->firstName = $pre->first_name;
+        $this->lastName = $pre->last_name;
+        $this->phone = Phone::local($pre->phone, $prefix);
+        $this->birthDate = $pre->birth_date?->toDateString() ?? '';
+        $this->distinct = [];
+        $this->photo = null;
+        $this->usePrePhoto = $pre->photo_path !== null;
+        $this->dispatch('ng-photo-preset', url: $this->usePrePhoto ? $pending->card($pre)->photoUrl : null);
+    }
+
+    /** Abandonne la reprise : la fiche redevient vierge, la pré-inscription reste en attente. */
+    public function forgetPre(): void
+    {
+        $this->reset(['preCode', 'usePrePhoto', 'firstName', 'lastName', 'phone', 'birthDate', 'distinct', 'photo']);
+        $this->resetErrorBag();
+        $this->dispatch('ng-photo-preset', url: null);
     }
 
     public function notThem(int $id): void
@@ -94,22 +144,26 @@ final class ClientRegister extends Component
     public function forgetPhoto(): void
     {
         $this->photo = null;
+        $this->usePrePhoto = false;
     }
 
-    public function create(RegisterClient $register, ChangeClientPhoto $photos, DuplicateFinder $finder, BranchContext $context): void
+    public function create(RegisterClient $register, ChangeClientPhoto $photos, DuplicateFinder $finder, BranchContext $context, PendingPreRegistrations $pending, ClaimPreRegistration $claim): void
     {
-        $this->register($register, $photos, $finder, $context, sell: false);
+        $this->register($register, $photos, $finder, $context, $pending, $claim, sell: false);
     }
 
-    public function createAndSell(RegisterClient $register, ChangeClientPhoto $photos, DuplicateFinder $finder, BranchContext $context): void
+    public function createAndSell(RegisterClient $register, ChangeClientPhoto $photos, DuplicateFinder $finder, BranchContext $context, PendingPreRegistrations $pending, ClaimPreRegistration $claim): void
     {
-        $this->register($register, $photos, $finder, $context, sell: true);
+        $this->register($register, $photos, $finder, $context, $pending, $claim, sell: true);
     }
 
-    public function render(DuplicateFinder $finder, NormalizeClient $normalize, Settings $settings): View
+    public function render(DuplicateFinder $finder, NormalizeClient $normalize, Settings $settings, PendingPreRegistrations $pending): View
     {
         $prefix = $normalize->prefix();
         $typedPhone = Phone::withPrefix($this->phone, $prefix);
+        $current = $this->preCode === null ? null : $pending->byCode($this->preCode);
+        // Le numéro tapé est celui d'une personne pré-inscrite : on propose de reprendre ce qu'elle a rempli.
+        $phoneMatch = $this->preCode === null ? $pending->byPhone($typedPhone) : null;
 
         return view('clients::livewire.register', [
             'prefix' => $prefix,
@@ -120,10 +174,16 @@ final class ClientRegister extends Component
             'sources' => ClientSource::cases(),
             'canSell' => Route::has('sales.create') && Gate::allows('sales.sell'),
             'codePrefix' => mb_strtoupper(trim((string) $settings->get('clients.code_prefix'))),
+            'pre' => $current,
+            'preSince' => $current === null ? null : $this->since($current),
+            'prePhotoUrl' => $current !== null && $this->usePrePhoto ? $pending->card($current)->photoUrl : null,
+            'phoneMatch' => $phoneMatch === null ? null : ['code' => $phoneMatch->code, 'name' => $phoneMatch->fullName(), 'since' => $this->since($phoneMatch)],
+            'waiting' => $this->preCode === null ? $this->waiting($pending) : [],
+            'waitingCount' => $this->preCode === null ? $pending->count() : 0,
         ])->title(Translate::text('clients::clients.register.title'));
     }
 
-    private function register(RegisterClient $register, ChangeClientPhoto $photos, DuplicateFinder $finder, BranchContext $context, bool $sell): void
+    private function register(RegisterClient $register, ChangeClientPhoto $photos, DuplicateFinder $finder, BranchContext $context, PendingPreRegistrations $pending, ClaimPreRegistration $claim, bool $sell): void
     {
         abort_unless(Gate::allows('clients.manage'), 403);
         $this->validate([
@@ -176,6 +236,10 @@ final class ClientRegister extends Component
             } catch (ClientRefused $e) {
                 $message .= ' '.$e->getMessage();
             }
+        }
+        $pre = $this->preCode === null ? null : $pending->byCode($this->preCode);
+        if ($pre !== null) {
+            $claim->handle($pre, $person->refresh(), $this->usePrePhoto);
         }
         session()->flash('clients.saved', $message);
 
@@ -242,6 +306,26 @@ final class ClientRegister extends Component
             ->orderBy('last_name')->limit(5)->get()
             ->map(fn (Person $p): array => ['id' => $p->id, 'name' => $p->fullName(), 'code' => (string) $p->code, 'photoUrl' => ClientPhoto::url($p)])
             ->all());
+    }
+
+    /**
+     * Les dernières pré-inscriptions en attente, à reprendre d'un clic.
+     *
+     * @return list<array{code: string, name: string, since: string, photoUrl: string|null}>
+     */
+    private function waiting(PendingPreRegistrations $pending): array
+    {
+        return array_values($pending->recent(4)->map(fn (PreRegistration $pre): array => [
+            'code' => $pre->code,
+            'name' => $pre->fullName(),
+            'since' => $this->since($pre),
+            'photoUrl' => $pending->card($pre)->photoUrl,
+        ])->all());
+    }
+
+    private function since(PreRegistration $pre): string
+    {
+        return $pre->updated_at->settings(['locale' => app()->getLocale()])->diffForHumans();
     }
 
     private function actorId(): ?int

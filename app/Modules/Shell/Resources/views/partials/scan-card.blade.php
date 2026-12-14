@@ -3,11 +3,13 @@
     $banner = fn (string $result): string => match ($result) {
         'allowed' => 'bg-success-soft text-success',
         'refused' => 'bg-danger-soft text-danger',
+        'pending' => 'bg-brand-soft text-brand-ink',
         default => 'bg-warning-soft text-warning',
     };
     $icon = fn (string $result): string => match ($result) {
         'allowed' => 'circle-check',
         'refused' => 'circle-x',
+        'pending' => 'user-plus',
         default => 'scan-line',
     };
     $factTone = fn (string $tone): string => match ($tone) {

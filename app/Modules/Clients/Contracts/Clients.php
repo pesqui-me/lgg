@@ -6,6 +6,7 @@ namespace App\Modules\Clients\Contracts;
 
 use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Clients\Data\ClientInput;
+use App\Modules\Clients\Data\PreRegistrationCard;
 use App\Modules\Clients\Exceptions\ClientRefused;
 
 /**
@@ -45,4 +46,10 @@ interface Clients
      * @return list<ClientCard>
      */
     public function search(string $term, int $limit = 10): array;
+
+    /**
+     * Pré-inscription encore valable de la succursale courante, d'après le code lu au scan
+     * (« PRE-7K4QMX ») ; null sinon.
+     */
+    public function preRegistration(string $scanned): ?PreRegistrationCard;
 }

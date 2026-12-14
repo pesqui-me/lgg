@@ -1,4 +1,9 @@
 import './photo';
+import './selfie';
+import { qrInto } from './qr';
+
+// QR codes affichés par les pages (pré-inscription, affiche) : dessinés à la demande.
+window.ngQrInto = (target, text) => qrInto(target, text).catch(() => target.replaceChildren());
 
 // Dernière action de la personne (clic, touche, défilement) : sert au verrouillage
 // automatique du poste d'accueil partagé. Les rafraîchissements automatiques n'en sont pas.

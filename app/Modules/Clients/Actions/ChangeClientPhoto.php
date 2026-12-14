@@ -22,14 +22,14 @@ final readonly class ChangeClientPhoto
 
     public const int SIZE = 400;
 
-    private const int QUALITY = 82;
+    public const int QUALITY = 82;
 
     public function handle(Person $person, string $contents): Person
     {
         if ($person->merged_into_id !== null) {
             throw ClientRefused::because('merged');
         }
-        $jpeg = $this->square($contents);
+        $jpeg = PhotoImage::square($contents, self::SIZE, self::QUALITY);
 
         $path = 'clients/photos/'.$person->public_id.'/'.Str::random(40).'.jpg';
         Storage::disk(self::DISK)->put($path, $jpeg);
@@ -41,14 +41,5 @@ final readonly class ChangeClientPhoto
         }
 
         return $person;
-    }
-
-    /** Recadre au centre en carré et réencode : seul ce qu'on a dessiné est gardé. */
-    private function square(string $contents): string
-    {
-        [$source, $width, $height] = PhotoImage::open($contents);
-        $side = min($width, $height);
-
-        return PhotoImage::jpeg($source, intdiv($width - $side, 2), intdiv($height - $side, 2), $side, $side, self::SIZE, self::SIZE, self::QUALITY);
     }
 }
