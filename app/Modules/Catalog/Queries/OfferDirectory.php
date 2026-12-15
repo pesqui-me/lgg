@@ -227,6 +227,7 @@ final readonly class OfferDirectory implements Offers
             $pending ? $price->nextPrice() : null,
             $pending ? $price->next_from?->toDateString() : null,
             $offer->convention_id,
+            $offer->highlights->in($locale),
         );
     }
 }

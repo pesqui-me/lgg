@@ -47,7 +47,7 @@ use Livewire\Component;
 #[Layout('layouts::admin')]
 final class OfferPage extends Component
 {
-    public const array TABS = ['prix', 'regles', 'historique'];
+    public const array TABS = ['prix', 'regles', 'vitrine', 'historique'];
 
     /** Arrondi du recalcul « mêmes remises », en unités mineures (100 F, 1 €). */
     private const int ROUNDING = 100;

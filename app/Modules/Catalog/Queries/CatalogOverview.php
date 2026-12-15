@@ -95,6 +95,25 @@ final readonly class CatalogOverview
     }
 
     /**
+     * Les offres non archivées dans l'ordre du site et de la caisse, pour le panneau « Ordre ».
+     *
+     * @return list<array{publicId: string, name: string, kind: string, icon: string, family: string, draft: bool, counterOnly: bool}>
+     */
+    public function order(string $locale): array
+    {
+        return array_values(Offer::query()->orderBy('sort_order')->orderBy('code')->get()
+            ->map(fn (Offer $offer): array => [
+                'publicId' => $offer->public_id,
+                'name' => $offer->name->in($locale),
+                'kind' => $offer->kind->value,
+                'icon' => $offer->kind->icon(),
+                'family' => OfferTerms::kind($offer->kind, $locale),
+                'draft' => $offer->status === OfferStatus::Draft,
+                'counterOnly' => ! $offer->is_public || $offer->convention_id !== null,
+            ])->all());
+    }
+
+    /**
      * @param  array<int, string>  $conventions
      * @param  Collection<int, OfferPromotion>  $promotions
      * @return array<string, mixed>

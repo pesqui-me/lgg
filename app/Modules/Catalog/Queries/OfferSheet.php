@@ -465,6 +465,10 @@ final readonly class OfferSheet
                     ]),
                 OfferEventKind::RateRemoved => $h('rate_removed', ['name' => (string) ($data['name'] ?? '')]),
                 OfferEventKind::PromotionAdded, OfferEventKind::PromotionChanged, OfferEventKind::PromotionStopped => $this->promotionText($offer, $event->kind, $data, $locale),
+                OfferEventKind::ShowcaseChanged => $h('showcase_changed', ['langs' => implode(', ', array_map(
+                    fn (mixed $code): string => Translate::text('catalog::catalog.showcase.languages.'.(is_string($code) ? $code : ''), [], $locale),
+                    is_array($data['locales'] ?? null) ? $data['locales'] : [],
+                ))]),
             };
             $items[] = [
                 'date' => $date($event->created_at),

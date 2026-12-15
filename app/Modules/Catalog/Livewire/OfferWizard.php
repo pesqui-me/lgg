@@ -77,6 +77,9 @@ final class OfferWizard extends Component
 
     public string $description = '';
 
+    /** @var list<string> Points forts dans la langue principale (trois cases ; la vitrine en gère plus). */
+    public array $highlights = ['', '', ''];
+
     public string $error = '';
 
     /** @var array{status: string, name: string, publicId: string, codes: list<array{label: string, code: string}>, reserved: string}|null */
@@ -262,6 +265,7 @@ final class OfferWizard extends Component
             $this->isPublic,
             $status,
             ctype_digit($this->conventionId) ? (int) $this->conventionId : null,
+            [(string) config('app.locale') => $this->highlights] + ($existing !== null ? $existing->highlights->values : []),
         );
 
         try {
@@ -270,7 +274,7 @@ final class OfferWizard extends Component
                 : $create->handle($input, $this->actorId());
         } catch (InvalidOffer $e) {
             $this->error = $e->getMessage();
-            $this->step = in_array($e->field, ['description', 'convention'], true) ? 3 : 2;
+            $this->step = in_array($e->field, ['description', 'highlights', 'convention'], true) ? 3 : 2;
 
             return;
         }
@@ -399,6 +403,8 @@ final class OfferWizard extends Component
         $this->kind = $model->kind->value;
         $this->name = $model->name->values[$locale] ?? $model->name->in($locale);
         $this->description = $model->description->values[$locale] ?? $model->description->in($locale);
+        $lines = $model->highlights->values[$locale] ?? [];
+        $this->highlights = array_pad($lines, max(3, count($lines)), '');
         $this->allBranchesAccess = $model->all_branches_access;
         $this->allowPause = $model->allow_pause;
         $this->isPublic = $model->is_public;

@@ -7,6 +7,8 @@ namespace App\Modules\Catalog\Models;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
 use App\Support\I18n\TranslatableCast;
+use App\Support\I18n\TranslatableList;
+use App\Support\I18n\TranslatableListCast;
 use App\Support\I18n\TranslatableText;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,6 +27,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonImmutable|null $code_locked_at
  * @property TranslatableText $name
  * @property TranslatableText $description
+ * @property TranslatableList $highlights
  * @property OfferKind $kind
  * @property OfferStatus $status
  * @property bool $all_branches_access
@@ -47,7 +50,7 @@ final class Offer extends Model
     protected $table = 'offers';
 
     protected $fillable = [
-        'code', 'code_locked_at', 'name', 'description', 'kind', 'status',
+        'code', 'code_locked_at', 'name', 'description', 'highlights', 'kind', 'status',
         'all_branches_access', 'allow_pause', 'is_public', 'convention_id', 'sort_order',
     ];
 
@@ -106,6 +109,7 @@ final class Offer extends Model
             'code_locked_at' => 'immutable_datetime',
             'name' => TranslatableCast::class,
             'description' => TranslatableCast::class,
+            'highlights' => TranslatableListCast::class,
             'kind' => OfferKind::class,
             'status' => OfferStatus::class,
             'all_branches_access' => 'boolean',

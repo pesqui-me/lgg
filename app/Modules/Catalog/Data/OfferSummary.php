@@ -41,5 +41,7 @@ final readonly class OfferSummary
         public ?string $nextFrom = null,
         /** Réservée aux membres de cette convention (module Clients) : jamais sur le site. */
         public ?int $conventionId = null,
+        /** @var list<string> Points forts de l'offre, dans l'ordre choisi (vitrine). */
+        public array $highlights = [],
     ) {}
 }

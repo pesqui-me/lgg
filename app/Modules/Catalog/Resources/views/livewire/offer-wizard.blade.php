@@ -343,6 +343,19 @@
                                   class="w-full rounded-sm border border-line-control bg-surface px-3.5 py-3 text-[16px] font-medium text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"></textarea>
                         <p class="{{ $hint }} flex justify-between gap-3"><span>{{ $w('description_hint') }}</span><span class="tabular-nums" x-text="n + ' / 80'">{{ mb_strlen($description) }} / 80</span></p>
                     </div>
+
+                    <fieldset class="grid gap-2">
+                        <legend class="{{ $label }}">{{ $w('highlights') }}</legend>
+                        @foreach ($highlights as $i => $line)
+                            <div class="flex items-center gap-2.5" wire:key="hl-{{ $i }}">
+                                <x-ui.icon name="check" :size="18" :stroke="2.5" class="shrink-0 text-brand" />
+                                <label for="f-hl-{{ $i }}" class="sr-only">{{ $w('highlight_n', ['n' => $i + 1]) }}</label>
+                                <input id="f-hl-{{ $i }}" type="text" maxlength="60" wire:model.blur="highlights.{{ $i }}" placeholder="{{ __('catalog::catalog.showcase.placeholder') }}"
+                                       class="h-11 min-w-0 flex-1 rounded-sm border border-line-control bg-surface px-3.5 text-[15px] font-medium text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none">
+                            </div>
+                        @endforeach
+                        <p class="{{ $hint }}">{{ $w('highlights_hint') }}</p>
+                    </fieldset>
                 @endif
 
                 @if ($step >= 2)
@@ -391,6 +404,14 @@
                             <p class="mt-1 text-[26px] font-black uppercase italic leading-none ng-condensed">{{ $preview['name'] !== '' ? $preview['name'] : $w('preview_name') }}</p>
                             @if ($preview['description'] !== '')
                                 <p class="mt-2 text-[14px] text-white/75">{{ $preview['description'] }}</p>
+                            @endif
+                            @php($shownHighlights = array_values(array_filter(array_map('trim', $highlights))))
+                            @if ($shownHighlights !== [])
+                                <ul class="mt-3 grid gap-1.5 text-[14px]">
+                                    @foreach ($shownHighlights as $line)
+                                        <li class="flex items-start gap-2"><x-ui.icon name="check" :size="16" :stroke="2.5" class="mt-0.5 shrink-0 text-brand" /><span>{{ $line }}</span></li>
+                                    @endforeach
+                                </ul>
                             @endif
                             @if ($preview['from'])
                                 <p class="mt-4 text-[13px] text-white/60">{{ $w('preview_from') }}</p>

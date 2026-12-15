@@ -218,7 +218,8 @@ final class Purchase extends Component
     private function highlights(PriceQuote $quote, bool $allBranches, ?BranchCard $branch): array
     {
         $offer = $quote->offer;
-        $lines = [OfferTerms::describe($offer->kind, $offer->durationValue, $offer->durationUnit, $offer->sessions)];
+        // Les points forts choisis par le club d'abord, puis ce que l'offre donne.
+        $lines = [...$offer->highlights, OfferTerms::describe($offer->kind, $offer->durationValue, $offer->durationUnit, $offer->sessions)];
         $lines[] = $allBranches
             ? Translate::text('site::site.offer.all_clubs')
             : Translate::text('site::site.offer.one_club', ['club' => $branch->name ?? '']);
