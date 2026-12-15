@@ -58,6 +58,8 @@ enum Permission: string
     case EntitlementsManageRules = 'entitlements.manage_rules';
     /** Noter la réponse d'un client relancé (va renouveler, à rappeler, ne renouvelle pas). */
     case EntitlementsFollowUp = 'entitlements.follow_up';
+    /** Le point de la semaine (renouvelés, pas renouvelés et pourquoi, gestes de l'équipe) : gérant et direction. */
+    case EntitlementsReport = 'entitlements.report';
     case SalesView = 'sales.view';
     case SalesSell = 'sales.sell';
     case SalesDiscount = 'sales.discount';

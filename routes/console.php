@@ -19,5 +19,8 @@ Schedule::command('notifications:escalate')->everyFifteenMinutes()->withoutOverl
 // Rappels automatiques aux clients (fins d'abonnement, de pause, carnets), entre 8 h et 20 h.
 Schedule::command('entitlements:send-reminders')->everyFifteenMinutes()->withoutOverlapping();
 
+// Point du lundi au gérant et à la direction, à partir de 8 h (heure de chaque succursale).
+Schedule::command('entitlements:weekly-report')->everyFifteenMinutes()->withoutOverlapping();
+
 // Données personnelles laissées sans suite (pré-inscriptions de plus de 7 jours, selfies compris).
 Schedule::command('clients:purge-pre-registrations')->hourly()->withoutOverlapping();

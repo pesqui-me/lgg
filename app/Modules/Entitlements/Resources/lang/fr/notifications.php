@@ -70,5 +70,10 @@ return [
             'title' => 'Salle fermée :dates',
             'body' => ':reason · noté par :by. :effect',
         ],
+        'weekly_report' => [
+            'label' => 'Point du lundi',
+            'title' => 'Point de la semaine · :branch',
+            'body' => 'Semaine :week : :summary',
+        ],
     ],
 ];

@@ -9,6 +9,7 @@ use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Clients\Support\MemberPagePanels;
 use App\Modules\Entitlements\Console\SendRemindersCommand;
+use App\Modules\Entitlements\Console\SendWeeklyReportsCommand;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Enums\ReminderKind;
 use App\Modules\Entitlements\Events\AccessBlocked;
@@ -19,6 +20,7 @@ use App\Modules\Entitlements\Events\GiftRequestAnswered;
 use App\Modules\Entitlements\Events\GiftRequested;
 use App\Modules\Entitlements\Events\PauseRequested;
 use App\Modules\Entitlements\Events\RemindersReached;
+use App\Modules\Entitlements\Events\WeeklyReportReady;
 use App\Modules\Entitlements\Journal\EntitlementErasureCheck;
 use App\Modules\Entitlements\Journal\EntitlementJournal;
 use App\Modules\Entitlements\Journal\EntryJournal;
@@ -34,6 +36,7 @@ use App\Modules\Entitlements\Livewire\HomeRenewals;
 use App\Modules\Entitlements\Livewire\MemberSubscription;
 use App\Modules\Entitlements\Livewire\MemberVisits;
 use App\Modules\Entitlements\Livewire\Renewals;
+use App\Modules\Entitlements\Livewire\WeeklyReport;
 use App\Modules\Entitlements\Queries\AccessChecks;
 use App\Modules\Entitlements\Queries\BranchRules;
 use App\Modules\Entitlements\Queries\EntitlementClientSegments;
@@ -146,6 +149,10 @@ final class EntitlementsServiceProvider extends ServiceProvider
             new EventDefinition(BranchClosed::KEY, BranchClosed::class, 'entitlements', ['dates', 'reason', 'effect', 'by'], [], defaultRules: [
                 new Rule('entitlements.branch_closed.team', BranchClosed::KEY, [Recipient::role('reception'), Recipient::role('manager')], [Channel::InApp]),
             ]),
+            // Le point du lundi : le gérant et la direction relisent la semaine de la succursale.
+            new EventDefinition(WeeklyReportReady::KEY, WeeklyReportReady::class, 'entitlements', ['branch', 'week', 'summary'], ['due', 'lost'], defaultRules: [
+                new Rule('entitlements.weekly_report.team', WeeklyReportReady::KEY, [Recipient::role('manager'), Recipient::role('owner'), Recipient::role('director')], [Channel::InApp]),
+            ]),
             // Moments de relance (passage des rappels automatiques) : une liste par moment.
             ...array_map(fn (ReminderKind $kind): EventDefinition => new EventDefinition(
                 $kind->eventKey(), RemindersReached::class, 'entitlements', ['count', 'clients'], ['count'], defaultRules: [
@@ -166,6 +173,7 @@ final class EntitlementsServiceProvider extends ServiceProvider
 
         Livewire::addComponent(name: 'entitlements.home-renewals', class: HomeRenewals::class);
         Livewire::addComponent(name: 'entitlements.renewals', class: Renewals::class);
+        Livewire::addComponent(name: 'entitlements.weekly', class: WeeklyReport::class);
         Livewire::addComponent(name: 'entitlements.home-entries', class: HomeEntries::class);
         $home->panel(new HomePanel('entitlements.entries', 'entitlements.home-entries', [HomeKind::Desk], HomeColumn::Side, 20, ['entitlements.enter']));
         $home->panel(new HomePanel('entitlements.renewals', 'entitlements.home-renewals', [HomeKind::Desk, HomeKind::Manager], HomeColumn::Side, 30, ['entitlements.view']));
@@ -174,6 +182,10 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $commands->action(new CommandAction(
             'entitlements.renewals', 'entitlements::entitlements.command.renewals', 'entitlements.renewals', 'calendar-clock',
             abilities: ['entitlements.view'], keywords: 'entitlements::entitlements.command.keywords', order: 30, suggested: true,
+        ));
+        $commands->action(new CommandAction(
+            'entitlements.weekly', 'entitlements::entitlements.command.weekly', 'entitlements.weekly', 'chart-column',
+            abilities: ['entitlements.report'], keywords: 'entitlements::entitlements.command.weekly_keywords', order: 32,
         ));
 
         Livewire::addComponent(name: 'entitlements.rules', class: EntitlementRulesSettings::class);
@@ -199,7 +211,7 @@ final class EntitlementsServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SendRemindersCommand::class]);
+            $this->commands([SendRemindersCommand::class, SendWeeklyReportsCommand::class]);
         }
 
         Event::listen(ClientsMerged::class, MoveEntitlementsOnMerge::class);
