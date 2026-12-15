@@ -36,7 +36,9 @@ use App\Modules\Clients\Models\ClientNote;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Queries\ClientJournalFeed;
 use App\Modules\Entitlements\Actions\PauseEntitlement;
+use App\Modules\Entitlements\Enums\PauseReason;
 use App\Modules\Entitlements\Models\Entitlement;
+use App\Modules\Entitlements\Models\EntitlementEvent;
 use App\Modules\Entitlements\Models\EntitlementPause;
 use App\Modules\Identity\Actions\InviteStaff;
 use App\Modules\Identity\Data\NewStaff;
@@ -207,7 +209,7 @@ describe('effacement', function (): void {
         app(UpdateSetting::class)->handle('sales.allow_credit', true, SettingScope::Branch, $this->branch->id);
         $sale = eraseSell($this, $this->koffi, '2026-12-01', 5000);
         $entitlement = Entitlement::query()->findOrFail($sale->lines[0]->entitlement_id);
-        app(PauseEntitlement::class)->handle($entitlement, CarbonImmutable::parse('2026-12-12'), 10, 'Opéré du genou');
+        app(PauseEntitlement::class)->handle($entitlement, CarbonImmutable::parse('2026-12-12'), 10, 'Opéré du genou', code: PauseReason::Health);
 
         expect(app(ClientErasure::class)->blockers($this->koffi->id))->toBe([
             'Abonnement Mensuel · 1 mois en cours ou à venir : à arrêter ou rembourser d\'abord.',
@@ -223,8 +225,11 @@ describe('effacement', function (): void {
         app(RefundSale::class)->handle($sale->refresh()->load('payments'), PaymentMethod::Cash, 'Départ du client');
         expect(app(ClientErasure::class)->blockers($this->koffi->id))->toBe([]);
         app(EraseClient::class)->handle($this->koffi->refresh(), $this->director->id);
-        expect(EntitlementPause::query()->where('entitlement_id', $entitlement->id)->value('reason'))->toBeNull()
-            ->and(EntitlementPause::query()->where('entitlement_id', $entitlement->id)->count())->toBe(1);
+        $pause = EntitlementPause::query()->where('entitlement_id', $entitlement->id)->sole();
+        expect($pause->reason)->toBeNull()
+            ->and($pause->reason_code)->toBeNull()
+            ->and($pause->medical)->toBeFalse()
+            ->and(EntitlementEvent::query()->where('entitlement_id', $entitlement->id)->where('type', 'paused')->value('data'))->toBe(['from' => '2026-12-12', 'to' => '2026-12-21', 'days' => 10]);
     });
 });
 

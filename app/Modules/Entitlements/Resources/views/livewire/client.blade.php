@@ -147,7 +147,6 @@
             $status = $e->statusOn($today);
             $ends = $e->endsOn();
             $pausing = $e->pauses->first(fn ($p) => $p->ends_on->gte($today));
-            $left = $pauseMax($e->branch_id) - $e->pausedDays();
             $mine = $currentBranch === null || $currentBranch === $e->branch_id;
             $live = in_array($status, [$S::Active, $S::Paused, $S::Scheduled], true);
             $total = $ends ? (int) $e->starts_on->diffInDays($ends) + 1 : null;
@@ -190,7 +189,7 @@
                         @endif
                     </p>
                     @if ($e->pausedDays() > 0)
-                        <p class="mt-0.5 text-[13px] text-ink-muted">{{ trans_choice('entitlements::entitlements.panel.paused_days', $e->pausedDays(), ['count' => $e->pausedDays()]) }} : {{ $e->pauses->map(fn ($p) => $short($p->starts_on).' → '.$short($p->ends_on))->implode(', ') }}</p>
+                        <p class="mt-0.5 text-[13px] text-ink-muted">{{ trans_choice('entitlements::entitlements.panel.paused_days', $e->pausedDays(), ['count' => $e->pausedDays()]) }} : {{ $e->pauses->map(fn ($p) => $short($p->starts_on).' → '.$short($p->ends_on).($p->medical ? ' ('.__('entitlements::entitlements.pause.medical_short').')' : ($p->reason_code ? ' ('.$p->reason_code->label().')' : '')))->implode(', ') }}</p>
                     @endif
                     @if (! $e->countsSessions() && in_array($status, [$S::Active, $S::Paused, $S::Expired], true))
                         @php $came = $e->entries->reject(fn ($x) => $x->isUndone()); @endphp
@@ -206,7 +205,7 @@
                         @if ($canPause && $e->isPausable())
                             @if ($pausing)
                                 <button type="button" wire:click="resume('{{ $e->public_id }}')" class="{{ $btn }}"><x-ui.icon name="refresh-cw" :size="15" />{{ $pausing->starts_on->gt($today) ? __('entitlements::entitlements.actions.cancel_pause') : __('entitlements::entitlements.actions.resume') }}</button>
-                            @elseif ($left > 0)
+                            @else
                                 <button type="button" wire:click="open('{{ $e->public_id }}', 'pause')" class="{{ $btn }}"><x-ui.icon name="pause" :size="15" />{{ __('entitlements::entitlements.actions.pause') }}</button>
                             @endif
                         @endif
@@ -305,20 +304,6 @@
                     </div>
                 </div>
             @endif
-            @if ($openId === $e->public_id && $openAction === 'pause')
-                <form wire:submit="pause" class="grid gap-3 rounded-sm border border-line bg-surface p-4 sm:grid-cols-3 sm:items-end">
-                    <x-ui.input name="pauseStart" type="date" wire:model="pauseStart" :label="__('entitlements::entitlements.pause.start')" />
-                    <x-ui.input name="pauseDays" type="number" min="1" :max="$left" wire:model="pauseDays" :label="__('entitlements::entitlements.pause.days')" :hint="trans_choice('entitlements::entitlements.pause.left', $left, ['count' => $left])" />
-                    <x-ui.input name="reason" wire:model="reason" :label="__('entitlements::entitlements.pause.reason')" />
-                    @if ($nextPaid)
-                        <p class="flex items-center gap-1.5 text-[13px] text-ink-muted sm:col-span-3"><x-ui.icon name="calendar-clock" :size="14" />{{ $t('shift_hint', ['offer' => $next->offer_name]) }}</p>
-                    @endif
-                    <div class="flex gap-3 sm:col-span-3">
-                        <x-ui.button type="submit">{{ __('entitlements::entitlements.actions.confirm_pause') }}</x-ui.button>
-                        <x-ui.button variant="ghost" wire:click="close">{{ __('entitlements::entitlements.actions.close') }}</x-ui.button>
-                    </div>
-                </form>
-            @endif
             @if ($openId === $e->public_id && $openAction === 'cancel')
                 <form wire:submit="cancel" class="grid gap-3 rounded-sm border border-line bg-surface p-4">
                     <x-ui.input name="reason" wire:model="reason" :label="__('entitlements::entitlements.cancel.reason')" :hint="__('entitlements::entitlements.cancel.hint')" />
@@ -350,6 +335,114 @@
                 @endforeach
             </ul>
         </details>
+    @endif
+
+    @if ($drawer)
+        {{-- Tiroir « Mettre en pause » : à droite sur ordinateur, en bas sur téléphone. Les règles de la
+             succursale s'appliquent seules ; ce qui change (ou pourquoi c'est impossible) se lit avant
+             de confirmer. --}}
+        @php
+            $d = $drawer;
+            $p = fn (string $key, array $replace = []): string => __('entitlements::entitlements.pause.'.$key, $replace);
+            $chip = 'ng-press inline-flex min-h-10 items-center gap-1.5 rounded-sm border px-3 py-1.5 text-sm font-bold';
+            $on = 'border-ink bg-ink text-ink-inverse';
+            $off = 'border-line-control bg-surface hover:border-ink';
+            $r = $d['rules'];
+            // Une date ne se coupe pas en fin de ligne (« 17 / déc. »).
+            $nb = fn (string $text): string => str_replace(' ', "\u{00A0}", $text);
+        @endphp
+        <div wire:key="pause-drawer" class="fixed inset-0 z-40 flex items-end justify-end bg-scrim sm:items-stretch" role="dialog" aria-modal="true" aria-labelledby="pause-title" x-on:keydown.escape.window="$wire.close()">
+            <form wire:submit="pause" x-trap.noscroll="true" class="flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-lg bg-surface shadow-2xl sm:h-full sm:max-h-none sm:max-w-md sm:rounded-none">
+                <div class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+                    <div class="min-w-0">
+                        <h2 id="pause-title" class="text-xl font-extrabold">{{ $p('title') }}</h2>
+                        <p class="mt-0.5 truncate text-[13px] text-ink-muted">{{ $d['right']->offer_name }} · {{ $d['branch'] }}</p>
+                    </div>
+                    <button type="button" wire:click="close" class="ng-press inline-flex size-10 shrink-0 items-center justify-center rounded-sm hover:bg-surface-sunken" aria-label="{{ __('entitlements::entitlements.actions.close') }}"><x-ui.icon name="x" :size="20" /></button>
+                </div>
+
+                <div class="grid content-start gap-5 overflow-y-auto px-5 py-4">
+                    <fieldset class="grid gap-2">
+                        <legend class="mb-2 text-[13px] font-bold tracking-wide">{{ $p('from') }}</legend>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach (['today', 'tomorrow', 'date'] as $from)
+                                <button type="button" wire:click="$set('pauseFrom', '{{ $from }}')" aria-pressed="{{ $pauseFrom === $from ? 'true' : 'false' }}" class="{{ $chip }} {{ $pauseFrom === $from ? $on : $off }}">{{ $p('from_'.$from) }}</button>
+                            @endforeach
+                        </div>
+                        @if ($pauseFrom === 'date')
+                            <input type="date" wire:model.live="pauseStart" min="{{ $d['today']->toDateString() }}" aria-label="{{ $p('from_date') }}"
+                                   class="h-11 w-full max-w-56 rounded-sm border border-line-control bg-surface px-3 text-base">
+                        @else
+                            <p class="text-[13px] text-ink-muted">{{ $wday($d['start']) }}</p>
+                        @endif
+                    </fieldset>
+
+                    <fieldset class="grid gap-2">
+                        <legend class="mb-2 text-[13px] font-bold tracking-wide">{{ $p('why') }}</legend>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach ($reasons as $why)
+                                <button type="button" wire:click="$set('pauseWhy', '{{ $why->value }}')" aria-pressed="{{ $pauseWhy === $why->value ? 'true' : 'false' }}" class="{{ $chip }} {{ $pauseWhy === $why->value ? $on : $off }}">{{ $why->label() }}</button>
+                            @endforeach
+                        </div>
+                        @if ($pauseWhy === 'health' && $r->medical)
+                            @if ($d['medical'])
+                                <p class="flex items-start gap-2 text-[13px] font-semibold text-success"><x-ui.icon name="circle-check" :size="16" class="mt-0.5 shrink-0" />{{ $p('certificate', ['date' => $short($d['certificate']), 'max' => $r->medicalMax]) }}</p>
+                            @elseif (! $d['canException'])
+                                <p class="text-[13px] text-ink-muted">{{ $p('ask_manager') }}</p>
+                            @else
+                                <p class="text-[13px] text-ink-muted">{{ $p('need_certificate') }}</p>
+                            @endif
+                        @endif
+                    </fieldset>
+
+                    <fieldset class="grid gap-2">
+                        <legend class="mb-2 text-[13px] font-bold tracking-wide">{{ $p('days') }}</legend>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @foreach ($d['lengths'] as $n)
+                                <button type="button" wire:click="$set('pauseDays', '{{ $n }}')" aria-pressed="{{ $d['days'] === $n ? 'true' : 'false' }}" class="{{ $chip }} {{ $d['days'] === $n ? $on : $off }}">{{ trans_choice('entitlements::entitlements.pause.days_chip', $n, ['count' => $n]) }}</button>
+                            @endforeach
+                            <label class="flex h-10 items-center gap-2 rounded-sm border border-line-control bg-surface px-3 text-sm focus-within:border-ink">
+                                <span class="text-ink-muted">{{ $p('days_other') }}</span>
+                                <input type="number" inputmode="numeric" min="1" max="365" wire:model.live.debounce.400ms="pauseDays" class="w-14 [appearance:textfield] bg-transparent text-right font-bold tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
+                            </label>
+                        </div>
+                        <p class="text-[13px] text-ink-muted">{{ $d['medical'] ? $p('rule_medical', ['max' => $r->medicalMax]) : ($r->onePerMonth ? $p('rule_month', ['branch' => $d['branch'], 'min' => $r->min, 'max' => $r->max]) : $p('rule', ['branch' => $d['branch'], 'min' => $r->min, 'max' => $r->max])) }}</p>
+                    </fieldset>
+
+                    <x-ui.input name="reason" wire:model="reason" :label="$p('detail')" maxlength="255" />
+
+                    @if ($d['refusal'] !== null)
+                        <div role="alert" class="grid gap-1 rounded-sm border border-danger/40 bg-danger-soft p-4 text-[14px] text-danger">
+                            <p class="font-extrabold">{{ $p('blocked') }}</p>
+                            <p>{{ $d['refusal'] }}</p>
+                        </div>
+                    @elseif ($d['preview'] !== null)
+                        @php $v = $d['preview']; @endphp
+                        <div class="grid gap-1.5 rounded-sm border border-line bg-surface-sunken/50 p-4 text-[14px]" aria-live="polite">
+                            <p class="font-extrabold">{{ $p('changes') }}</p>
+                            <ul class="grid list-disc gap-1 pl-5 text-ink-muted marker:text-line-control">
+                                <li>{{ $p('back', ['date' => $nb($wday($v['back']))]) }}</li>
+                                @if ($v['newEnd'] !== null)
+                                    <li>{{ $p('ends', ['offer' => $d['right']->offer_name, 'date' => $nb($wday($v['newEnd'])), 'old' => $nb($short($v['oldEnd']))]) }}</li>
+                                @endif
+                                @forelse ($v['shifted'] as $f)
+                                    <li>{{ $p('shifted', ['offer' => $f['name'], 'from' => $nb($short($f['from'])), 'to' => $f['to'] ? $nb($short($f['to'])) : '…']) }}</li>
+                                @empty
+                                    <li>{{ $p('no_loss') }}</li>
+                                @endforelse
+                            </ul>
+                        </div>
+                    @endif
+                    @error('pauseDays') <p class="text-sm text-danger">{{ $message }}</p> @enderror
+                    @error('pauseStart') <p class="text-sm text-danger">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-3 border-t border-line px-5 py-4">
+                    <x-ui.button variant="ghost" wire:click="close">{{ __('entitlements::entitlements.actions.close') }}</x-ui.button>
+                    <x-ui.button type="submit" :disabled="$d['refusal'] !== null || $d['days'] < 1">{{ trans_choice('entitlements::entitlements.pause.confirm', max(1, $d['days']), ['count' => max(1, $d['days'])]) }}</x-ui.button>
+                </div>
+            </form>
+        </div>
     @endif
 
     @if ($canGrant)

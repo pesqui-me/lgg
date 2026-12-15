@@ -8,6 +8,7 @@ use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Data\PreRegistrationCard;
 use App\Modules\Clients\Exceptions\ClientRefused;
+use Carbon\CarbonImmutable;
 
 /**
  * Accès des autres modules aux clients.
@@ -68,4 +69,10 @@ interface Clients
      * @return list<string>
      */
     public function documentWarnings(int $personId): array;
+
+    /**
+     * Le jour où le certificat médical encore valable du client a été ajouté à sa fiche, ou null
+     * s'il n'y en a pas : une pause pour raison médicale au-delà des règles habituelles en dépend.
+     */
+    public function medicalCertificate(int $personId, CarbonImmutable $on): ?CarbonImmutable;
 }

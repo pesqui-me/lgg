@@ -14,6 +14,7 @@ use App\Modules\Entitlements\Actions\PauseEntitlement;
 use App\Modules\Entitlements\Actions\ResumeEntitlement;
 use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
+use App\Modules\Entitlements\Enums\PauseReason;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Livewire\ClientEntitlements;
 use App\Modules\Entitlements\Models\Entitlement;
@@ -75,21 +76,27 @@ it('refuse une offre non vendue dans la succursale', function (): void {
         ->toThrow(EntitlementRefused::class);
 });
 
-it('met en pause, recule la fin et respecte durée minimale, quota et chevauchements', function (): void {
+it('met en pause, recule la fin et respecte durée, chevauchements et une pause par mois', function (): void {
     $e = grantMonthly($this);
     $pause = app(PauseEntitlement::class);
 
-    expect(fn () => $pause->handle($e, CarbonImmutable::parse('2026-12-09'), 10))->toThrow(EntitlementRefused::class) // passé
-        ->and(fn () => $pause->handle($e, CarbonImmutable::parse('2026-12-15'), 3))->toThrow(EntitlementRefused::class) // < 7 jours
-        ->and(fn () => $pause->handle($e, CarbonImmutable::parse('2026-12-15'), 31))->toThrow(EntitlementRefused::class); // quota 30
+    expect(fn () => $pause->handle($e, CarbonImmutable::parse('2026-12-09'), 10))->toThrow(EntitlementRefused::class, 'Une pause ne peut pas commencer dans le passé.')
+        ->and(fn () => $pause->handle($e, CarbonImmutable::parse('2026-12-15'), 3))->toThrow(EntitlementRefused::class, 'Une pause dure au moins 7 jours.')
+        ->and(fn () => $pause->handle($e, CarbonImmutable::parse('2026-12-15'), 31))->toThrow(EntitlementRefused::class, 'Une pause dure au plus 30 jours.');
 
-    $pause->handle($e, CarbonImmutable::parse('2026-12-15'), 10);
+    $pause->handle($e, CarbonImmutable::parse('2026-12-15'), 10, code: PauseReason::Travel);
     $e->load('pauses');
     expect($e->endsOn()?->toDateString())->toBe('2027-01-19')
+        ->and($e->pauses->first()?->reason_code)->toBe(PauseReason::Travel)
         ->and($e->statusOn(CarbonImmutable::parse('2026-12-20')))->toBe(EntitlementStatus::Paused)
         ->and($e->statusOn(CarbonImmutable::parse('2027-01-15')))->toBe(EntitlementStatus::Active)
-        ->and(fn () => $pause->handle($e, CarbonImmutable::parse('2026-12-20'), 7))->toThrow(EntitlementRefused::class) // chevauche
-        ->and(fn () => $pause->handle($e, CarbonImmutable::parse('2027-01-01'), 21))->toThrow(EntitlementRefused::class); // reste 20 jours
+        ->and(fn () => $pause->handle($e, CarbonImmutable::parse('2026-12-20'), 7))->toThrow(EntitlementRefused::class, 'Une pause est déjà prévue du 15 déc. au 24 déc., sur ces jours-là.')
+        ->and(fn () => $pause->handle($e, CarbonImmutable::parse('2026-12-28'), 7))->toThrow(EntitlementRefused::class, 'Déjà une pause en décembre : une seule par mois, sauf exception médicale.')
+        ->and(fn () => $pause->handle($e, CarbonImmutable::parse('2027-01-25'), 7))->toThrow(EntitlementRefused::class, 'La pause doit commencer pendant l\'abonnement (du 10 déc. au 19 janv.).');
+
+    // Le mois suivant, une nouvelle pause est possible : plus de « quota » par droit.
+    $pause->handle($e, CarbonImmutable::parse('2027-01-01'), 21);
+    expect($e->load('pauses')->endsOn()?->toDateString())->toBe('2027-02-09');
 });
 
 it('reprend plus tôt : seuls les jours réellement en pause comptent', function (): void {
@@ -104,7 +111,7 @@ it('reprend plus tôt : seuls les jours réellement en pause comptent', function
         ->and($e->statusOn(CarbonImmutable::parse('2026-12-14')))->toBe(EntitlementStatus::Active);
 
     // Une pause pas encore commencée est simplement retirée.
-    app(PauseEntitlement::class)->handle($e, CarbonImmutable::parse('2026-12-20'), 7);
+    app(PauseEntitlement::class)->handle($e, CarbonImmutable::parse('2027-01-05'), 7);
     app(ResumeEntitlement::class)->handle($e->load('pauses'));
     expect($e->load('pauses')->pauses)->toHaveCount(1)
         ->and(fn () => app(ResumeEntitlement::class)->handle($e->load('pauses')))->toThrow(EntitlementRefused::class);
