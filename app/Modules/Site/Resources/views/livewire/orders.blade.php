@@ -81,10 +81,21 @@
                                     </div>
                                 @endif
                                 <div class="grid gap-3 sm:grid-cols-[12rem_auto_auto] sm:items-end sm:justify-start">
-                                    <x-ui.input name="startsOn" type="date" wire:model="startsOn" :label="__('site::site.orders.activation.starts_on')" />
+                                    <x-ui.input name="startsOn" type="date" wire:model.live="startsOn" :label="__('site::site.orders.activation.starts_on')" />
                                     <x-ui.button type="submit" wire:loading.attr="disabled">{{ __('site::site.orders.activation.confirm') }}</x-ui.button>
                                     <x-ui.button variant="ghost" wire:click="closeActivation">{{ __('site::site.orders.activation.close') }}</x-ui.button>
                                 </div>
+                                @if ($lost > 0)
+                                    <div role="alert" class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm border border-danger bg-danger-soft px-3.5 py-2.5 text-sm">
+                                        <x-ui.icon name="circle-alert" :size="16" class="text-danger" />
+                                        <p class="min-w-0 flex-1 font-semibold text-danger">{{ trans_choice('site::site.orders.activation.lost', $lost, ['count' => $lost]) }}</p>
+                                        @if ($chain)
+                                            <button type="button" wire:click="$set('startsOn', '{{ $chain }}')" class="font-bold text-ink underline">{{ __('site::site.orders.activation.use_chain', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($chain, $locale)]) }}</button>
+                                        @endif
+                                    </div>
+                                @elseif ($chain && $startsOn === $chain)
+                                    <p class="flex items-center gap-1.5 text-sm text-success"><x-ui.icon name="check" :size="15" />{{ __('site::site.orders.activation.chained', ['offer' => (string) $chainOffer, 'date' => \App\Modules\Catalog\Presenters\OfferTerms::day($chain, $locale)]) }}</p>
+                                @endif
                             </form>
                         @endif
                     </li>

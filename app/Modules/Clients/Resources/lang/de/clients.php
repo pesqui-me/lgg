@@ -59,6 +59,7 @@ return [
             'former' => 'Zuletzt: :offer, :date',
             'pre' => 'Voranmeldung',
             'archived' => 'Archiviert',
+            'then' => 'Dann :next bis :date, bereits bezahlt',
         ],
         'pre_waiting' => '{1} 1 Voranmeldung wartet auf den Empfang|[2,*] :count Voranmeldungen warten auf den Empfang',
         'pre_all' => 'Alle anzeigen',

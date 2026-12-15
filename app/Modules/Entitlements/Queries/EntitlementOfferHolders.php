@@ -102,18 +102,33 @@ final readonly class EntitlementOfferHolders implements OfferHolders
             ->orderBy('starts_on')
             ->get();
         $trial = $rights->firstWhere('kind', OfferKind::Trial);
-        $until = null;
+        $coverage = [];
+        $lastOffer = null;
+        $lastEnd = '';
         foreach ($rights->where('kind', OfferKind::Membership) as $right) {
             $ends = $right->endsOn()?->toDateString();
-            if ($ends !== null && $ends >= $today && ($until === null || $ends > $until)) {
-                $until = $ends;
+            if ($ends === null || $ends < $today) {
+                continue;
+            }
+            if ($ends >= $lastEnd) {
+                [$lastEnd, $lastOffer] = [$ends, $right->offer_name];
+            }
+            $from = $right->starts_on->toDateString();
+            $last = array_key_last($coverage);
+            // Les abonnements qui se touchent ou se chevauchent forment une seule période.
+            if ($last !== null && $from <= CarbonImmutable::parse($coverage[$last][1])->addDay()->toDateString()) {
+                $coverage[$last][1] = max($coverage[$last][1], $ends);
+            } else {
+                $coverage[] = [$from, $ends];
             }
         }
 
         return new HolderStanding(
             isNew: $rights->whereIn('kind', [OfferKind::Membership, OfferKind::Pass])->isEmpty(),
             trialOn: $trial?->starts_on->toDateString(),
-            coveredUntil: $until,
+            coveredUntil: $coverage === [] ? null : $coverage[array_key_last($coverage)][1],
+            coverage: $coverage,
+            lastOffer: $lastOffer,
         );
     }
 

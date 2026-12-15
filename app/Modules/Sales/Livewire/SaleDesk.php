@@ -53,7 +53,12 @@ final class SaleDesk extends Component
 
     public string $clientSearch = '';
 
-    /** @var list<array{offer: string, startsOn: string}> */
+    /**
+     * Chaque ligne du ticket : l'offre, et son début. « follow » : l'abonnement commence à la suite
+     * de ce que le client a déjà payé (le choix par défaut) ; sinon le jour choisi dans startsOn.
+     *
+     * @var list<array{offer: string, startsOn: string, follow: bool}>
+     */
     public array $lines = [];
 
     /** La ligne du ticket que les tuiles remplissent. */
@@ -115,7 +120,7 @@ final class SaleDesk extends Component
                 $this->picked = $quote->offer->offerPublicId;
             }
         }
-        $this->lines = [['offer' => $offer, 'startsOn' => $clock->today($branchId)]];
+        $this->lines = [self::line($offer, $clock->today($branchId))];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
 
@@ -213,18 +218,35 @@ final class SaleDesk extends Component
         $this->picked = $quote !== null ? $quote->offer->offerPublicId : '';
     }
 
-    /** Le client a encore une date de début à choisir pour sa ligne. */
+    /** Un jour choisi (« Autre date », une date proposée) : la ligne ne suit plus l'abonnement en cours. */
     public function startOn(int $index, string $day): void
     {
         if (isset($this->lines[$index]) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) === 1) {
             $this->lines[$index]['startsOn'] = $day;
+            $this->lines[$index]['follow'] = false;
         }
     }
 
-    /** « Aujourd'hui » : la ligne commence le jour de la succursale. */
+    /** « Aujourd'hui » : la ligne commence le jour de la succursale, même si des jours se perdent. */
     public function startToday(int $index, BranchContext $context, BranchClock $clock): void
     {
         $this->startOn($index, $clock->today($context->id()));
+    }
+
+    /** « À la suite » : la ligne commence le lendemain de ce que le client a déjà payé. */
+    public function startAfter(int $index): void
+    {
+        if (isset($this->lines[$index])) {
+            $this->lines[$index]['follow'] = true;
+        }
+    }
+
+    /** Le calendrier « Autre date » écrit directement dans la ligne. */
+    public function updatedLines(mixed $value, string $key): void
+    {
+        if (preg_match('/^(\d+)\.startsOn$/', $key, $m) === 1 && isset($this->lines[(int) $m[1]])) {
+            $this->lines[(int) $m[1]]['follow'] = false;
+        }
     }
 
     /** Le client donne un code promo : il vaut si la promotion est en cours ici, au comptoir. */
@@ -253,7 +275,7 @@ final class SaleDesk extends Component
 
     public function addLine(BranchContext $context, BranchClock $clock): void
     {
-        $this->lines[] = ['offer' => '', 'startsOn' => $clock->today($context->id())];
+        $this->lines[] = self::line('', $clock->today($context->id()));
         $this->active = count($this->lines) - 1;
         $this->picked = '';
     }
@@ -262,7 +284,7 @@ final class SaleDesk extends Component
     {
         $this->lines = array_values(array_filter($this->lines, fn (int $k): bool => $k !== $index, ARRAY_FILTER_USE_KEY));
         if ($this->lines === []) {
-            $this->lines = [['offer' => '', 'startsOn' => $clock->today($context->id())]];
+            $this->lines = [self::line('', $clock->today($context->id()))];
         }
         $this->active = min($this->active, count($this->lines) - 1);
         $this->picked = '';
@@ -328,13 +350,23 @@ final class SaleDesk extends Component
             return;
         }
 
+        $today = app(BranchClock::class)->today($branchId);
+        $plan = $this->plan($this->quotes($offers, $branchId), $this->standing($today), $today, $branchId);
+        foreach ($plan as $i => $row) {
+            if ($this->lines[$i]['offer'] !== '' && $row['start'] < $today) {
+                $this->error = __('sales::sales.errors.start_in_past');
+
+                return;
+            }
+        }
+
         try {
             $lines = [];
-            foreach ($this->lines as $line) {
+            foreach ($this->lines as $i => $line) {
                 if ($line['offer'] === '') {
                     continue;
                 }
-                $lines[] = new SaleLineInput($line['offer'], CarbonImmutable::parse($line['startsOn']));
+                $lines[] = new SaleLineInput($line['offer'], CarbonImmutable::parse($plan[$i]['start']));
             }
             $currency = $totals['currency'];
             $payments = [];
@@ -384,7 +416,7 @@ final class SaleDesk extends Component
     public function newSale(BranchContext $context, BranchClock $clock): void
     {
         $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee');
-        $this->lines = [['offer' => '', 'startsOn' => $clock->today($context->id())]];
+        $this->lines = [self::line('', $clock->today($context->id()))];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
 
@@ -398,7 +430,6 @@ final class SaleDesk extends Component
         $today = $clock->today($branchId);
         $standing = $this->standing($today);
         $tiles = $catalog->tiles(array_values($quotes), $standing, $this->offerSearch, $locale);
-        $nextStart = $catalog->nextStart($standing, $today);
         $status = $this->personId !== null && app()->bound(ClientStatuses::class)
             ? (app(ClientStatuses::class)->for([$this->personId], $branchId)[$this->personId] ?? null)
             : null;
@@ -417,7 +448,9 @@ final class SaleDesk extends Component
             'hasOffers' => $quotes !== [],
             'tiles' => $tiles,
             'pickedTile' => collect($tiles)->firstWhere('offer', $this->picked),
-            'ticket' => $this->ticket($quotes, $today, $nextStart, $locale),
+            'ticket' => $this->ticket($quotes, $standing, $today, $branchId, $locale),
+            'standing' => $standing,
+            'today' => $today,
             'clientUrl' => $client !== null ? route('clients.show', $client->publicId) : null,
             'methods' => PaymentMethod::desk(),
             'totals' => $this->totals($offers, $context, $settings, $quotes),
@@ -429,32 +462,111 @@ final class SaleDesk extends Component
     }
 
     /**
-     * Les lignes du ticket : ce qui est vendu, sur quelle période, et pourquoi ce prix.
+     * Les lignes du ticket : ce qui est vendu, sur quelle période, et pourquoi ce prix ; et, pour
+     * choisir le début, ce que chaque choix coûte au client (jours perdus, jours non couverts).
      *
      * @param  array<string, PriceQuote>  $quotes
-     * @return list<array{index: int, quote: PriceQuote|null, active: bool, period: string, startsOn: string, today: bool, after: string|null, afterOn: bool, custom: bool, dated: bool}>
+     * @return list<array{index: int, quote: PriceQuote|null, active: bool, period: string, start: string, startsOn: string, today: bool, after: string|null, afterOn: bool, custom: bool, dated: bool, end: string|null, lost: int, lostToday: int, gap: array{0: string, 1: string}|null, max: string|null}>
      */
-    private function ticket(array $quotes, string $today, ?string $nextStart, string $locale): array
+    private function ticket(array $quotes, ?HolderStanding $standing, string $today, ?int $branchId, string $locale): array
     {
+        $plan = $branchId !== null ? $this->plan($quotes, $standing, $today, $branchId) : [];
         $rows = [];
         foreach ($this->lines as $i => $line) {
             $quote = $quotes[$line['offer']] ?? null;
-            $after = $quote !== null && $quote->offer->kind === OfferKind::Membership ? $nextStart : null;
+            $row = $plan[$i] ?? ['start' => $line['startsOn'], 'after' => null, 'end' => null, 'lost' => 0, 'lostToday' => 0, 'gap' => null, 'max' => null];
+            $afterOn = $row['after'] !== null && $row['start'] === $row['after'];
             $rows[] = [
                 'index' => $i,
                 'quote' => $quote,
                 'active' => $i === $this->active,
-                'period' => $quote !== null ? $this->period($quote, $line['startsOn'], $today, $locale) : '',
+                'period' => $quote !== null ? $this->period($quote, $row['start'], $today, $locale) : '',
+                'start' => $row['start'],
                 'startsOn' => $line['startsOn'],
-                'today' => $line['startsOn'] === $today,
-                'after' => $after,
-                'afterOn' => $after !== null && $line['startsOn'] === $after,
-                'custom' => $line['startsOn'] !== $today && ($after === null || $line['startsOn'] !== $after),
+                'today' => ! $afterOn && $row['start'] === $today,
+                'after' => $row['after'],
+                'afterOn' => $afterOn,
+                'custom' => ! $afterOn && $row['start'] !== $today,
                 'dated' => $quote !== null && $quote->offer->kind !== OfferKind::Single,
+                'end' => $row['end'],
+                'lost' => $row['lost'],
+                'lostToday' => $row['lostToday'],
+                'gap' => $row['gap'],
+                'max' => $row['max'],
             ];
         }
 
         return $rows;
+    }
+
+    /**
+     * Le début de chaque ligne. Un abonnement s'enchaîne par défaut sur ce que le client a déjà payé,
+     * et sur les abonnements des lignes précédentes du même ticket ; un début choisi reste tel quel.
+     * Pour chaque ligne : les jours déjà payés qu'elle chevauche (perdus) et le trou avant elle.
+     *
+     * @param  array<string, PriceQuote>  $quotes
+     * @return array<int, array{start: string, after: string|null, end: string|null, lost: int, lostToday: int, gap: array{0: string, 1: string}|null, max: string}>
+     */
+    private function plan(array $quotes, ?HolderStanding $standing, string $today, int $branchId): array
+    {
+        $entitlements = app(Entitlements::class);
+        $coverage = new HolderStanding(coveredUntil: $standing?->coveredUntil, coverage: $standing->coverage ?? []);
+        $window = CarbonImmutable::parse($today)->addDays($entitlements->presaleDays($branchId))->toDateString();
+        $plan = [];
+        foreach ($this->lines as $i => $line) {
+            $quote = $quotes[$line['offer']] ?? null;
+            $membership = $quote !== null && $quote->offer->kind === OfferKind::Membership;
+            $after = $membership ? $coverage->nextStart($today) : null;
+            $start = $line['follow'] && $after !== null ? $after : $line['startsOn'];
+            $end = $quote !== null && $quote->offer->kind !== OfferKind::Single
+                ? $entitlements->lastDay(CarbonImmutable::parse($start), $quote->offer->kind, $quote->offer->durationValue, $quote->offer->durationUnit)?->toDateString()
+                : null;
+            $plan[$i] = [
+                'start' => $start,
+                'after' => $after,
+                'end' => $end,
+                'lost' => $membership ? $coverage->overlapFrom($start) : 0,
+                'lostToday' => $membership ? $coverage->overlapFrom($today) : 0,
+                'gap' => $membership && $start > $today ? $coverage->gapBefore($start, $today) : null,
+                'max' => $after !== null && $after > $window ? $after : $window,
+            ];
+            // Un deuxième abonnement dans le même ticket s'enchaîne sur le premier.
+            if ($membership && $end !== null) {
+                $periods = $coverage->coverage;
+                $periods[] = [$start, $end];
+                usort($periods, fn (array $a, array $b): int => strcmp($a[0], $b[0]));
+                $coverage = new HolderStanding(coveredUntil: max($coverage->coveredUntil ?? $end, $end), coverage: self::merge($periods));
+            }
+        }
+
+        return $plan;
+    }
+
+    /**
+     * @param  list<array{0: string, 1: string}>  $periods  dans l'ordre des débuts
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function merge(array $periods): array
+    {
+        $merged = [];
+        foreach ($periods as [$from, $to]) {
+            $last = array_key_last($merged);
+            if ($last !== null && $from <= CarbonImmutable::parse($merged[$last][1])->addDay()->toDateString()) {
+                $merged[$last][1] = max($merged[$last][1], $to);
+            } else {
+                $merged[] = [$from, $to];
+            }
+        }
+
+        return $merged;
+    }
+
+    /**
+     * @return array{offer: string, startsOn: string, follow: bool}
+     */
+    private static function line(string $offer, string $today): array
+    {
+        return ['offer' => $offer, 'startsOn' => $today, 'follow' => true];
     }
 
     /** « Du 15 déc. au 14 janv. », « Du 15 déc. au 14 mars · 10 séances », « Entrée aujourd'hui ». */

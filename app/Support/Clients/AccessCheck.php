@@ -34,5 +34,9 @@ final readonly class AccessCheck
         public ?string $elsewhere = null,
         public ?string $renewOfferCode = null,
         public ?Money $renewPrice = null,
+        /** L'abonnement déjà payé qui s'enchaîne sur celui-ci (« Trimestriel ») ; null s'il n'y en a pas. */
+        public ?string $thenOffer = null,
+        /** Le dernier jour couvert par la suite déjà payée, sans interruption. */
+        public ?CarbonImmutable $thenUntil = null,
     ) {}
 }

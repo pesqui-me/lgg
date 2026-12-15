@@ -7,6 +7,8 @@ use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\RegisterClient;
 use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Models\Person;
+use App\Modules\Entitlements\Actions\GrantEntitlement;
+use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementSource;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Identity\Actions\InviteStaff;
@@ -81,4 +83,28 @@ it('propose la fiche existante au même téléphone et l\'utilise à l\'accueil'
         ->and($order->handled_by)->toBe($reception->id)
         ->and(Person::query()->count())->toBe(1)
         ->and(Entitlement::query()->where('person_id', $existing->id)->count())->toBe(1);
+});
+
+it('active à la suite de l\'abonnement que la fiche a déjà, et prévient si des jours se perdent', function (): void {
+    $existing = app(RegisterClient::class)->handle(new ClientInput('Kossi', 'Exemple', '01 66 00 00 09'));
+    app(GrantEntitlement::class)->handle(new GrantInput($existing->id, $this->offer->public_id, $this->branch->id, CarbonImmutable::parse('2026-11-20')));
+    $reception = app(InviteStaff::class)->handle(new NewStaff('Accueil Démo', 'accueil@example.test', Role::Reception, $this->branch->id));
+    app(BranchContext::class)->set($this->branch->id);
+
+    $list = Livewire::actingAs($reception)->test(OrderList::class)
+        ->call('openActivation', $this->order->public_id)
+        ->assertSet('clientChoice', $existing->public_id)
+        // Son mois finit le 19 déc. : le mois acheté en ligne commence le 20, rien ne se perd.
+        ->assertSet('startsOn', '2026-12-20')
+        ->assertSee('À la suite de Mensuel · 1 mois : commence le 20 déc., aucun jour perdu.')
+        ->set('startsOn', '2026-12-10')
+        ->assertSee('10 jours déjà payés seraient perdus : ce client est encore couvert.')
+        ->assertSee('Commencer à la suite, le 20 déc.')
+        ->set('clientChoice', 'new')
+        ->assertSet('startsOn', '2026-12-10')
+        ->set('clientChoice', $existing->public_id)
+        ->assertSet('startsOn', '2026-12-20');
+    $list->call('activate')->assertSet('activating', null);
+
+    expect(Entitlement::query()->findOrFail($this->order->refresh()->entitlement_id)->starts_on->toDateString())->toBe('2026-12-20');
 });

@@ -59,6 +59,7 @@ return [
             'former' => '上次：:offer，:date',
             'pre' => '预登记',
             'archived' => '已归档',
+            'then' => '之后 :next 至 :date，已付费',
         ],
         'pre_waiting' => '{1} 1 份预登记等待前台处理|[2,*] :count 份预登记等待前台处理',
         'pre_all' => '查看全部',

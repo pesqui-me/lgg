@@ -23,7 +23,7 @@ final readonly class EntitlementJournal implements JournalSource
         return array_values(EntitlementEvent::query()
             ->join('entitlements', 'entitlements.id', '=', 'entitlement_events.entitlement_id')
             ->where('entitlements.person_id', $personId)
-            ->whereIn('entitlement_events.type', ['granted', 'paused', 'resumed', 'cancelled'])
+            ->whereIn('entitlement_events.type', ['granted', 'paused', 'resumed', 'cancelled', 'shifted', 'started_early'])
             ->orderByDesc('entitlement_events.created_at')
             ->orderByDesc('entitlement_events.id')
             ->limit($limit)
@@ -36,6 +36,9 @@ final readonly class EntitlementJournal implements JournalSource
                     'granted' => ['calendar-clock', $t('granted', ['date' => $day($data['starts_on'] ?? null)])],
                     'paused' => ['pause', trans_choice('entitlements::entitlements.journal.paused', (int) ($data['days'] ?? 0), ['count' => (int) ($data['days'] ?? 0), 'from' => $day($data['from'] ?? null), 'to' => $day($data['to'] ?? null), 'offer' => $offer])],
                     'resumed' => ['refresh-cw', $t('resumed')],
+                    // Décalé par la pause ou la reprise de l'abonnement qu'il suit.
+                    'shifted' => ['calendar-clock', $t('shifted', ['date' => $day($data['to'] ?? null), 'after' => is_string($data['after'] ?? null) ? $data['after'] : ''])],
+                    'started_early' => ['play', $t('started_early', ['date' => $day($data['from'] ?? null)])],
                     default => ['circle-x', $t('cancelled')],
                 };
                 $reason = $event->type === 'cancelled' && is_string($data['reason'] ?? null) ? $data['reason'] : null;

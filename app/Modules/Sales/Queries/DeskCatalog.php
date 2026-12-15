@@ -78,19 +78,6 @@ final readonly class DeskCatalog
     }
 
     /**
-     * Le premier jour d'une formule prise « à la suite » de l'abonnement en cours, ou null s'il n'y
-     * a rien à enchaîner (pas d'abonnement, ou il finit avant aujourd'hui).
-     */
-    public function nextStart(?HolderStanding $standing, string $today): ?string
-    {
-        if ($standing?->coveredUntil === null || $standing->coveredUntil < $today) {
-            return null;
-        }
-
-        return CarbonImmutable::parse($standing->coveredUntil)->addDay()->toDateString();
-    }
-
-    /**
      * @param  list<PriceQuote>  $group
      */
     private function matches(array $group, string $name, string $term): bool

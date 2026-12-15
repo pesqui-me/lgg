@@ -59,6 +59,7 @@ return [
             'former' => 'Dernière : :offer, :date',
             'pre' => 'Pré-inscription',
             'archived' => 'Archivée',
+            'then' => 'Puis :next jusqu\'au :date, déjà payé',
         ],
         'pre_waiting' => '{1} 1 pré-inscription attend l\'accueil|[2,*] :count pré-inscriptions attendent l\'accueil',
         'pre_all' => 'Les voir toutes',

@@ -8,15 +8,23 @@ use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Data\GrantInput;
+use App\Modules\Entitlements\Enums\EntitlementSource;
 use App\Modules\Entitlements\Events\EntitlementGranted;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEvent;
+use App\Modules\Organization\Contracts\Settings;
+use App\Support\Offers\OfferHolders;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Ouvre un droit d'accès à partir d'une offre vendue dans la succursale. Un début dans le
  * futur en fait une prévente : rien d'autre à faire, le statut passera seul à « actif ».
+ *
+ * Une prévente se vend au plus tant de jours à l'avance (réglage de la succursale) ; au-delà,
+ * seul le début « à la suite » de ce que le client a déjà payé est accepté. La reprise d'un
+ * ancien système garde ses dates.
  *
  * Une découverte ne se vend qu'une fois par personne, et seulement à qui n'a encore jamais
  * eu d'abonnement ni de carnet.
@@ -27,6 +35,9 @@ final readonly class GrantEntitlement
         private Offers $offers,
         private Clients $clients,
         private ComputeBaseEnd $baseEnd,
+        private Settings $settings,
+        private BranchToday $today,
+        private OfferHolders $holders,
     ) {}
 
     public function handle(GrantInput $input, ?int $by = null): Entitlement
@@ -41,6 +52,9 @@ final readonly class GrantEntitlement
         }
         if ($offer->kind === OfferKind::Trial) {
             $this->checkTrial($input->personId);
+        }
+        if ($input->source !== EntitlementSource::Import) {
+            $this->checkWindow($input);
         }
 
         return DB::transaction(function () use ($input, $offer, $by): Entitlement {
@@ -70,6 +84,20 @@ final readonly class GrantEntitlement
 
             return $entitlement;
         });
+    }
+
+    private function checkWindow(GrantInput $input): void
+    {
+        $today = $this->today->handle($input->branchId);
+        $days = (int) $this->settings->get('entitlements.presale_max_days', $input->branchId);
+        $last = $today->addDays(max(1, $days));
+        $after = $this->holders->standing($input->personId, $today->toDateString())->nextStart($today->toDateString());
+        if ($after !== null && CarbonImmutable::parse($after)->gt($last)) {
+            $last = CarbonImmutable::parse($after);
+        }
+        if ($input->startsOn->startOfDay()->gt($last)) {
+            throw EntitlementRefused::because('start_too_far', ['date' => $last->translatedFormat('j F Y'), 'days' => $days]);
+        }
     }
 
     /**

@@ -16,7 +16,9 @@ use App\Modules\Identity\Actions\InviteStaff;
 use App\Modules\Identity\Data\NewStaff;
 use App\Modules\Identity\Enums\Role;
 use App\Modules\Organization\Actions\CreateBranch;
+use App\Modules\Organization\Actions\UpdateSetting;
 use App\Modules\Organization\Data\NewBranch;
+use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Sales\Actions\RecordSale;
 use App\Modules\Sales\Data\NewSale;
 use App\Modules\Sales\Data\PaymentInput;
@@ -129,22 +131,34 @@ it('ouvre la découverte une fois, aux nouveaux clients seulement', function ():
         ->assertSet('lines.0.offer', '');
 });
 
-it('propose de commencer à la suite de l\'abonnement en cours', function (): void {
+it('commence à la suite par défaut, et montre ce que coûtent « Aujourd\'hui » et une autre date', function (): void {
     deskSell($this, $this->month);
+    // Préventes jusqu'à 45 jours : de quoi choisir une date après la fin, avec un trou.
+    app(UpdateSetting::class)->handle('entitlements.presale_max_days', 45, SettingScope::Branch, $this->branch->id);
 
     $desk = Livewire::actingAs($this->desk)->test(SaleDesk::class, ['clientRef' => $this->person->code])
+        ->assertSee('Déjà payé jusqu\'au 9 janv. (Illimité · 1 mois)')
         ->call('pickOffer', $this->month->offer->public_id)
         ->call('pickDuration', $this->month->public_id)
-        ->assertSee('À la suite, le 10 janv.')
-        ->call('startOn', 0, '2027-01-10')
+        // Par défaut, le nouveau mois s'enchaîne : aucun jour perdu.
+        ->assertSee('À la suite · dim. 10 janv.')
         ->assertSee('Du 10 janv. au 9 févr. 2027')
+        ->assertSee('Aucun jour perdu')
+        ->assertSee('31 jours déjà payés seraient perdus')
+        // « Aujourd'hui » reste possible, mais l'écran dit ce qui se perd.
         ->call('startToday', 0)
         ->assertSet('lines.0.startsOn', '2026-12-10')
-        // Une autre date se choisit au calendrier et se lit sur le bouton.
-        ->set('lines.0.startsOn', '2026-12-20')
-        ->assertSee('Le 20 déc.')
-        ->assertSee('Du 20 déc. au 19 janv. 2027')
-        ->call('startOn', 0, '2027-01-10')
+        ->assertSet('lines.0.follow', false)
+        ->assertSee('Awa Démo perd 31 jours déjà payés')
+        ->assertSee('Commencer à la suite, le dim. 10 janv.')
+        ->assertSee('31 jours perdus')
+        // Une autre date après la fin laisse un trou : il se voit aussi.
+        ->set('lines.0.startsOn', '2027-01-15')
+        ->assertSet('lines.0.follow', false)
+        ->assertSee('Le ven. 15 janv.')
+        ->assertSee('5 jours sans abonnement pour Awa Démo')
+        ->assertSee('Du dim. 10 janv. au jeu. 14 janv., l\'entrée sera refusée.')
+        ->call('startAfter', 0)
         ->call('save')
         ->assertSet('error', '');
 
@@ -152,6 +166,48 @@ it('propose de commencer à la suite de l\'abonnement en cours', function (): vo
     $right = Entitlement::query()->findOrFail($sale->lines()->value('entitlement_id'));
     expect($right->starts_on->toDateString())->toBe('2027-01-10');
     $desk->assertSee('Encaissé');
+});
+
+it('enchaîne deux abonnements du même ticket, et vend sans « à la suite » à un client sans abonnement', function (): void {
+    $desk = Livewire::actingAs($this->desk)->test(SaleDesk::class, ['clientRef' => $this->person->code])
+        ->call('pickOffer', $this->month->offer->public_id)
+        ->call('pickDuration', $this->month->public_id)
+        ->assertDontSee('À la suite ·')
+        ->assertSee('Accès dès aujourd\'hui.')
+        ->call('addLine')
+        ->call('pickOffer', $this->month->offer->public_id)
+        ->call('pickDuration', $this->quarter->public_id)
+        // Le trimestre suit le mois vendu dans le même ticket.
+        ->assertSee('À la suite · dim. 10 janv.')
+        ->assertSee('Du 10 janv. au 9 avr. 2027')
+        ->call('save')
+        ->assertSet('error', '');
+
+    $rights = Entitlement::query()->orderBy('starts_on')->get();
+    expect($rights->map(fn (Entitlement $e): string => $e->starts_on->toDateString().'→'.$e->base_ends_on?->toDateString())->all())
+        ->toBe(['2026-12-10→2027-01-09', '2027-01-10→2027-04-09']);
+    $desk->assertSee('Encaissé');
+});
+
+it('refuse un début avant aujourd\'hui et une prévente trop lointaine', function (): void {
+    Livewire::actingAs($this->desk)->test(SaleDesk::class, ['clientRef' => $this->person->code])
+        ->call('pickOffer', $this->month->offer->public_id)
+        ->call('pickDuration', $this->month->public_id)
+        ->assertSee('Prévente possible jusqu\'au sam. 9 janv., active seule le jour venu.')
+        ->set('lines.0.startsOn', '2026-12-09')
+        ->assertSee('Le début ne peut pas être avant aujourd\'hui.')
+        ->call('save')
+        ->assertSet('error', 'Le début ne peut pas être avant aujourd\'hui.')
+        ->set('lines.0.startsOn', '2027-01-10')
+        ->assertSee('Trop loin : une prévente commence au plus tard le sam. 9 janv., sinon à la suite.')
+        ->call('save')
+        ->assertSet('error', 'Trop loin : une prévente commence au plus tard le 9 janvier 2027 (30 jours), ou à la suite de ce qui est déjà payé.')
+        ->set('lines.0.startsOn', '2027-01-09')
+        ->assertSee('Prévente : l\'abonnement commence le sam. 9 janv. et s\'active seul ce jour-là.')
+        ->call('save')
+        ->assertSet('error', '');
+
+    expect(Entitlement::query()->value('starts_on')?->toDateString())->toBe('2027-01-09');
 });
 
 it('calcule la remise accueil en pour cent et refuse au-delà du plafond', function (): void {
@@ -204,7 +260,7 @@ it('passe le ticket en « Encaissé » puis repart de zéro', function (): void 
         ->call('newSale')
         ->assertSet('sold', '')
         ->assertSet('personId', null)
-        ->assertSet('lines', [['offer' => '', 'startsOn' => '2026-12-10']]);
+        ->assertSet('lines', [['offer' => '', 'startsOn' => '2026-12-10', 'follow' => true]]);
 
     expect(Sale::query()->count())->toBe(1)
         ->and(Sale::query()->firstOrFail()->payments()->value('method'))->toBe(PaymentMethod::MobileMoney);

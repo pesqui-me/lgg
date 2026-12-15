@@ -1,111 +1,210 @@
-{{-- Formule en cours (et celle qui suit, si elle est déjà payée), où elle en est, ses gestes ; les
-     formules passées se déplient. Même gabarit que les autres blocs de la fiche client. --}}
+{{-- Abonnements de la fiche client : la frise (avant, en cours, en pause, déjà payé), le détail de
+     celui qu'on touche et ses gestes, les carnets, puis l'historique replié. --}}
+@php
+    $S = \App\Modules\Entitlements\Enums\EntitlementStatus::class;
+    $t = fn (string $key, array $replace = []): string => __('entitlements::entitlements.timeline.'.$key, $replace);
+    $day = fn ($d): string => $d->settings(['locale' => $locale])->isoFormat('D MMM YYYY');
+    $short = fn ($d): string => $d->settings(['locale' => $locale])->isoFormat('D MMM');
+    $wday = fn ($d): string => $d->settings(['locale' => $locale])->isoFormat('ddd D MMM');
+    $btn = 'ng-press inline-flex h-10 items-center gap-1.5 rounded-sm border border-line-control bg-surface px-3 text-sm font-bold hover:border-ink';
+    $isCurrent = fn ($e): bool => $e->cancelled_at === null && in_array($e->statusOn($todayFor($e->branch_id)), [$S::Active, $S::Paused, $S::Scheduled], true);
+    $past = $entitlements->reject($isCurrent)->values();
+    $segTone = [
+        'past' => 'bg-line text-ink [--ng-halo:var(--ng-line)]',
+        'current' => 'bg-brand text-on-brand [--ng-halo:var(--ng-brand)]',
+        'paused' => 'bg-brand text-on-brand [--ng-halo:var(--ng-brand)]',
+        'next' => 'border-2 border-brand bg-brand-soft text-ink [--ng-halo:var(--ng-brand-soft)]',
+    ];
+@endphp
 <section aria-labelledby="ent-title" class="rounded-md border border-line bg-surface">
-    <h2 id="ent-title" class="border-b border-line px-4 py-3 text-lg font-extrabold sm:px-5">{{ __('entitlements::entitlements.panel.current_title') }}</h2>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3 sm:px-5">
+        <h2 id="ent-title" class="text-lg font-extrabold">{{ $t('title') }}</h2>
+        @if ($frise && $frise['lanes'] !== [])
+            <ul class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12px] text-ink-muted" aria-label="{{ $t('legend') }}">
+                <li class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-[3px] bg-brand" aria-hidden="true"></span>{{ $t('legend_current') }}</li>
+                <li class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-[3px] border-2 border-brand bg-brand-soft" aria-hidden="true"></span>{{ $t('legend_next') }}</li>
+                <li class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-[3px] border border-line-control text-ink ng-hatch" aria-hidden="true"></span>{{ $t('legend_pause') }}</li>
+                <li class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-[3px] bg-line" aria-hidden="true"></span>{{ $t('legend_past') }}</li>
+            </ul>
+        @endif
+    </div>
     @if ($error !== '')
         <div class="px-4 pt-4 sm:px-5"><x-ui.alert tone="danger">{{ $error }}</x-ui.alert></div>
     @endif
 
-    @php
-        $isCurrent = fn ($e): bool => in_array($e->statusOn($todayFor($e->branch_id)), [\App\Modules\Entitlements\Enums\EntitlementStatus::Active, \App\Modules\Entitlements\Enums\EntitlementStatus::Paused, \App\Modules\Entitlements\Enums\EntitlementStatus::Scheduled], true);
-        $current = $entitlements->filter($isCurrent)->sortBy('starts_on')->values();
-        $past = $entitlements->reject($isCurrent)->values();
-        $day = fn ($d): string => $d->settings(['locale' => $locale])->isoFormat('D MMM YYYY');
-        $btn = 'ng-press inline-flex h-9 items-center gap-1.5 rounded-sm border border-line-control bg-surface px-3 text-sm font-semibold hover:border-ink';
-    @endphp
-    @if ($current->isEmpty())
+    @if ($frise === null)
         <p class="px-4 py-5 text-ink-muted sm:px-5">{{ $entitlements->isEmpty() ? __('entitlements::entitlements.panel.none') : __('entitlements::entitlements.panel.none_current') }}</p>
-    @else
-        <ul class="divide-y divide-line">
-            @foreach ($current as $e)
-                @php
-                    $today = $todayFor($e->branch_id);
-                    $status = $e->statusOn($today);
-                    $ends = $e->endsOn();
-                    $pausing = $e->pauses->first(fn ($p) => $p->ends_on->gte($today));
-                    $left = $pauseMax($e->branch_id) - $e->pausedDays();
-                    $mine = $currentBranch === null || $currentBranch === $e->branch_id;
-                    $total = $ends ? (int) $e->starts_on->diffInDays($ends) + 1 : null;
-                    $done = $total && $status !== \App\Modules\Entitlements\Enums\EntitlementStatus::Scheduled ? min($total, (int) $e->starts_on->diffInDays($today) + 1) : 0;
-                    $remaining = $ends ? (int) $today->diffInDays($ends, false) : null;
-                @endphp
-                <li wire:key="ent-{{ $e->public_id }}" class="grid gap-3 px-4 py-4 sm:px-5">
-                    <div class="flex flex-wrap items-center gap-2">
+    @endif
+
+    @if ($frise && $frise['lanes'] !== [])
+        {{-- La frise : une ligne par abonnement qui en chevauche un autre ; aujourd'hui en trait noir. --}}
+        <div class="overflow-x-auto px-4 pt-3 pb-1 sm:px-5">
+            <div class="relative min-w-[34rem]">
+                <div class="relative h-6 border-b border-line" aria-hidden="true">
+                    @foreach ($frise['months'] as $m)
+                        <span class="absolute top-0 bottom-0 border-l border-line pl-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-muted" style="left: {{ $m['left'] }}%">{{ $m['label'] }}</span>
+                    @endforeach
+                </div>
+                <div class="relative grid gap-1.5 py-2.5">
+                    @foreach ($frise['lanes'] as $lane)
+                        <div class="relative h-12">
+                            @foreach ($lane as $seg)
+                                @php
+                                    $sel = $chosen?->public_id === $seg['id'];
+                                    $range = $short($seg['from']).' → '.$short($seg['to']);
+                                @endphp
+                                <button type="button" wire:key="seg-{{ $seg['id'] }}" wire:click="select('{{ $seg['id'] }}')" aria-pressed="{{ $sel ? 'true' : 'false' }}"
+                                        aria-label="{{ $t('segment', ['offer' => $seg['name'], 'from' => $day($seg['from']), 'to' => $day($seg['to']), 'state' => $t('state_'.$seg['state'])]) }}"
+                                        @class(['ng-press absolute top-0 flex h-12 min-w-0 flex-col justify-center overflow-hidden rounded-sm px-2 text-left', $segTone[$seg['state']], 'ring-2 ring-ink ring-offset-2 ring-offset-surface' => $sel])
+                                        style="left: {{ $seg['left'] }}%; width: {{ $seg['width'] }}%">
+                                    @foreach ($seg['pauses'] as $p)
+                                        <span class="pointer-events-none absolute inset-y-0 bg-surface/70 text-ink ng-hatch" style="left: {{ $p['left'] }}%; width: {{ $p['width'] }}%" aria-hidden="true"></span>
+                                    @endforeach
+                                    <span @class(['relative truncate text-[13px] font-extrabold leading-tight', 'ng-halo' => $seg['pauses'] !== []])>{{ $seg['name'] }}@if ($seg['state'] === 'next') · {{ $t('paid') }}@endif</span>
+                                    <span @class(['relative truncate text-[12px] leading-tight', 'ng-halo font-semibold' => $seg['pauses'] !== [], 'opacity-85' => $seg['pauses'] === []])>{{ $range }}</span>
+                                </button>
+                            @endforeach
+                        </div>
+                    @endforeach
+                    <span class="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-ink" style="left: {{ $frise['today'] }}%" aria-hidden="true"></span>
+                </div>
+                <div class="relative h-6" aria-hidden="true">
+                    <span class="absolute top-0 -translate-x-1/2 rounded-xs bg-ink px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-ink-inverse" style="left: {{ $frise['today'] }}%">{{ $t('today', ['date' => $short($todayFor($entitlements->first()->branch_id))]) }}</span>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if ($frise && $frise['passes'] !== [])
+        {{-- Les carnets, à part : ils se consomment à l'entrée, pas au calendrier. --}}
+        <div class="grid gap-2 px-4 pt-2 pb-3 sm:px-5">
+            <p class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ $t('passes') }}</p>
+            <div class="flex flex-wrap gap-2">
+                @foreach ($frise['passes'] as $pass)
+                    @php $sel = $chosen?->public_id === $pass->public_id; @endphp
+                    <button type="button" wire:key="pass-{{ $pass->public_id }}" wire:click="select('{{ $pass->public_id }}')" aria-pressed="{{ $sel ? 'true' : 'false' }}"
+                            @class(['ng-press grid min-w-44 gap-0.5 rounded-sm border-2 px-3 py-2 text-left', 'border-ink bg-brand-soft/50' => $sel, 'border-line hover:border-line-control' => ! $sel])>
+                        <span class="flex items-center gap-1.5 text-[14px] font-extrabold"><x-ui.icon name="ticket" :size="15" />{{ $pass->offer_name }}</span>
+                        <span class="text-[12px] text-ink-muted">{{ $pass->sessions_total ? trans_choice('entitlements::entitlements.panel.sessions', $pass->sessions_total, ['count' => $pass->sessions_total]).' · ' : '' }}{{ $pass->endsOn() ? $t('until', ['date' => $short($pass->endsOn())]) : $t('no_end') }}</span>
+                    </button>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    @if ($chosen)
+        @php
+            $e = $chosen;
+            $today = $todayFor($e->branch_id);
+            $status = $e->statusOn($today);
+            $ends = $e->endsOn();
+            $pausing = $e->pauses->first(fn ($p) => $p->ends_on->gte($today));
+            $left = $pauseMax($e->branch_id) - $e->pausedDays();
+            $mine = $currentBranch === null || $currentBranch === $e->branch_id;
+            $live = in_array($status, [$S::Active, $S::Paused, $S::Scheduled], true);
+            $total = $ends ? (int) $e->starts_on->diffInDays($ends) + 1 : null;
+            $done = $total && in_array($status, [$S::Active, $S::Paused], true) ? min($total, (int) $e->starts_on->diffInDays($today) + 1) : 0;
+            $remaining = $ends ? (int) $today->diffInDays($ends, false) + 1 : null;
+            $nextPaid = $next !== null && $next->statusOn($todayFor($next->branch_id)) === $S::Scheduled;
+        @endphp
+        <div wire:key="detail-{{ $e->public_id }}" class="grid gap-3 border-t border-line bg-surface-sunken/40 px-4 py-4 sm:px-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="flex flex-wrap items-center gap-2">
                         <span class="text-[17px] font-extrabold">{{ $e->offer_name }}</span>
                         <x-ui.badge :tone="$status->tone()">{{ __('entitlements::entitlements.status.'.$status->value) }}</x-ui.badge>
                         @if ($e->all_branches)
                             <x-ui.badge tone="brand">{{ __('entitlements::entitlements.panel.all_branches') }}</x-ui.badge>
                         @endif
-                    </div>
-                    <p class="-mt-2 text-sm text-ink-muted">
+                    </p>
+                    <p class="mt-1 text-sm text-ink-muted">
                         {{ $branches[$e->branch_id] ?? '' }} ·
-                        @if ($ends)
-                            {{ __('entitlements::entitlements.panel.period', ['from' => $day($e->starts_on), 'to' => $day($ends)]) }}
-                        @else
-                            {{ __('entitlements::entitlements.panel.from', ['from' => $day($e->starts_on)]) }}
-                        @endif
+                        {{ $ends ? __('entitlements::entitlements.panel.period', ['from' => $wday($e->starts_on), 'to' => $wday($ends)]) : __('entitlements::entitlements.panel.from', ['from' => $wday($e->starts_on)]) }}
                         @if ($e->sessions_total)
                             · {{ trans_choice('entitlements::entitlements.panel.sessions', $e->sessions_total, ['count' => $e->sessions_total]) }}
                         @endif
-                        @if ($e->pausedDays() > 0)
-                            · {{ trans_choice('entitlements::entitlements.panel.paused_days', $e->pausedDays(), ['count' => $e->pausedDays()]) }}
+                    </p>
+                    <p class="mt-0.5 text-sm">
+                        @if ($e->cancelled_at)
+                            <span class="text-ink-muted">{{ __('entitlements::entitlements.panel.cancelled', ['reason' => $e->cancel_reason]) }}</span>
+                        @elseif ($status === $S::Scheduled)
+                            @php $in = (int) $today->diffInDays($e->starts_on); @endphp
+                            <span class="font-semibold">{{ trans_choice('entitlements::entitlements.timeline.starts_in', $in, ['count' => $in, 'date' => $wday($e->starts_on)]) }}</span>
+                        @elseif ($status === $S::Paused && $pausing)
+                            <span class="font-semibold">{{ $t('paused_until', ['date' => $wday($pausing->ends_on), 'back' => $wday($pausing->ends_on->addDay())]) }}</span>
+                        @elseif ($status === $S::Active && $remaining !== null)
+                            <span class="font-semibold">{{ trans_choice('entitlements::entitlements.timeline.left', $remaining, ['count' => $remaining]) }}</span>
+                        @elseif ($status === $S::Expired && $ends)
+                            <span class="text-ink-muted">{{ $t('ended', ['date' => $wday($ends)]) }}</span>
+                        @endif
+                        @if ($live && $e->kind === \App\Modules\Catalog\Enums\OfferKind::Membership)
+                            <span class="text-ink-muted">· {{ $nextPaid ? $t('then_paid', ['offer' => $next->offer_name]) : $t('then_none') }}</span>
                         @endif
                     </p>
-                    @if ($total && $done > 0)
-                        {{-- Où en est la formule : jours écoulés sur la durée, orange dans la dernière semaine. --}}
-                        <div class="grid gap-1.5">
-                            <div class="h-2 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuemin="0" aria-valuemax="{{ $total }}" aria-valuenow="{{ $done }}" aria-label="{{ __('entitlements::entitlements.panel.progress', ['done' => $done, 'total' => $total]) }}">
-                                <div @class(['h-full rounded-full', 'bg-warning' => $remaining !== null && $remaining <= 7, 'bg-brand' => $remaining === null || $remaining > 7]) style="width: {{ max(2, (int) round($done * 100 / $total)) }}%"></div>
-                            </div>
-                            <p class="text-[13px] text-ink-muted">{{ __('entitlements::entitlements.panel.progress', ['done' => $done, 'total' => $total]) }}</p>
-                        </div>
+                    @if ($e->pausedDays() > 0)
+                        <p class="mt-0.5 text-[13px] text-ink-muted">{{ trans_choice('entitlements::entitlements.panel.paused_days', $e->pausedDays(), ['count' => $e->pausedDays()]) }} : {{ $e->pauses->map(fn ($p) => $short($p->starts_on).' → '.$short($p->ends_on))->implode(', ') }}</p>
                     @endif
-                    @if ($pausing)
-                        <p class="text-sm font-semibold text-info">{{ __('entitlements::entitlements.panel.pause_period', ['from' => $day($pausing->starts_on), 'to' => $day($pausing->ends_on)]) }}</p>
-                    @endif
+                </div>
 
-                    @if ($mine && ($canPause || $canCancel))
-                        <div class="flex flex-wrap gap-2">
-                            @if ($canPause && $e->isPausable())
-                                @if ($pausing)
-                                    <button type="button" wire:click="resume('{{ $e->public_id }}')" class="{{ $btn }}"><x-ui.icon name="refresh-cw" :size="15" />{{ __('entitlements::entitlements.actions.resume') }}</button>
-                                @elseif ($left > 0)
-                                    <button type="button" wire:click="open('{{ $e->public_id }}', 'pause')" class="{{ $btn }}"><x-ui.icon name="pause" :size="15" />{{ __('entitlements::entitlements.actions.pause') }}</button>
-                                @endif
+                @if ($mine && $live && ($canPause || $canCancel))
+                    <div class="flex flex-wrap gap-2">
+                        @if ($canPause && $status === $S::Scheduled)
+                            <button type="button" wire:click="startToday('{{ $e->public_id }}')" class="{{ $btn }}"><x-ui.icon name="play" :size="15" />{{ __('entitlements::entitlements.actions.start_today') }}</button>
+                        @endif
+                        @if ($canPause && $e->isPausable())
+                            @if ($pausing)
+                                <button type="button" wire:click="resume('{{ $e->public_id }}')" class="{{ $btn }}"><x-ui.icon name="refresh-cw" :size="15" />{{ $pausing->starts_on->gt($today) ? __('entitlements::entitlements.actions.cancel_pause') : __('entitlements::entitlements.actions.resume') }}</button>
+                            @elseif ($left > 0)
+                                <button type="button" wire:click="open('{{ $e->public_id }}', 'pause')" class="{{ $btn }}"><x-ui.icon name="pause" :size="15" />{{ __('entitlements::entitlements.actions.pause') }}</button>
                             @endif
-                            @if ($canCancel)
-                                <button type="button" wire:click="open('{{ $e->public_id }}', 'cancel')" class="{{ $btn }} text-danger hover:border-danger"><x-ui.icon name="circle-x" :size="15" />{{ __('entitlements::entitlements.actions.cancel') }}</button>
-                            @endif
-                        </div>
-                    @endif
+                        @endif
+                        @if ($canCancel)
+                            <button type="button" wire:click="open('{{ $e->public_id }}', 'cancel')" class="{{ $btn }} text-danger hover:border-danger"><x-ui.icon name="circle-x" :size="15" />{{ __('entitlements::entitlements.actions.cancel') }}</button>
+                        @endif
+                    </div>
+                @endif
+            </div>
 
-                    @if ($openId === $e->public_id && $openAction === 'pause')
-                        <form wire:submit="pause" class="grid gap-3 rounded-sm bg-surface-sunken p-4 sm:grid-cols-3 sm:items-end">
-                            <x-ui.input name="pauseStart" type="date" wire:model="pauseStart" :label="__('entitlements::entitlements.pause.start')" />
-                            <x-ui.input name="pauseDays" type="number" min="1" :max="$left" wire:model="pauseDays" :label="__('entitlements::entitlements.pause.days')" :hint="trans_choice('entitlements::entitlements.pause.left', $left, ['count' => $left])" />
-                            <x-ui.input name="reason" wire:model="reason" :label="__('entitlements::entitlements.pause.reason')" />
-                            <div class="flex gap-3 sm:col-span-3">
-                                <x-ui.button type="submit">{{ __('entitlements::entitlements.actions.confirm_pause') }}</x-ui.button>
-                                <x-ui.button variant="ghost" wire:click="close">{{ __('entitlements::entitlements.actions.close') }}</x-ui.button>
-                            </div>
-                        </form>
+            @if ($total && $done > 0)
+                {{-- Où en est l'abonnement : jours écoulés sur la durée, orange dans la dernière semaine. --}}
+                <div class="h-2 max-w-md overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin="0" aria-valuemax="{{ $total }}" aria-valuenow="{{ $done }}" aria-label="{{ __('entitlements::entitlements.panel.progress', ['done' => $done, 'total' => $total]) }}">
+                    <div @class(['h-full rounded-full', 'bg-warning' => $remaining !== null && $remaining <= 7, 'bg-brand' => $remaining === null || $remaining > 7]) style="width: {{ max(2, (int) round($done * 100 / $total)) }}%"></div>
+                </div>
+            @endif
+
+            @if ($openId === $e->public_id && $openAction === 'start')
+                <div role="alert" class="grid gap-3 rounded-sm border border-danger bg-danger-soft p-4">
+                    <p class="text-sm font-bold text-danger">{{ trans_choice('entitlements::entitlements.timeline.start_lost', $lostIfStart, ['count' => $lostIfStart]) }}</p>
+                    <div class="flex flex-wrap gap-3">
+                        <x-ui.button type="button" variant="danger" wire:click="startToday('{{ $e->public_id }}', true)">{{ $t('start_anyway') }}</x-ui.button>
+                        <x-ui.button variant="ghost" wire:click="close">{{ __('entitlements::entitlements.actions.close') }}</x-ui.button>
+                    </div>
+                </div>
+            @endif
+            @if ($openId === $e->public_id && $openAction === 'pause')
+                <form wire:submit="pause" class="grid gap-3 rounded-sm border border-line bg-surface p-4 sm:grid-cols-3 sm:items-end">
+                    <x-ui.input name="pauseStart" type="date" wire:model="pauseStart" :label="__('entitlements::entitlements.pause.start')" />
+                    <x-ui.input name="pauseDays" type="number" min="1" :max="$left" wire:model="pauseDays" :label="__('entitlements::entitlements.pause.days')" :hint="trans_choice('entitlements::entitlements.pause.left', $left, ['count' => $left])" />
+                    <x-ui.input name="reason" wire:model="reason" :label="__('entitlements::entitlements.pause.reason')" />
+                    @if ($nextPaid)
+                        <p class="flex items-center gap-1.5 text-[13px] text-ink-muted sm:col-span-3"><x-ui.icon name="calendar-clock" :size="14" />{{ $t('shift_hint', ['offer' => $next->offer_name]) }}</p>
                     @endif
-                    @if ($openId === $e->public_id && $openAction === 'cancel')
-                        <form wire:submit="cancel" class="grid gap-3 rounded-sm bg-surface-sunken p-4">
-                            <x-ui.input name="reason" wire:model="reason" :label="__('entitlements::entitlements.cancel.reason')" :hint="__('entitlements::entitlements.cancel.hint')" />
-                            <div class="flex gap-3">
-                                <x-ui.button type="submit" variant="danger">{{ __('entitlements::entitlements.actions.confirm_cancel') }}</x-ui.button>
-                                <x-ui.button variant="ghost" wire:click="close">{{ __('entitlements::entitlements.actions.close') }}</x-ui.button>
-                            </div>
-                        </form>
-                    @endif
-                </li>
-            @endforeach
-        </ul>
-        @php $last = $current->last(); @endphp
-        @if ($last && $last->kind === \App\Modules\Catalog\Enums\OfferKind::Membership && $last->statusOn($todayFor($last->branch_id)) !== \App\Modules\Entitlements\Enums\EntitlementStatus::Scheduled)
-            <p class="border-t border-line px-4 py-2.5 text-[13px] text-ink-muted sm:px-5">{{ __('entitlements::entitlements.panel.no_next') }}</p>
-        @endif
+                    <div class="flex gap-3 sm:col-span-3">
+                        <x-ui.button type="submit">{{ __('entitlements::entitlements.actions.confirm_pause') }}</x-ui.button>
+                        <x-ui.button variant="ghost" wire:click="close">{{ __('entitlements::entitlements.actions.close') }}</x-ui.button>
+                    </div>
+                </form>
+            @endif
+            @if ($openId === $e->public_id && $openAction === 'cancel')
+                <form wire:submit="cancel" class="grid gap-3 rounded-sm border border-line bg-surface p-4">
+                    <x-ui.input name="reason" wire:model="reason" :label="__('entitlements::entitlements.cancel.reason')" :hint="__('entitlements::entitlements.cancel.hint')" />
+                    <div class="flex gap-3">
+                        <x-ui.button type="submit" variant="danger">{{ __('entitlements::entitlements.actions.confirm_cancel') }}</x-ui.button>
+                        <x-ui.button variant="ghost" wire:click="close">{{ __('entitlements::entitlements.actions.close') }}</x-ui.button>
+                    </div>
+                </form>
+            @endif
+        </div>
     @endif
 
     @if ($past->isNotEmpty())
@@ -114,13 +213,15 @@
                 <x-ui.icon name="chevron-right" :size="16" class="transition-transform group-open:rotate-90" />{{ trans_choice('entitlements::entitlements.panel.past', $past->count(), ['count' => $past->count()]) }}
             </summary>
             <ul class="divide-y divide-line border-t border-line">
-                @foreach ($past as $e)
-                    @php $status = $e->statusOn($todayFor($e->branch_id)); @endphp
-                    <li wire:key="past-{{ $e->public_id }}" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm sm:px-5">
-                        <span class="font-semibold">{{ $e->offer_name }}</span>
-                        <span class="text-ink-muted">{{ $e->endsOn() ? __('entitlements::entitlements.panel.period', ['from' => $day($e->starts_on), 'to' => $day($e->endsOn())]) : __('entitlements::entitlements.panel.from', ['from' => $day($e->starts_on)]) }}</span>
-                        <x-ui.badge :tone="$status->tone()">{{ __('entitlements::entitlements.status.'.$status->value) }}</x-ui.badge>
-                        @if ($e->cancelled_at)<span class="basis-full text-[13px] text-ink-muted">{{ __('entitlements::entitlements.panel.cancelled', ['reason' => $e->cancel_reason]) }}</span>@endif
+                @foreach ($past as $p)
+                    @php $pStatus = $p->statusOn($todayFor($p->branch_id)); @endphp
+                    <li wire:key="past-{{ $p->public_id }}">
+                        <button type="button" wire:click="select('{{ $p->public_id }}')" class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left text-sm hover:bg-surface-sunken/60 sm:px-5">
+                            <span class="font-semibold">{{ $p->offer_name }}</span>
+                            <span class="text-ink-muted">{{ $p->endsOn() ? __('entitlements::entitlements.panel.period', ['from' => $day($p->starts_on), 'to' => $day($p->endsOn())]) : __('entitlements::entitlements.panel.from', ['from' => $day($p->starts_on)]) }}</span>
+                            <x-ui.badge :tone="$pStatus->tone()">{{ __('entitlements::entitlements.status.'.$pStatus->value) }}</x-ui.badge>
+                            @if ($p->cancelled_at)<span class="basis-full text-[13px] text-ink-muted">{{ __('entitlements::entitlements.panel.cancelled', ['reason' => $p->cancel_reason]) }}</span>@endif
+                        </button>
                     </li>
                 @endforeach
             </ul>
@@ -128,7 +229,7 @@
     @endif
 
     @if ($canGrant)
-        <form wire:submit="grant" class="grid gap-3 border-t border-line px-4 py-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:px-5">
+        <form wire:submit="grant" class="grid grid-cols-1 gap-3 border-t border-line px-4 py-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:px-5">
             @if ($currentBranch === null)
                 <div class="grid gap-1.5 sm:col-span-3">
                     <label for="f-ent-branch" class="text-[13px] font-semibold tracking-wide">{{ __('entitlements::entitlements.grant.branch') }}</label>
@@ -140,9 +241,9 @@
                     </select>
                 </div>
             @endif
-            <div class="grid gap-1.5">
+            <div class="grid min-w-0 gap-1.5">
                 <label for="f-ent-offer" class="text-[13px] font-semibold tracking-wide">{{ __('entitlements::entitlements.grant.offer') }}</label>
-                <select id="f-ent-offer" wire:model="offer" class="h-11 rounded-sm border border-line-control bg-surface px-3 text-base">
+                <select id="f-ent-offer" wire:model="offer" class="h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-base">
                     <option value="">—</option>
                     @foreach ($offers as $o)
                         <option value="{{ $o->publicId }}">{{ $o->name }} · {{ $o->price->format($locale) }}</option>

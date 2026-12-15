@@ -12,6 +12,7 @@ use App\Modules\Entitlements\Actions\GrantEntitlement;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Models\Entitlement;
+use App\Modules\Organization\Contracts\Settings;
 use Carbon\CarbonImmutable;
 
 final readonly class EntitlementDesk implements Entitlements
@@ -20,7 +21,13 @@ final readonly class EntitlementDesk implements Entitlements
         private GrantEntitlement $grant,
         private CancelEntitlement $cancel,
         private ComputeBaseEnd $baseEnd,
+        private Settings $settings,
     ) {}
+
+    public function presaleDays(int $branchId): int
+    {
+        return max(1, (int) $this->settings->get('entitlements.presale_max_days', $branchId));
+    }
 
     public function lastDay(CarbonImmutable $startsOn, OfferKind $kind, ?int $value, ?DurationUnit $unit): ?CarbonImmutable
     {

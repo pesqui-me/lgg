@@ -45,12 +45,18 @@ final readonly class ListStatus
         return match ($check->verdict) {
             AccessVerdict::Allowed => $check->daysLeft === null
                 ? new self($t('active_open'), 'success', $offer)
-                : ($check->daysLeft <= ClientSegment::ENDING_DAYS
+                // La suite est déjà payée : rien à relancer, on dit jusqu'où il est couvert.
+                : ($check->thenUntil !== null
+                    ? new self($count('active', $check->daysLeft), 'success', $t('then', ['offer' => (string) $offer, 'next' => (string) $check->thenOffer, 'date' => $date($check->thenUntil)]))
+                    : ($check->daysLeft <= ClientSegment::ENDING_DAYS
                     ? new self($count('ending', $check->daysLeft), 'warning', $offer, renew: true, offerCode: $code, offerName: $offer, endsOn: $check->endsOn)
-                    : new self($count('active', $check->daysLeft), 'success', $offer)),
+                    : new self($count('active', $check->daysLeft), 'success', $offer))),
             AccessVerdict::Paused => new self(
                 $check->pausedUntil === null ? $t('paused') : $t('paused_until', ['date' => $date($check->pausedUntil)]),
-                'neutral', $offer,
+                'neutral',
+                $check->thenUntil !== null
+                    ? $t('then', ['offer' => (string) $offer, 'next' => (string) $check->thenOffer, 'date' => $date($check->thenUntil)])
+                    : $offer,
             ),
             AccessVerdict::Elsewhere => new self($t('elsewhere', ['branch' => (string) $check->elsewhere]), 'neutral', $offer),
             AccessVerdict::Scheduled => new self($t('scheduled', ['date' => $date($check->startsOn)]), 'neutral', $offer),

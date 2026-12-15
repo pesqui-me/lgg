@@ -58,8 +58,10 @@ final readonly class EntitlementClientSegments implements ClientSegments
 
     private static function endingSoon(AccessCheck $check): bool
     {
+        // La suite est déjà payée (« Puis Trimestriel, déjà payé ») : rien ne finit vraiment.
         return $check->verdict === AccessVerdict::Allowed
             && $check->daysLeft !== null
+            && $check->thenUntil === null
             && $check->daysLeft <= ClientSegment::ENDING_DAYS;
     }
 }

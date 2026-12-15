@@ -78,6 +78,8 @@ final class EntitlementsServiceProvider extends ServiceProvider
         // Règles de pause, propres à chaque succursale si besoin.
         $registry->declare(new SettingDefinition('entitlements.pause_min_days', SettingType::Integer, 7, SettingScope::Branch, 1, 365));
         $registry->declare(new SettingDefinition('entitlements.pause_max_days', SettingType::Integer, 30, SettingScope::Branch, 0, 365));
+        // Préventes : un début choisi jusqu'à tant de jours ; au-delà, seul « à la suite » est possible.
+        $registry->declare(new SettingDefinition('entitlements.presale_max_days', SettingType::Integer, 30, SettingScope::Branch, 1, 365));
 
         Event::listen(ClientsMerged::class, MoveEntitlementsOnMerge::class);
         // Effacement d'un client : refusé tant qu'un abonnement court ; ses motifs de pause partent.

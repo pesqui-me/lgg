@@ -59,6 +59,7 @@ return [
             'former' => 'Last: :offer, :date',
             'pre' => 'Pre-registered',
             'archived' => 'Archived',
+            'then' => 'Then :next until :date, already paid',
         ],
         'pre_waiting' => '{1} 1 pre-registration is waiting for the desk|[2,*] :count pre-registrations are waiting for the desk',
         'pre_all' => 'See them all',
