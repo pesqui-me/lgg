@@ -8,8 +8,10 @@
                 <h1 class="text-4xl font-black uppercase italic ng-condensed">{{ $order->customer_name === '' ? __('site::site.order.thanks_plain') : __('site::site.order.thanks', ['name' => $order->customer_name]) }}</h1>
                 <p class="text-ink-muted">{{ __('site::site.order.code_label') }}</p>
                 <p class="font-mono text-4xl font-bold tracking-[0.3em] text-brand">{{ $order->code }}</p>
-                <p class="text-ink-muted">{{ __('site::site.order.next', ['club' => $club?->name ?? '']) }}</p>
-                <p class="text-sm text-ink-muted">{{ __('site::site.order.email_sent', ['email' => $order->customer_email]) }}</p>
+                <p class="text-ink-muted">{{ $next }}</p>
+                @if ($order->customer_email !== '')
+                    <p class="text-sm text-ink-muted">{{ __('site::site.order.email_sent', ['email' => $order->customer_email]) }}</p>
+                @endif
             </div>
         @else
             <div class="grid gap-3 rounded-md border border-line bg-surface p-6 text-center sm:p-10">

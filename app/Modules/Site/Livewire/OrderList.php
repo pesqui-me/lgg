@@ -7,6 +7,7 @@ namespace App\Modules\Site\Livewire;
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Organization\Contracts\Branches;
@@ -83,7 +84,9 @@ final class OrderList extends Component
         }
         $this->activating = $order->public_id;
         $this->confirmAnyway = false;
-        $match = $clients->lookalikes($order->customer_phone, $order->customer_email)[0] ?? null;
+        // Un renouvellement connaît sa fiche ; sinon la fiche au même téléphone ou au même e-mail.
+        $match = ($order->person_id !== null ? $clients->findById($order->person_id) : null)
+            ?? $clients->lookalikes($order->customer_phone, $order->customer_email)[0] ?? null;
         $this->clientChoice = $match !== null ? $match->publicId : 'new';
         $this->startsOn = $this->defaultStart($order, $branches);
     }
@@ -154,6 +157,23 @@ final class OrderList extends Component
         return app(OfferHolders::class)->standing($client->id, $this->today($order, $branches));
     }
 
+    /**
+     * Les fiches proposées à l'activation : celle d'un renouvellement d'abord, puis celles au même
+     * téléphone ou au même e-mail.
+     *
+     * @return list<ClientCard>
+     */
+    private function candidates(SiteOrder $order, Clients $clients): array
+    {
+        $own = $order->person_id !== null ? $clients->findById($order->person_id) : null;
+        $others = array_values(array_filter(
+            $clients->lookalikes($order->customer_phone, $order->customer_email),
+            fn (ClientCard $c): bool => $c->id !== $own?->id,
+        ));
+
+        return $own !== null ? [$own, ...$others] : $others;
+    }
+
     public function render(Branches $branches, Clients $clients): View
     {
         $term = trim($this->search);
@@ -176,7 +196,7 @@ final class OrderList extends Component
 
         return view('site::livewire.orders', [
             'orders' => $orders,
-            'lookalikes' => $current !== null ? $clients->lookalikes($current->customer_phone, $current->customer_email) : [],
+            'lookalikes' => $current !== null ? $this->candidates($current, $clients) : [],
             'linked' => $orders->pluck('person_id')->filter()->unique()
                 ->mapWithKeys(fn ($id): array => [(int) $id => $clients->findById((int) $id)])->all(),
             'branchNames' => $branches->names(),

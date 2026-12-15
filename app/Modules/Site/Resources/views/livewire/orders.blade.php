@@ -35,6 +35,11 @@
                             <p class="text-sm text-ink-muted">
                                 {{ implode(' · ', array_filter([$order->customer_phone, $order->customer_email, $branchNames[$order->branch_id] ?? '', $order->created_at->setTimezone($timezones[$order->branch_id] ?? config('app.timezone'))->format('d/m/Y H:i')])) }}
                             </p>
+                            @if ($order->renewal)
+                                <p class="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-brand-ink">
+                                    <x-ui.icon name="repeat" :size="14" />{{ __('site::site.orders.renewal') }}@if ($order->starts_on !== null) · {{ __('site::site.orders.starts', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::longDay($order->starts_on->toDateString(), $locale)]) }}@endif
+                                </p>
+                            @endif
                         </div>
                         <div class="flex flex-wrap items-center gap-3 sm:justify-end">
                             <span class="text-right font-semibold tabular-nums">{{ $order->total()->format($locale) }}@if ($order->registrationFee()?->isPositive())<span class="block text-[12px] font-normal text-ink-muted">{{ __('site::site.orders.with_fee', ['amount' => $order->registrationFee()->format($locale)]) }}</span>@endif</span>

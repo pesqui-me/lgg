@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Enregistre les règles des abonnements d'une succursale (Réglages › Abonnements, direction) :
  * durée d'une pause, une pause par mois, exception médicale, demandes depuis le téléphone,
- * préventes. Seuls les réglages qui
+ * renouvellement en ligne, préventes. Seuls les réglages qui
  * changent sont écrits, chacun avec son historique. Elles valent pour les pauses et ventes à
  * venir : rien de ce qui est déjà enregistré ne bouge.
  */
@@ -26,9 +26,11 @@ final readonly class UpdateEntitlementRules
     ) {}
 
     /**
+     * @param  bool|null  $renewOnline  null = inchangé
+     *
      * @throws EntitlementRefused
      */
-    public function handle(int $branchId, PauseRules $pause, int $presaleDays, ?int $by = null): void
+    public function handle(int $branchId, PauseRules $pause, int $presaleDays, ?int $by = null, ?bool $renewOnline = null): void
     {
         $limit = BranchRules::LIMIT;
         if ($pause->min < 1 || $pause->min > $pause->max || $pause->max > $limit) {
@@ -50,6 +52,7 @@ final readonly class UpdateEntitlementRules
             BranchRules::MEDICAL_MAX => [$now->medicalMax, $pause->medicalMax],
             BranchRules::PHONE_REQUESTS => [$now->phoneRequests, $pause->phoneRequests],
             BranchRules::PRESALE => [$this->rules->presaleDays($branchId), $presaleDays],
+            BranchRules::RENEW_ONLINE => [$this->rules->renewOnline($branchId), $renewOnline ?? $this->rules->renewOnline($branchId)],
         ], fn (array $pair): bool => $pair[0] !== $pair[1]);
 
         DB::transaction(function () use ($changes, $branchId, $by): void {

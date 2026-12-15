@@ -10,6 +10,7 @@ use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\OfferSummary;
 use App\Modules\Catalog\Data\PriceQuote;
 use App\Modules\Catalog\Data\RegistrationFee;
+use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Enums\PromotionAudience;
 use App\Modules\Catalog\Enums\PromotionState;
@@ -57,6 +58,21 @@ final readonly class OfferDirectory implements Offers
         $offer = $this->find($publicId, $branchId, $locale);
 
         return $offer === null ? null : ($this->best->quotes([$offer], $personId, $locale, BestPrice::DESK, $promoCode)[0] ?? null);
+    }
+
+    public function renewals(string $durationCode, int $branchId, int $personId, ?string $locale = null): array
+    {
+        $current = $this->findByCode($durationCode, $branchId, $locale);
+        if ($current === null || $current->kind !== OfferKind::Membership) {
+            return [];
+        }
+        $same = array_values(array_filter(
+            $this->forBranch($branchId, $locale),
+            fn (OfferSummary $o): bool => $o->offerPublicId === $current->offerPublicId,
+        ));
+
+        // Prix en ligne d'un client connu : promotions du site, et ses tarifs réservés.
+        return $this->best->quotes($same, $personId, $locale, BestPrice::SITE);
     }
 
     public function publicQuotes(int $branchId, ?string $locale = null, ?string $promoCode = null, bool $returning = false): array

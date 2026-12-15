@@ -1,4 +1,4 @@
-{{-- Réglages › Abonnements (direction) : règles de pause et de prévente, par succursale. Chaque
+{{-- Réglages › Abonnements (direction) : règles de pause, de renouvellement en ligne et de prévente, par succursale. Chaque
      changement s'enregistre aussitôt. À droite, ce que l'accueil verra dans « Mettre en pause ». --}}
 @php
     $t = fn (string $key, array $replace = []): string => __('entitlements::entitlements.rules.'.$key, $replace);
@@ -104,6 +104,23 @@
                         <button type="button" role="switch" aria-checked="{{ $pause->phoneRequests ? 'true' : 'false' }}" aria-labelledby="rules-phone"
                                 wire:click="flip('phoneRequests')" wire:loading.attr="disabled" wire:target="flip" class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>
                     </div>
+                </section>
+
+                <section aria-labelledby="rules-renew" class="{{ $section }}">
+                    <h2 id="rules-renew" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="repeat" :size="18" />{{ $t('renew') }}</h2>
+                    <div class="flex items-start gap-3.5">
+                        <div class="min-w-0 flex-1">
+                            <p id="rules-renew-online" class="text-[15px] font-bold">{{ $t('renew_online') }}</p>
+                            <p class="text-[13px] text-ink-muted">{{ $t('renew_online_hint') }}</p>
+                        </div>
+                        <button type="button" role="switch" aria-checked="{{ $renewOnline ? 'true' : 'false' }}" aria-labelledby="rules-renew-online"
+                                wire:click="flip('renewOnline')" wire:loading.attr="disabled" wire:target="flip" class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>
+                    </div>
+                    @if ($renewOnline && ! $paymentsOn)
+                        <p class="-mt-1 flex items-start gap-2 rounded-sm bg-warning-soft px-3 py-2.5 text-[13px] font-semibold text-warning">
+                            <x-ui.icon name="circle-alert" :size="16" class="mt-px shrink-0" />{{ $t('renew_no_payments') }}
+                        </p>
+                    @endif
                 </section>
 
                 <section aria-labelledby="rules-presale" class="{{ $section }}">

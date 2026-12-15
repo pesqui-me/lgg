@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Site\Models;
 
+use App\Modules\Catalog\Presenters\OfferTerms;
 use App\Support\Branches\BelongsToBranch;
+use App\Support\I18n\Translate;
 use App\Support\Money\Money;
 use App\Support\Money\MoneyCast;
 use Carbon\CarbonImmutable;
@@ -34,9 +36,11 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $customer_email
  * @property string $customer_phone
  * @property string $locale
+ * @property bool $renewal
  * @property string|null $payment_public_id
  * @property int|null $person_id
  * @property int|null $entitlement_id
+ * @property CarbonImmutable|null $starts_on
  * @property CarbonImmutable|null $paid_at
  * @property CarbonImmutable|null $handled_at
  * @property int|null $handled_by
@@ -53,7 +57,7 @@ final class SiteOrder extends Model
         'code', 'branch_id', 'offer_public_id', 'offer_code', 'offer_name', 'amount', 'customer_name',
         'customer_email', 'customer_phone', 'locale', 'payment_public_id', 'paid_at', 'handled_at', 'handled_by',
         'person_id', 'entitlement_id', 'list_price_minor', 'price_rule', 'price_label',
-        'registration_fee_minor', 'registration_fee_list_minor', 'registration_fee_label',
+        'registration_fee_minor', 'registration_fee_list_minor', 'registration_fee_label', 'renewal', 'starts_on',
     ];
 
     /**
@@ -111,6 +115,23 @@ final class SiteOrder extends Model
     }
 
     /**
+     * Ce que le client fait ensuite : présenter son code à l'accueil, ou rien pour un renouvellement
+     * ouvert « à la suite » (avec son premier jour).
+     */
+    public function nextStep(string $club, string $locale, ?string $timezone = null): string
+    {
+        if ($this->starts_on === null || ! $this->renewal) {
+            return Translate::text('site::site.order.next', ['club' => $club], $locale);
+        }
+        $today = CarbonImmutable::now($timezone ?? (string) config('app.timezone'))->toDateString();
+        $offer = $this->offer_name;
+
+        return $this->starts_on->toDateString() <= $today
+            ? Translate::text('site::site.order.next_renewal_today', ['offer' => $offer], $locale)
+            : Translate::text('site::site.order.next_renewal', ['offer' => $offer, 'date' => OfferTerms::longDay($this->starts_on->toDateString(), $locale)], $locale);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -127,6 +148,8 @@ final class SiteOrder extends Model
             'handled_by' => 'integer',
             'person_id' => 'integer',
             'entitlement_id' => 'integer',
+            'renewal' => 'boolean',
+            'starts_on' => 'immutable_date',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

@@ -42,6 +42,7 @@ final class OrderReceiptMail extends Mailable
             'fee' => $this->feeText(),
             'total' => $this->order->total()->format($this->order->locale),
             'url' => route('site.order', $this->order),
+            'next' => $this->order->nextStep($card->name ?? '', $this->order->locale, $card?->timezone),
         ]);
     }
 
