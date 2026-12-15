@@ -7,7 +7,7 @@ namespace App\Modules\Sales\Data;
 use App\Modules\Sales\Enums\InvoiceKind;
 
 /**
- * Une facture ou un avoir prêt à montrer (page A4, lien en ligne, e-mail, aperçu avant
+ * Une facture, un avoir ou un pro-forma prêt à montrer (page A4, lien en ligne, e-mail, aperçu avant
  * l'émission) : textes et montants déjà écrits dans la langue de la facture.
  */
 final readonly class InvoicePaper
@@ -41,5 +41,11 @@ final readonly class InvoicePaper
         public string $link,
         public string $locale,
         public bool $preview = false,
+        /** Sur un pro-forma : « Valable jusqu'au 14/01/2027. Rien n'est encore payé. » */
+        public ?string $validity = null,
+        /** Sur un pro-forma vendu : « Vendu le 20/12/2026 · reçu CAL-000431. » */
+        public ?string $soldAs = null,
+        /** Sur un pro-forma passé sa date sans être vendu. */
+        public bool $expired = false,
     ) {}
 }

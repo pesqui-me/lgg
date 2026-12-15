@@ -89,7 +89,8 @@ final readonly class IssueInvoice
             ->lockForUpdate()->max('number') + 1;
     }
 
-    private static function check(InvoiceCustomer $customer): void
+    /** Le nom (2 à 120 signes), l'IFU, l'adresse et l'e-mail de l'entreprise : facture et pro-forma. */
+    public static function check(InvoiceCustomer $customer): void
     {
         $name = mb_strlen($customer->name);
         if ($name < self::NAME_MIN || $name > self::NAME_MAX) {

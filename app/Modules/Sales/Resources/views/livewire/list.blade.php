@@ -4,9 +4,14 @@
             <h1 class="text-[28px] font-bold leading-tight tracking-tight">{{ __('sales::sales.list.title') }}</h1>
             <p class="mt-1 text-ink-muted">{{ __('sales::sales.list.intro') }}</p>
         </div>
-        @if ($canSell)
-            <x-ui.button :href="route('sales.create')" wire:navigate>{{ __('sales::sales.list.new') }}</x-ui.button>
-        @endif
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('sales.quotes') }}" wire:navigate class="ng-press inline-flex h-11 items-center gap-2 rounded-sm border border-line-control bg-surface px-4 text-[15px] font-bold hover:border-ink">
+                <x-ui.icon name="file-text" :size="17" />{{ __('sales::sales.quote.list_link') }}@if ($openQuotes > 0)<span class="rounded-full bg-brand-soft px-2 text-[13px] text-brand-ink tabular-nums">{{ $openQuotes }}</span>@endif
+            </a>
+            @if ($canSell)
+                <x-ui.button :href="route('sales.create')" wire:navigate>{{ __('sales::sales.list.new') }}</x-ui.button>
+            @endif
+        </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">

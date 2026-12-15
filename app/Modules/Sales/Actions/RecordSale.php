@@ -31,6 +31,7 @@ use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\SalePayment;
 use App\Modules\Sales\Models\SalePlanChange;
+use App\Modules\Sales\Models\SaleQuote;
 use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
@@ -188,6 +189,9 @@ final readonly class RecordSale
         }
 
         return DB::transaction(function () use ($input, $personId, $by, $quotes, $items, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue, $change, $approver, $changeGiven, $granter, $broughtBy): Sale {
+            if ($input->quoteId !== null) {
+                $this->checkQuote($input);
+            }
             $number = (int) Sale::query()->withoutGlobalScope('branch')
                 ->where('branch_id', $input->branchId)->lockForUpdate()->max('number') + 1;
 
@@ -206,6 +210,7 @@ final readonly class RecordSale
                 'note' => $input->note !== null && trim($input->note) !== '' ? trim($input->note) : null,
                 'created_by' => $by,
                 'brought_by' => $broughtBy,
+                'quote_id' => $input->quoteId,
             ]);
 
             // L'abonnement remplacé s'arrête hier, avant que la nouvelle formule ne commence aujourd'hui.
@@ -494,6 +499,22 @@ final readonly class RecordSale
         }
 
         return array_reverse($kept);
+    }
+
+    /**
+     * Le pro-forma transformé : de cette salle, pour ce client, et pas déjà vendu (deux caisses qui
+     * le transforment en même temps : la seconde attend, puis voit la première vente).
+     */
+    private function checkQuote(NewSale $input): void
+    {
+        $quote = SaleQuote::query()->withoutGlobalScope('branch')->whereKey($input->quoteId)->lockForUpdate()->first();
+        if ($quote === null || $quote->branch_id !== $input->branchId || ($quote->person_id !== null && $quote->person_id !== $input->personId)) {
+            throw SaleRefused::because('quote_unknown');
+        }
+        $sold = Sale::query()->withoutGlobalScope('branch')->where('quote_id', $quote->id)->first();
+        if ($sold !== null) {
+            throw SaleRefused::because('quote_sold', ['reference' => $sold->reference($this->codes->code($sold->branch_id))]);
+        }
     }
 
     /** Un moyen que la salle ne prend plus au comptoir est refusé (Réglages › Caisse). */

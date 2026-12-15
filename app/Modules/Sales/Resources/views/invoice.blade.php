@@ -1,4 +1,4 @@
-{{-- Une facture ou un avoir en page A4 : à imprimer (ou enregistrer en PDF depuis le navigateur) ; en ligne pour la comptabilité. --}}
+{{-- Une facture, un avoir ou un pro-forma en page A4 : à imprimer (ou enregistrer en PDF depuis le navigateur) ; en ligne pour la comptabilité. --}}
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', $p->locale) }}">
 <head>
@@ -21,11 +21,35 @@
                 @include('sales::partials.invoice-paper', ['p' => $p])
             </div>
         </div>
+        @php $quote ??= null; @endphp
+        @if ($quote && $quote['sentTo'] !== '')
+            <p role="status" class="no-print flex items-center gap-2 rounded-sm bg-success-soft px-4 py-2.5 text-[15px] font-semibold text-success"><x-ui.icon name="check" :size="18" />{{ __('sales::sales.quote.sent_to', ['email' => $quote['sentTo']]) }}</p>
+        @endif
         <div class="no-print flex flex-wrap justify-center gap-2">
-            <button type="button" data-print class="ng-press inline-flex h-11 items-center gap-2 rounded-sm bg-ink px-5 font-bold text-ink-inverse">
-                <x-ui.icon name="printer" :size="18" />{{ __('sales::sales.invoice.print') }}
+            @if ($quote && $quote['convertUrl'])
+                <a href="{{ $quote['convertUrl'] }}" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm bg-brand px-5 font-extrabold text-on-brand hover:bg-brand-strong">
+                    <x-ui.icon name="shopping-cart" :size="18" />{{ __('sales::sales.quote.convert') }}
+                </a>
+            @elseif ($quote && $quote['saleUrl'])
+                <a href="{{ $quote['saleUrl'] }}" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm border border-line-control bg-surface px-5 font-bold hover:border-ink">
+                    <x-ui.icon name="receipt" :size="18" />{{ __('sales::sales.quote.see_sale') }}
+                </a>
+            @endif
+            <button type="button" data-print @class(['ng-press inline-flex h-11 items-center gap-2 rounded-sm px-5 font-bold', 'bg-ink text-ink-inverse' => ! ($quote && $quote['convertUrl']), 'border border-line-control bg-surface hover:border-ink' => $quote && $quote['convertUrl']])>
+                <x-ui.icon name="printer" :size="18" />{{ $quote ? __('sales::sales.quote.print') : __('sales::sales.invoice.print') }}
             </button>
+            @if ($quote && $quote['emailUrl'])
+                <form method="POST" action="{{ $quote['emailUrl'] }}">
+                    @csrf
+                    <button type="submit" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm border border-line-control bg-surface px-5 font-bold hover:border-ink">
+                        <x-ui.icon name="mail" :size="18" />{{ __('sales::sales.quote.email') }}
+                    </button>
+                </form>
+            @endif
         </div>
+        @if ($quote)
+            <a href="{{ $quote['listUrl'] }}" class="no-print text-[14px] font-bold text-brand-ink hover:underline">{{ __('sales::sales.quote.all') }}</a>
+        @endif
         <p class="no-print max-w-md text-center text-[13px] text-ink-muted">{{ __('sales::sales.invoice.pdf_hint') }}</p>
     </main>
 </body>

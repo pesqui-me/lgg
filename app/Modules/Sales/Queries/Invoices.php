@@ -41,7 +41,13 @@ final readonly class Invoices
     /** La langue de la facture : celle de la salle (comme le reçu envoyé au client). */
     public function locale(Sale $sale): string
     {
-        return (string) $this->organization->get('organization.locale', $sale->branch_id);
+        return $this->localeOf($sale->branch_id);
+    }
+
+    /** La langue des pièces de la salle (facture, avoir, pro-forma). */
+    public function localeOf(int $branchId): string
+    {
+        return (string) $this->organization->get('organization.locale', $branchId);
     }
 
     /** Ce qui reste à facturer : le total, moins ce qui a été rendu. */
@@ -73,13 +79,23 @@ final readonly class Invoices
      */
     public function suggestions(Sale $sale): array
     {
-        if ($sale->person_id === null) {
+        return $this->suggestionsFor($sale->person_id);
+    }
+
+    /**
+     * Les entreprises à proposer pour ce client (facture ou pro-forma).
+     *
+     * @return list<array{customer: InvoiceCustomer, from: string}>
+     */
+    public function suggestionsFor(?int $personId): array
+    {
+        if ($personId === null) {
             return [];
         }
         $out = [];
         $past = SaleInvoice::query()
             ->where('kind', InvoiceKind::Invoice->value)
-            ->whereIn('sale_id', Sale::query()->where('person_id', $sale->person_id)->select('id'))
+            ->whereIn('sale_id', Sale::query()->where('person_id', $personId)->select('id'))
             ->orderByDesc('id')->limit(20)->get();
         foreach ($past as $invoice) {
             $key = mb_strtolower($invoice->customer_name);
@@ -87,7 +103,7 @@ final readonly class Invoices
                 $out[$key] = ['customer' => self::customerOf($invoice), 'from' => 'past'];
             }
         }
-        $convention = $this->clients->findById($sale->person_id)?->convention;
+        $convention = $this->clients->findById($personId)?->convention;
         if ($convention !== null && ! isset($out[mb_strtolower($convention->name)])) {
             $known = SaleInvoice::query()->where('kind', InvoiceKind::Invoice->value)
                 ->where('customer_name', $convention->name)->orderByDesc('id')->first();
@@ -305,7 +321,7 @@ final readonly class Invoices
      * @param  list<array{label: string, detail: list<string>, amount_minor: int}>  $lines
      * @return list<array{label: string, detail: list<string>, amount: string}>
      */
-    private static function written(array $lines, string $currency, string $locale): array
+    public static function written(array $lines, string $currency, string $locale): array
     {
         return array_map(fn (array $line): array => [
             'label' => $line['label'],
@@ -315,7 +331,7 @@ final readonly class Invoices
     }
 
     /** « 16 235 F », « −2 865 F ». */
-    private static function amount(int $minor, string $currency, string $locale): string
+    public static function amount(int $minor, string $currency, string $locale): string
     {
         return ($minor < 0 ? '−' : '').Money::of(abs($minor), $currency)->format($locale);
     }

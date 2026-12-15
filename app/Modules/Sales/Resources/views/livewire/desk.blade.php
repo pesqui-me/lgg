@@ -30,6 +30,13 @@
         <x-ui.alert tone="warning">{{ __('sales::sales.desk.pick_branch') }}</x-ui.alert>
     @else
         @php $bar = ! $sale && $totals && $hasLine; @endphp
+        @if ($error !== '' && ! $hasLine && ! $sale)
+            {{-- Sans ligne, le ticket ne montre pas l'erreur (ex. un pro-forma déjà vendu ouvert depuis un lien). --}}
+            <x-ui.alert tone="danger">{{ $error }}</x-ui.alert>
+        @endif
+        @if ($quotedDoc)
+            @include('sales::partials.quote-done', ['q' => $quotedDoc])
+        @else
         <form wire:submit="save" x-data="{ ticketSeen: false }" @class(['grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]', 'max-lg:pb-20' => $bar])>
             <div class="grid min-w-0 grid-cols-1 gap-4">
                 {{-- Le client : son prix en dépend --}}
@@ -904,6 +911,23 @@
                                 </div>
                             @endif
 
+                            @if ($sourceQuote)
+                                {{-- La vente d'un pro-forma : le panier est revenu tel quel, aux prix du jour. --}}
+                                <div class="grid gap-1.5 rounded-sm border border-line bg-surface-sunken px-3.5 py-3 text-[14px] leading-snug">
+                                    <p class="flex items-start gap-2 font-bold"><x-ui.icon name="file-text" :size="17" class="mt-px shrink-0" /><span>{{ __('sales::sales.quote.desk_from', ['reference' => $sourceQuote['reference'], 'total' => $sourceQuote['total']]) }}</span></p>
+                                    @if ($sourceQuote['expired'])
+                                        <p class="font-semibold text-warning">{{ __('sales::sales.quote.desk_expired', ['date' => $sourceQuote['until']]) }}</p>
+                                    @endif
+                                    @if ($sourceQuote['differs'])
+                                        <p class="font-semibold text-warning">{{ __('sales::sales.quote.desk_differs', ['then' => $sourceQuote['total'], 'now' => $sourceQuote['now']]) }}</p>
+                                    @endif
+                                    <p class="flex flex-wrap gap-x-3 text-[13px]">
+                                        <a href="{{ $sourceQuote['url'] }}" class="font-bold text-brand-ink hover:underline">{{ __('sales::sales.quote.desk_open') }}</a>
+                                        <button type="button" wire:click="forgetQuote" class="font-semibold text-ink-muted hover:text-ink hover:underline">{{ __('sales::sales.quote.desk_forget') }}</button>
+                                    </p>
+                                </div>
+                            @endif
+
                             @if ($error !== '')
                                 <x-ui.alert tone="danger">{{ $error }}</x-ui.alert>
                             @endif
@@ -911,12 +935,27 @@
                             <button type="submit" @disabled($askOpen) class="ng-press flex h-13 w-full items-center justify-center gap-2 rounded-sm bg-brand text-[17px] font-extrabold text-on-brand hover:bg-brand-strong disabled:opacity-50" wire:loading.attr="disabled" wire:target="save">
                                 {{ $gift ? __('sales::sales.desk.gift_save') : __('sales::sales.desk.collect', ['total' => $totals['total']->format($locale)]) }}
                             </button>
-                            @if ($tabOn && $client && ! $gift && ! $hasOffer && $basketRows !== [])
-                                {{-- Produits seuls d'un client connu : il les prend maintenant et paiera plus tard. --}}
-                                <button type="button" wire:click="putOnTab" wire:loading.attr="disabled" wire:target="putOnTab" class="ng-press -mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-line-control bg-surface text-[14px] font-bold hover:border-ink disabled:opacity-50">
-                                    <x-ui.icon name="notebook-pen" :size="16" />{{ __('sales::sales.tab.desk_button') }}
-                                </button>
-                                @if ($tabLimit !== null)
+                            @php
+                                $canQuote = ! $gift && ! $sourceQuote;
+                                $canTab = $tabOn && $client && ! $gift && ! $hasOffer && $basketRows !== [];
+                                $side = 'ng-press flex h-11 min-w-0 flex-[1_1_9rem] items-center justify-center gap-2 rounded-sm border border-line-control bg-surface px-3 text-[14px] font-bold hover:border-ink disabled:opacity-50';
+                            @endphp
+                            @if ($canQuote || $canTab)
+                                <div class="-mt-1 flex flex-wrap gap-2">
+                                    @if ($canQuote)
+                                        {{-- Une entreprise demande un pro-forma avant de payer : rien n'est encaissé, la caisse ne bouge pas. --}}
+                                        <button type="button" wire:click="openQuote" wire:loading.attr="disabled" wire:target="openQuote" class="{{ $side }}">
+                                            <x-ui.icon name="file-text" :size="16" class="shrink-0" />{{ __('sales::sales.quote.desk_button') }}
+                                        </button>
+                                    @endif
+                                    @if ($canTab)
+                                        {{-- Produits seuls d'un client connu : il les prend maintenant et paiera plus tard. --}}
+                                        <button type="button" wire:click="putOnTab" wire:loading.attr="disabled" wire:target="putOnTab" class="{{ $side }} flex-[1_1_12rem]">
+                                            <x-ui.icon name="notebook-pen" :size="16" class="shrink-0" /><span class="truncate">{{ __('sales::sales.tab.desk_button') }}</span>
+                                        </button>
+                                    @endif
+                                </div>
+                                @if ($canTab && $tabLimit !== null)
                                     @php $tabLeft = max(0, $tabLimit->amountMinor - ($tabDue?->amountMinor ?? 0)); @endphp
                                     <p @class(['-mt-1.5 text-[13px]', 'font-semibold text-warning' => $totals['total']->amountMinor > $tabLeft, 'text-ink-muted' => $totals['total']->amountMinor <= $tabLeft])>{{ __('sales::sales.tab.desk_left', ['left' => \App\Support\Money\Money::of($tabLeft, $tabLimit->currency->code)->format($locale), 'limit' => $tabLimit->format($locale)]) }}</p>
                                 @endif
@@ -941,5 +980,9 @@
                 </div>
             @endif
         </form>
+        @endif
+        @if ($quoteDrawer)
+            @include('sales::partials.quote-drawer', ['d' => $quoteDrawer])
+        @endif
     @endif
 </div>

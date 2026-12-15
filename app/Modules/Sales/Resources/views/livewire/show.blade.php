@@ -108,6 +108,10 @@
                             @endif
                         </div>
                     @endif
+                    @if ($fromQuote)
+                        {{-- La vente tirée d'un pro-forma (« Transformer en vente ») : le lien vers le pro-forma. --}}
+                        <a href="{{ $fromQuote['url'] }}" class="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line-control px-3 py-1 text-[13px] font-bold hover:border-ink"><x-ui.icon name="file-text" :size="15" /><span class="whitespace-nowrap">{{ __('sales::sales.quote.show_from', ['reference' => $fromQuote['reference']]) }}</span></a>
+                    @endif
                 </div>
 
                 <ul class="divide-y divide-line tabular-nums">
