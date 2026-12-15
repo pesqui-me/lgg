@@ -80,6 +80,16 @@ final readonly class EntitlementOfferHolders implements OfferHolders
         return $result;
     }
 
+    public function isNewClient(int $personId): bool
+    {
+        return ! Entitlement::query()
+            ->withoutGlobalScope('branch')
+            ->where('person_id', $personId)
+            ->whereNull('cancelled_at')
+            ->whereIn('kind', [OfferKind::Membership->value, OfferKind::Pass->value])
+            ->exists();
+    }
+
     public function endingBetween(array $codes, string $from, string $to, array $branchIds = []): int
     {
         if ($codes === []) {

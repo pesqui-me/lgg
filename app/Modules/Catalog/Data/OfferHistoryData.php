@@ -6,6 +6,7 @@ namespace App\Modules\Catalog\Data;
 
 use App\Modules\Catalog\Models\Offer;
 use App\Modules\Catalog\Models\OfferDuration;
+use App\Modules\Catalog\Models\OfferPromotion;
 
 /**
  * Ce que l'historique d'une offre garde d'une durée et de ses règles.
@@ -38,6 +39,27 @@ final class OfferHistoryData
             'site' => $offer->is_public ? 'yes' : 'no',
             'reserved' => (string) ($offer->convention_id ?? ''),
             'description' => $offer->description->in((string) config('app.locale')),
+        ];
+    }
+
+    /**
+     * Une promotion vue depuis une offre : ses codes de durée visés (vide = l'offre en est retirée).
+     *
+     * @param  list<string>  $codes
+     * @return array{promotion: string, name: string, kind: string, percent: int|null, amount: int|null, currency: string|null, from: string, to: string, codes: list<string>}
+     */
+    public static function promotion(OfferPromotion $promotion, array $codes): array
+    {
+        return [
+            'promotion' => $promotion->public_id,
+            'name' => $promotion->name->in((string) config('app.locale')),
+            'kind' => $promotion->discount_kind->value,
+            'percent' => $promotion->percent,
+            'amount' => $promotion->amount_minor,
+            'currency' => $promotion->currency,
+            'from' => $promotion->starts_on->toDateString(),
+            'to' => $promotion->ends_on->toDateString(),
+            'codes' => $codes,
         ];
     }
 }

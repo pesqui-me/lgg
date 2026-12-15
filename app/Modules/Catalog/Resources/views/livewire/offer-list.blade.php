@@ -28,7 +28,12 @@
             </label>
         @endif
         @if ($canManage)
-            <x-ui.button :href="route('catalog.offers.create')" wire:navigate @class(['h-12', 'ml-auto' => $total === 0])><x-ui.icon name="plus" :size="20" />{{ $l('new') }}</x-ui.button>
+            <div @class(['flex flex-wrap gap-2.5', 'ml-auto' => $total === 0])>
+                @if ($total > 0)
+                    <x-ui.button variant="secondary" :href="route('catalog.promotions.create')" wire:navigate class="h-12"><x-ui.icon name="percent" :size="18" />{{ __('catalog::catalog.promotions.new') }}</x-ui.button>
+                @endif
+                <x-ui.button :href="route('catalog.offers.create')" wire:navigate class="h-12"><x-ui.icon name="plus" :size="20" />{{ $l('new') }}</x-ui.button>
+            </div>
         @endif
     </header>
 
@@ -41,6 +46,19 @@
         <p role="alert" class="flex items-center gap-2 rounded-sm border border-danger/40 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger">
             <x-ui.icon name="circle-alert" :size="18" />{{ $error }}
         </p>
+    @endif
+
+    @if ($promotions['rows'] !== [] || $promotions['past'] > 0)
+        <section aria-label="{{ __('catalog::catalog.promotions.title') }}" class="grid grid-cols-1 gap-2.5">
+            @if ($promotions['rows'] !== [])
+                <div class="grid grid-cols-1 gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))]">
+                    @foreach ($promotions['rows'] as $promo)
+                        <div wire:key="live-{{ $promo['publicId'] }}" class="min-w-0">@include('catalog::partials.promotion-row', ['promo' => $promo, 'canManage' => $canManage])</div>
+                    @endforeach
+                </div>
+            @endif
+            <a href="{{ route('catalog.promotions') }}" wire:navigate class="justify-self-start text-[13px] font-semibold text-brand-ink hover:underline">{{ trans_choice('catalog::catalog.promotions.see_all', $promotions['past'], ['count' => $promotions['past']]) }}</a>
+        </section>
     @endif
 
     @if ($total === 0 && $filter !== 'archived')
@@ -134,7 +152,10 @@
                                             <p class="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-brand-ink"><x-ui.icon name="calendar" :size="13" />{{ $row['next'] }}</p>
                                         @endif
                                     </div>
-                                    <p @class(['shrink-0 text-right text-[16px] font-extrabold tabular-nums whitespace-nowrap', 'text-ink-muted font-semibold text-[14px]' => $row['price'] === null])>{{ $row['price'] ?? $l('not_priced') }}</p>
+                                    <div class="shrink-0 text-right">
+                                        @if ($row['was'])<p class="text-[12px] text-ink-muted line-through tabular-nums">{{ $row['was'] }}</p>@endif
+                                        <p @class(['text-[16px] font-extrabold tabular-nums whitespace-nowrap', 'text-brand-ink' => $row['was'], 'text-ink-muted font-semibold text-[14px]' => $row['price'] === null])>{{ $row['price'] ?? $l('not_priced') }}</p>
+                                    </div>
                                 </li>
                             @endforeach
                         </ul>

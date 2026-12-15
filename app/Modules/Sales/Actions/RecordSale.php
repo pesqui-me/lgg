@@ -6,6 +6,7 @@ namespace App\Modules\Sales\Actions;
 
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\PriceQuote;
+use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Data\GrantInput;
@@ -51,8 +52,8 @@ final readonly class RecordSale
         $currency = null;
         $subtotal = 0;
         foreach ($input->lines as $line) {
-            // Le client paie le plus bas des prix auxquels il a droit : prix public ou tarif réservé.
-            $quote = $this->offers->quote($line->offerPublicId, $input->branchId, $input->personId, $locale);
+            // Le client paie le plus bas des prix auxquels il a droit : prix public, promotion ou tarif réservé.
+            $quote = $this->offers->quote($line->offerPublicId, $input->branchId, $input->personId, $locale, $input->promoCode);
             if ($quote === null) {
                 throw SaleRefused::because($this->offers->find($line->offerPublicId, $input->branchId, $locale) !== null ? 'offer_reserved' : 'offer_not_sold');
             }
@@ -133,6 +134,17 @@ final readonly class RecordSale
                     'starts_on' => $line->startsOn->toDateString(),
                     'entitlement_id' => $entitlementId,
                 ]);
+            }
+
+            // Une place par vente et par promotion (la limite compte des ventes, pas des lignes) ;
+            // elle tient même si deux caisses vendent la dernière en même temps.
+            $promotions = array_unique(array_filter(array_map(fn (PriceQuote $q): ?string => $q->promotion, $quotes)));
+            foreach ($promotions as $promotion) {
+                try {
+                    $this->offers->claimPromotion($promotion, $input->branchId, $input->personId, 'sale', $sale->public_id);
+                } catch (InvalidOffer $e) {
+                    throw new SaleRefused($e->getMessage(), previous: $e);
+                }
             }
 
             foreach ($payments as $payment) {

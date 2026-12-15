@@ -6,6 +6,7 @@ namespace App\Modules\Catalog\Contracts;
 
 use App\Modules\Catalog\Data\OfferSummary;
 use App\Modules\Catalog\Data\PriceQuote;
+use App\Modules\Catalog\Exceptions\InvalidOffer;
 
 /**
  * Ce que les autres modules (site public, ventes, droits d'accès) ont le droit de savoir du
@@ -40,16 +41,47 @@ interface Offers
 
     /**
      * Les durées que ce client peut acheter au comptoir dans la succursale, chacune au plus bas des
-     * prix auxquels il a droit (prix public ou tarif réservé). Sans client, celles de tout le monde
-     * au prix public.
+     * prix auxquels il a droit (prix public, promotion en cours ou tarif réservé ; un code promo
+     * donné en ouvre une de plus). Sans client, celles de tout le monde.
      *
      * @return list<PriceQuote>
      */
-    public function quotesFor(int $branchId, ?int $personId, ?string $locale = null): array;
+    public function quotesFor(int $branchId, ?int $personId, ?string $locale = null, ?string $promoCode = null): array;
 
     /**
-     * Le prix que ce client paie pour cette durée dans la succursale, ou null si elle ne lui est
-     * pas vendue (pas en vente ici, ou réservée à une convention dont il n'est pas membre).
+     * Le prix que ce client paie au comptoir pour cette durée dans la succursale, ou null si elle
+     * ne lui est pas vendue (pas en vente ici, ou réservée à une convention dont il n'est pas membre).
      */
-    public function quote(string $publicId, int $branchId, ?int $personId, ?string $locale = null): ?PriceQuote;
+    public function quote(string $publicId, int $branchId, ?int $personId, ?string $locale = null, ?string $promoCode = null): ?PriceQuote;
+
+    /**
+     * Les durées en vente sur le site, au prix en ligne : prix public ou promotion en cours pour
+     * tout le monde (un code promo donné en ouvre une de plus).
+     *
+     * @return list<PriceQuote>
+     */
+    public function publicQuotes(int $branchId, ?string $locale = null, ?string $promoCode = null): array;
+
+    /** Le prix en ligne de cette durée, ou null si elle n'est pas en vente sur le site ici. */
+    public function publicQuote(string $publicId, int $branchId, ?string $locale = null, ?string $promoCode = null): ?PriceQuote;
+
+    /**
+     * La promotion de ce code, si elle s'applique aujourd'hui dans la succursale (au comptoir ou
+     * sur le site) : son nom et sa remise (« Promo de Noël −20 % »). Null si le code n'existe pas,
+     * est fini, plein, ou ne vaut pas ici.
+     */
+    public function promoCode(string $code, int $branchId, bool $online, ?string $locale = null): ?string;
+
+    /**
+     * Une vente ou une commande prend une place sur la promotion appliquée. Refusé si la
+     * promotion vient de finir ou d'être remplie, sauf commande déjà payée (force).
+     *
+     * @param  string  $source  « sale » (comptoir) ou « order » (site)
+     *
+     * @throws InvalidOffer
+     */
+    public function claimPromotion(string $promotionPublicId, int $branchId, ?int $personId, string $source, string $reference, bool $force = false): void;
+
+    /** Une vente remboursée rend ses places de promotion. */
+    public function releasePromotions(string $reference): void;
 }

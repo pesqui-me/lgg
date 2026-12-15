@@ -33,6 +33,8 @@ return [
         'all_clubs' => 'Access to all our clubs',
         'one_club' => 'Access to :club',
         'next_price' => 'New price from :date: :price',
+        'until' => 'until :date',
+        'instead_of' => 'Instead of',
     ],
     'club' => [
         'offers_title' => 'Offers at this club',
@@ -48,6 +50,13 @@ return [
         'phone_hint' => 'Your Mobile Money number if you pay with Mobile Money.',
         'continue' => 'Pay :amount',
         'wait' => 'One moment…',
+        'saving' => 'You save :amount',
+        'code_link' => 'I have a promo code',
+        'code' => 'Promo code',
+        'code_apply' => 'Apply',
+        'code_ok' => ':label applied.',
+        'code_not_here' => ':label does not lower the price of this offer: you keep the best price.',
+        'code_unknown' => 'This code does not exist or has ended.',
     ],
     'order' => [
         'title' => 'Your order',
@@ -64,6 +73,7 @@ return [
         'offer' => 'Offer',
         'club' => 'Club',
         'amount' => 'Amount',
+        'price_rule' => ':label (list price :price)',
     ],
     'receipt' => [
         'subject' => ':brand — your receipt :code',

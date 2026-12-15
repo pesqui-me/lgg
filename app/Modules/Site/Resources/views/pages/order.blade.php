@@ -24,7 +24,7 @@
         <dl class="grid gap-2 rounded-md border border-line p-6 text-sm">
             <div class="flex justify-between gap-4"><dt class="text-ink-muted">{{ __('site::site.order.offer') }}</dt><dd class="text-right font-semibold">{{ $order->offer_name }}</dd></div>
             <div class="flex justify-between gap-4"><dt class="text-ink-muted">{{ __('site::site.order.club') }}</dt><dd class="text-right font-semibold">{{ $club?->name }}</dd></div>
-            <div class="flex justify-between gap-4"><dt class="text-ink-muted">{{ __('site::site.order.amount') }}</dt><dd class="text-right font-semibold tabular-nums">{{ $order->amount->format($locale) }}</dd></div>
+            <div class="flex justify-between gap-4"><dt class="text-ink-muted">{{ __('site::site.order.amount') }}</dt><dd class="text-right font-semibold tabular-nums">{{ $order->amount->format($locale) }}@if ($order->price_label !== null && $order->listPrice() !== null)<span class="block text-[13px] font-normal text-ink-muted">{{ __('site::site.order.price_rule', ['label' => $order->price_label, 'price' => $order->listPrice()->format($locale)]) }}</span>@endif</dd></div>
         </dl>
     </section>
 @endsection

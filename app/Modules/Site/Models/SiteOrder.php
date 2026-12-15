@@ -24,6 +24,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $amount_minor
  * @property string $currency
  * @property Money $amount
+ * @property int|null $list_price_minor
+ * @property string|null $price_rule
+ * @property string|null $price_label
  * @property string $customer_name
  * @property string $customer_email
  * @property string $customer_phone
@@ -46,7 +49,7 @@ final class SiteOrder extends Model
     protected $fillable = [
         'code', 'branch_id', 'offer_public_id', 'offer_code', 'offer_name', 'amount', 'customer_name',
         'customer_email', 'customer_phone', 'locale', 'payment_public_id', 'paid_at', 'handled_at', 'handled_by',
-        'person_id', 'entitlement_id',
+        'person_id', 'entitlement_id', 'list_price_minor', 'price_rule', 'price_label',
     ];
 
     /**
@@ -67,6 +70,20 @@ final class SiteOrder extends Model
         return $this->paid_at !== null;
     }
 
+    /** La promotion qui a donné le prix payé, ou null. */
+    public function promotionPublicId(): ?string
+    {
+        return $this->price_rule !== null && str_starts_with($this->price_rule, 'promo:') ? substr($this->price_rule, 6) : null;
+    }
+
+    /** Le prix public du jour s'il était plus haut que le prix payé, sinon null. */
+    public function listPrice(): ?Money
+    {
+        return $this->list_price_minor !== null && $this->list_price_minor > $this->amount_minor
+            ? Money::of($this->list_price_minor, $this->currency)
+            : null;
+    }
+
     /**
      * @return array<string, string>
      */
@@ -75,6 +92,7 @@ final class SiteOrder extends Model
         return [
             'branch_id' => 'integer',
             'amount_minor' => 'integer',
+            'list_price_minor' => 'integer',
             'amount' => MoneyCast::class.':amount_minor,currency',
             'paid_at' => 'immutable_datetime',
             'handled_at' => 'immutable_datetime',

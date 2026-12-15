@@ -33,6 +33,8 @@ return [
         'all_clubs' => '可进入所有门店',
         'one_club' => '可进入 :club',
         'next_price' => ':date 起新价格：:price',
+        'until' => '至 :date',
+        'instead_of' => '原价',
     ],
     'club' => [
         'offers_title' => '本店套餐',
@@ -48,6 +50,13 @@ return [
         'phone_hint' => '如使用移动支付，请填写移动支付号码。',
         'continue' => '支付 :amount',
         'wait' => '请稍候…',
+        'saving' => '节省 :amount',
+        'code_link' => '我有优惠码',
+        'code' => '优惠码',
+        'code_apply' => '使用',
+        'code_ok' => '已使用 :label。',
+        'code_not_here' => ':label 不会降低此优惠的价格：您将保留最优价格。',
+        'code_unknown' => '此优惠码不存在或已结束。',
     ],
     'order' => [
         'title' => '您的订单',
@@ -64,6 +73,7 @@ return [
         'offer' => '套餐',
         'club' => '门店',
         'amount' => '金额',
+        'price_rule' => ':label（公开价 :price）',
     ],
     'receipt' => [
         'subject' => ':brand — 您的收据 :code',

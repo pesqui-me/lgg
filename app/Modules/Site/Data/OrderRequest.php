@@ -16,5 +16,7 @@ final readonly class OrderRequest
         public string $email,
         public string $phone,
         public string $locale,
+        /** Code promo donné sur le site (« NOEL26 »). */
+        public ?string $promoCode = null,
     ) {}
 }

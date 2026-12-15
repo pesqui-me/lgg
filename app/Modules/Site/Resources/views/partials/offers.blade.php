@@ -1,7 +1,8 @@
 @php use App\Modules\Catalog\Presenters\OfferTerms; @endphp
 @inject('images', 'App\Modules\Site\Queries\SiteImages')
 <ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    @foreach ($offers as $offer)
+    @foreach ($offers as $quote)
+        @php($offer = $quote->offer)
         @php($visual = $images->forOfferKind($offer->kind->value))
         <li class="flex min-w-0 flex-col gap-4 overflow-hidden rounded-md border border-line bg-surface p-6">
             @if ($visual)
@@ -20,7 +21,11 @@
             @endif
             <div class="mt-auto flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <p class="text-3xl font-black tabular-nums">{{ $offer->price->format($locale) }}</p>
+                    @if ($quote->isPromotion())
+                        <p class="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-[13px] font-bold text-on-brand"><x-ui.icon name="percent" :size="13" />{{ $quote->label }}@if ($quote->until) · {{ __('site::site.offer.until', ['date' => OfferTerms::day($quote->until, $locale)]) }}@endif</p>
+                        <p class="text-sm font-semibold text-ink-muted"><span class="sr-only">{{ __('site::site.offer.instead_of') }}</span><s>{{ $offer->price->format($locale) }}</s></p>
+                    @endif
+                    <p class="text-3xl font-black tabular-nums">{{ $quote->price->format($locale) }}</p>
                     @if ($offer->nextPrice !== null && $offer->nextFrom !== null)
                         <p class="mt-1 text-sm font-semibold text-ink-muted">{{ __('site::site.offer.next_price', ['date' => OfferTerms::longDay($offer->nextFrom, $locale), 'price' => $offer->nextPrice->format($locale)]) }}</p>
                     @endif

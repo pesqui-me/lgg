@@ -33,6 +33,8 @@ return [
         'all_clubs' => 'Zugang zu allen Clubs',
         'one_club' => 'Zugang zu :club',
         'next_price' => 'Neuer Preis ab :date: :price',
+        'until' => 'bis :date',
+        'instead_of' => 'Statt',
     ],
     'club' => [
         'offers_title' => 'Angebote dieses Clubs',
@@ -48,6 +50,13 @@ return [
         'phone_hint' => 'Ihre Mobile-Money-Nummer, wenn Sie mit Mobile Money zahlen.',
         'continue' => ':amount bezahlen',
         'wait' => 'Einen Moment…',
+        'saving' => 'Sie sparen :amount',
+        'code_link' => 'Ich habe einen Aktionscode',
+        'code' => 'Aktionscode',
+        'code_apply' => 'Anwenden',
+        'code_ok' => ':label angewendet.',
+        'code_not_here' => ':label senkt den Preis dieses Angebots nicht: Sie behalten den besten Preis.',
+        'code_unknown' => 'Dieser Code existiert nicht oder ist abgelaufen.',
     ],
     'order' => [
         'title' => 'Ihre Bestellung',
@@ -64,6 +73,7 @@ return [
         'offer' => 'Angebot',
         'club' => 'Club',
         'amount' => 'Betrag',
+        'price_rule' => ':label (regulärer Preis :price)',
     ],
     'receipt' => [
         'subject' => ':brand — Ihre Quittung :code',

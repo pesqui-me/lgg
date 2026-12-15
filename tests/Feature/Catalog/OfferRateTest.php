@@ -414,7 +414,7 @@ describe('à la caisse', function (): void {
             ->set('lines.0.offer', $monthly)
             ->assertSee('Tarif réservé · Ministère de la Justice')
             ->assertSee('au lieu de '.rateMoney(15000))
-            ->assertSee('Tarifs réservés')
+            ->assertSee('Prix réduits')
             ->assertSee('− '.rateMoney(3000))
             ->set('lines.0.offer', $forfait->durations()->value('public_id'))
             // Un autre client : l'offre réservée quitte la ligne.
