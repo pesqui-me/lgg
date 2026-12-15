@@ -28,7 +28,7 @@ final class OfferHistoryData
     /**
      * Les règles comparées avant et après une modification.
      *
-     * @return array{access: string, pause: string, site: string, description: string}
+     * @return array{access: string, pause: string, site: string, reserved: string, description: string}
      */
     public static function rules(Offer $offer): array
     {
@@ -36,6 +36,7 @@ final class OfferHistoryData
             'access' => $offer->all_branches_access ? 'all' : 'branch',
             'pause' => $offer->allow_pause ? 'yes' : 'no',
             'site' => $offer->is_public ? 'yes' : 'no',
+            'reserved' => (string) ($offer->convention_id ?? ''),
             'description' => $offer->description->in((string) config('app.locale')),
         ];
     }

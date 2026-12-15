@@ -32,6 +32,12 @@ return [
     'desk' => [
         'title' => '新建销售',
         'next_price' => ':date 起 :price',
+        'reduced_option' => '专享价',
+        'price_why' => '价格说明',
+        'instead_of' => '原价 :price',
+        'update_proof' => '更新客户档案',
+        'list_price' => '公开价',
+        'reserved_rates' => '专享价',
         'pick_branch' => '请先在页头选择门店：每笔销售都属于一个门店。',
         'client' => '客户',
         'find_client' => '查找客户',
@@ -71,6 +77,7 @@ return [
     'show' => [
         'title' => '销售 :reference',
         'starts' => ':date 开始',
+        'rate' => ':label（公开价 :price）',
         'refund_line' => '退款',
         'collect' => '收款',
         'receipt' => '打印收据',
@@ -96,6 +103,7 @@ return [
         'unknown_client' => '请选择客户。',
         'no_lines' => '请至少添加一个产品。',
         'offer_not_sold' => '该产品不在本门店销售。',
+        'offer_reserved' => '该产品仅限协议单位成员购买：此客户不属于该单位。',
         'mixed_currencies' => '同一笔销售的所有产品必须使用同一币种。',
         'discount_invalid' => '折扣不能超过小计。',
         'discount_too_high' => '折扣超过小计的 :max %。',

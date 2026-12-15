@@ -36,7 +36,7 @@ final readonly class PlaceOrder
     public function handle(OrderRequest $request): array
     {
         $branch = $this->branches->findByCode($request->branchCode);
-        $offer = $branch === null ? null : $this->offers->find($request->offerPublicId, $branch->id, $request->locale);
+        $offer = $branch === null ? null : $this->offers->findPublic($request->offerPublicId, $branch->id, $request->locale);
         if ($branch === null || $offer === null) {
             throw OrderRefused::because('offer_unavailable');
         }

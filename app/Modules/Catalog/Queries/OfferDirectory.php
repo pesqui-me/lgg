@@ -6,6 +6,7 @@ namespace App\Modules\Catalog\Queries;
 
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\OfferSummary;
+use App\Modules\Catalog\Data\PriceQuote;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Models\OfferPrice;
@@ -18,15 +19,35 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final readonly class OfferDirectory implements Offers
 {
-    public function __construct(private BranchToday $today) {}
+    public function __construct(
+        private BranchToday $today,
+        private BestPrice $best,
+    ) {}
 
     public function publicForBranch(int $branchId, ?string $locale = null): array
     {
-        return $this->list($this->query($branchId)
-            ->whereHas('offer', fn (Builder $q) => $q
-                ->where('is_public', true)
-                // La découverte se vend au comptoir, où l'on vérifie qu'elle est la première.
-                ->where('kind', '!=', OfferKind::Trial->value)), $locale);
+        return $this->list($this->onSite($this->query($branchId)), $locale);
+    }
+
+    public function findPublic(string $publicId, int $branchId, ?string $locale = null): ?OfferSummary
+    {
+        $price = $this->onSite($this->query($branchId))
+            ->whereHas('duration', fn (Builder $q) => $q->where('public_id', $publicId))
+            ->first();
+
+        return $price === null ? null : $this->present($price, $locale);
+    }
+
+    public function quotesFor(int $branchId, ?int $personId, ?string $locale = null): array
+    {
+        return $this->best->quotes($this->forBranch($branchId, $locale), $personId, $locale);
+    }
+
+    public function quote(string $publicId, int $branchId, ?int $personId, ?string $locale = null): ?PriceQuote
+    {
+        $offer = $this->find($publicId, $branchId, $locale);
+
+        return $offer === null ? null : ($this->best->quotes([$offer], $personId, $locale)[0] ?? null);
     }
 
     public function forBranch(int $branchId, ?string $locale = null): array
@@ -68,6 +89,21 @@ final readonly class OfferDirectory implements Offers
             ->sortBy(fn (OfferPrice $p): string => sprintf('%05d-%s-%05d', $p->offer->sort_order, $p->offer->code, $p->duration->sort_order ?? 0))
             ->map(fn (OfferPrice $p): OfferSummary => $this->present($p, $locale, $days[$p->branch_id] ?? null))
             ->all());
+    }
+
+    /**
+     * Ce que le site peut vendre : ni la découverte (vendue au comptoir, où l'on vérifie qu'elle est
+     * la première), ni une offre réservée à une convention, ni une offre « comptoir seulement ».
+     *
+     * @param  Builder<OfferPrice>  $query
+     * @return Builder<OfferPrice>
+     */
+    private function onSite(Builder $query): Builder
+    {
+        return $query->whereHas('offer', fn (Builder $q) => $q
+            ->where('is_public', true)
+            ->whereNull('convention_id')
+            ->where('kind', '!=', OfferKind::Trial->value));
     }
 
     /**
@@ -117,6 +153,7 @@ final readonly class OfferDirectory implements Offers
             $offer->kind->canPause() && $offer->allow_pause,
             $pending ? $price->nextPrice() : null,
             $pending ? $price->next_from?->toDateString() : null,
+            $offer->convention_id,
         );
     }
 }

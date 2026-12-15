@@ -23,6 +23,7 @@ use App\Modules\Clients\Livewire\PreRegistrationSettings;
 use App\Modules\Clients\Queries\ClientCommands;
 use App\Modules\Clients\Queries\ClientDirectory;
 use App\Modules\Clients\Queries\ClientFigures;
+use App\Modules\Clients\Queries\ClientsEligibility;
 use App\Modules\Clients\Queries\DocumentAlerts;
 use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Clients\Support\TypedClient;
@@ -31,6 +32,7 @@ use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Support\Clients\ClientAlerts;
+use App\Support\Clients\ClientEligibility;
 use App\Support\Clients\ClientErasure;
 use App\Support\Clients\ClientJournal;
 use App\Support\Commands\CommandAction;
@@ -47,6 +49,7 @@ final class ClientsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Clients::class, ClientDirectory::class);
+        $this->app->bind(ClientEligibility::class, ClientsEligibility::class);
         $this->app->singleton(ClientPanels::class);
         $this->app->singleton(ClientJournal::class);
         $this->app->singleton(ClientAlerts::class);

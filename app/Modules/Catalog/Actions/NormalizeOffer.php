@@ -10,6 +10,7 @@ use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
+use App\Support\Clients\ClientEligibility;
 use App\Support\I18n\TranslatableText;
 
 /**
@@ -24,7 +25,7 @@ final readonly class NormalizeOffer
 
     /**
      * @return array{
-     *     attributes: array{name: TranslatableText, description: TranslatableText, kind: OfferKind, status: OfferStatus, all_branches_access: bool, allow_pause: bool, is_public: bool},
+     *     attributes: array{name: TranslatableText, description: TranslatableText, kind: OfferKind, status: OfferStatus, all_branches_access: bool, allow_pause: bool, is_public: bool, convention_id: int|null},
      *     durations: list<array{value: int|null, unit: DurationUnit|null, sessions: int|null, prices: array<int, string>, publicId: string|null}>
      * }
      *
@@ -67,6 +68,13 @@ final readonly class NormalizeOffer
         }
         usort($durations, fn (array $a, array $b): int => $this->length($a) <=> $this->length($b));
 
+        // Une offre réservée à une convention se vend au comptoir, à ses membres seulement.
+        $conventionId = $kind === OfferKind::Trial ? null : $input->conventionId;
+        if ($conventionId !== null && app()->bound(ClientEligibility::class)
+            && ! array_key_exists($conventionId, app(ClientEligibility::class)->conventions())) {
+            throw InvalidOffer::because('convention_unknown', 'convention');
+        }
+
         return [
             'attributes' => [
                 'name' => $name,
@@ -77,7 +85,8 @@ final readonly class NormalizeOffer
                 'allow_pause' => $kind->canPause() && $input->allowPause,
                 // La découverte se vend au comptoir : le site ne sait pas encore vérifier
                 // qu'elle est réservée aux nouveaux clients.
-                'is_public' => $kind !== OfferKind::Trial && $input->isPublic,
+                'is_public' => $kind !== OfferKind::Trial && $conventionId === null && $input->isPublic,
+                'convention_id' => $conventionId,
             ],
             'durations' => $durations,
         ];

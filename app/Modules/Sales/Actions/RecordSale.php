@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Actions;
 
 use App\Modules\Catalog\Contracts\Offers;
-use App\Modules\Catalog\Data\OfferSummary;
+use App\Modules\Catalog\Data\PriceQuote;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Data\GrantInput;
@@ -46,21 +46,22 @@ final readonly class RecordSale
         }
 
         $locale = (string) config('app.locale');
-        /** @var list<OfferSummary> $offers */
-        $offers = [];
+        /** @var list<PriceQuote> $quotes */
+        $quotes = [];
         $currency = null;
         $subtotal = 0;
         foreach ($input->lines as $line) {
-            $offer = $this->offers->find($line->offerPublicId, $input->branchId, $locale);
-            if ($offer === null) {
-                throw SaleRefused::because('offer_not_sold');
+            // Le client paie le plus bas des prix auxquels il a droit : prix public ou tarif réservé.
+            $quote = $this->offers->quote($line->offerPublicId, $input->branchId, $input->personId, $locale);
+            if ($quote === null) {
+                throw SaleRefused::because($this->offers->find($line->offerPublicId, $input->branchId, $locale) !== null ? 'offer_reserved' : 'offer_not_sold');
             }
-            $currency ??= $offer->price->currency->code;
-            if ($offer->price->currency->code !== $currency) {
+            $currency ??= $quote->price->currency->code;
+            if ($quote->price->currency->code !== $currency) {
                 throw SaleRefused::because('mixed_currencies');
             }
-            $offers[] = $offer;
-            $subtotal += $offer->price->amountMinor;
+            $quotes[] = $quote;
+            $subtotal += $quote->price->amountMinor;
         }
         /** @var string $currency */
         $discount = $input->discountMinor;
@@ -85,7 +86,7 @@ final readonly class RecordSale
             throw SaleRefused::because('must_pay_in_full');
         }
 
-        return DB::transaction(function () use ($input, $by, $offers, $currency, $subtotal, $discount, $reason, $total, $payments): Sale {
+        return DB::transaction(function () use ($input, $by, $quotes, $currency, $subtotal, $discount, $reason, $total, $payments): Sale {
             $number = (int) Sale::query()->withoutGlobalScope('branch')
                 ->where('branch_id', $input->branchId)->lockForUpdate()->max('number') + 1;
 
@@ -103,7 +104,8 @@ final readonly class RecordSale
             ]);
 
             foreach ($input->lines as $i => $line) {
-                $offer = $offers[$i];
+                $quote = $quotes[$i];
+                $offer = $quote->offer;
                 try {
                     $entitlementId = $this->entitlements->grant(new GrantInput(
                         $input->personId,
@@ -123,8 +125,11 @@ final readonly class RecordSale
                     'offer_code' => $offer->code,
                     'label' => $offer->name,
                     'quantity' => 1,
-                    'unit_price_minor' => $offer->price->amountMinor,
-                    'total_minor' => $offer->price->amountMinor,
+                    'unit_price_minor' => $quote->price->amountMinor,
+                    'list_price_minor' => $offer->price->amountMinor,
+                    'price_rule' => $quote->rule,
+                    'price_label' => $quote->isReduced() ? mb_substr($quote->label, 0, 190) : null,
+                    'total_minor' => $quote->price->amountMinor,
                     'starts_on' => $line->startsOn->toDateString(),
                     'entitlement_id' => $entitlementId,
                 ]);

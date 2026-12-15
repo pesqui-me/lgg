@@ -64,8 +64,8 @@
                                         <label for="f-line-{{ $i }}" class="text-[13px] font-semibold tracking-wide">{{ __('sales::sales.desk.offer') }}</label>
                                         <select id="f-line-{{ $i }}" wire:model.live="lines.{{ $i }}.offer" class="{{ $field }}">
                                             <option value="">—</option>
-                                            @foreach ($offers as $o)
-                                                <option value="{{ $o->publicId }}">{{ $o->name }} · {{ $o->price->format($locale) }}@if ($o->nextPrice !== null && $o->nextFrom !== null) ({{ __('sales::sales.desk.next_price', ['price' => $o->nextPrice->format($locale), 'date' => \App\Modules\Catalog\Presenters\OfferTerms::day($o->nextFrom, $locale)]) }})@endif</option>
+                                            @foreach ($offers as $q)
+                                                <option value="{{ $q->offer->publicId }}">{{ $q->offer->name }} · {{ $q->price->format($locale) }}@if ($q->isReduced()) ({{ __('sales::sales.desk.reduced_option') }})@elseif ($q->offer->nextPrice !== null && $q->offer->nextFrom !== null) ({{ __('sales::sales.desk.next_price', ['price' => $q->offer->nextPrice->format($locale), 'date' => \App\Modules\Catalog\Presenters\OfferTerms::day($q->offer->nextFrom, $locale)]) }})@endif</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -75,6 +75,28 @@
                                     </div>
                                     @if (count($lines) > 1)
                                         <button type="button" wire:click="removeLine({{ $i }})" class="h-11 justify-self-end px-2 text-sm font-medium text-danger hover:underline sm:justify-self-auto">{{ __('sales::sales.desk.remove') }}</button>
+                                    @endif
+                                    @php($q = $picked[$i] ?? null)
+                                    @if ($q !== null && ($q->isReduced() || $q->declined !== [] || $q->blocked !== []))
+                                        <ul class="grid gap-1.5 sm:col-span-3" aria-label="{{ __('sales::sales.desk.price_why') }}">
+                                            @if ($q->isReduced())
+                                                <li class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-sm bg-brand-soft px-2.5 py-1.5 text-[14px]">
+                                                    <x-ui.icon name="shield" :size="15" class="text-brand-ink" />
+                                                    <span class="font-bold text-brand-ink">{{ $q->label }}</span>
+                                                    <span class="text-ink-muted">{{ __('sales::sales.desk.instead_of', ['price' => $q->offer->price->format($locale)]) }}</span>
+                                                    <span class="ml-auto font-bold tabular-nums text-brand-ink">−{{ $q->saving()->format($locale) }}</span>
+                                                </li>
+                                            @endif
+                                            @foreach ($q->declined as $text)
+                                                <li class="flex items-start gap-2 px-2.5 text-[13px] text-ink-muted"><x-ui.icon name="info" :size="14" class="mt-0.5 shrink-0" />{{ $text }}</li>
+                                            @endforeach
+                                            @foreach ($q->blocked as $text)
+                                                <li class="flex items-start gap-2 rounded-sm bg-danger-soft px-2.5 py-1.5 text-[14px] font-semibold text-danger">
+                                                    <x-ui.icon name="file-warning" :size="15" class="mt-0.5 shrink-0" />
+                                                    <span class="min-w-0">{{ $text }}@if ($clientUrl) <a href="{{ $clientUrl }}#documents" wire:navigate class="whitespace-nowrap font-extrabold underline">{{ __('sales::sales.desk.update_proof') }}</a>@endif</span>
+                                                </li>
+                                            @endforeach
+                                        </ul>
                                     @endif
                                 </div>
                             @endforeach
@@ -106,6 +128,10 @@
             <x-ui.card :title="__('sales::sales.desk.summary')" class="lg:sticky lg:top-20">
                 @if ($totals)
                     <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-[15px]">
+                        @if ($totals['reduced']->isPositive())
+                            <dt class="text-ink-muted">{{ __('sales::sales.desk.list_price') }}</dt><dd class="text-right tabular-nums">{{ $totals['list']->format($locale) }}</dd>
+                            <dt class="text-brand-ink">{{ __('sales::sales.desk.reserved_rates') }}</dt><dd class="text-right font-semibold tabular-nums text-brand-ink">− {{ $totals['reduced']->format($locale) }}</dd>
+                        @endif
                         <dt class="text-ink-muted">{{ __('sales::sales.desk.subtotal') }}</dt><dd class="text-right tabular-nums">{{ $totals['subtotal']->format($locale) }}</dd>
                         @if ($totals['discount']->isPositive())
                             <dt class="text-ink-muted">{{ __('sales::sales.desk.discount') }}</dt><dd class="text-right tabular-nums">− {{ $totals['discount']->format($locale) }}</dd>

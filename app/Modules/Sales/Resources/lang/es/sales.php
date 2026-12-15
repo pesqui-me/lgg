@@ -32,6 +32,12 @@ return [
     'desk' => [
         'title' => 'Nueva venta',
         'next_price' => ':price desde el :date',
+        'reduced_option' => 'tarifa reservada',
+        'price_why' => 'Por qué este precio',
+        'instead_of' => 'en lugar de :price',
+        'update_proof' => 'Actualizar la ficha',
+        'list_price' => 'Precio público',
+        'reserved_rates' => 'Tarifas reservadas',
         'pick_branch' => 'Elija primero una sucursal en la cabecera: una venta siempre pertenece a una sucursal.',
         'client' => 'Cliente',
         'find_client' => 'Buscar al cliente',
@@ -71,6 +77,7 @@ return [
     'show' => [
         'title' => 'Venta :reference',
         'starts' => 'Inicio el :date',
+        'rate' => ':label (precio público :price)',
         'refund_line' => 'Reembolso',
         'collect' => 'Cobrar',
         'receipt' => 'Imprimir el recibo',
@@ -96,6 +103,7 @@ return [
         'unknown_client' => 'Elija al cliente.',
         'no_lines' => 'Añada al menos una oferta.',
         'offer_not_sold' => 'Esta oferta no está a la venta en esta sucursal.',
+        'offer_reserved' => 'Esta oferta está reservada a los miembros de un convenio: este cliente no forma parte de él.',
         'mixed_currencies' => 'Todas las ofertas de una venta deben tener la misma moneda.',
         'discount_invalid' => 'El descuento no puede superar el subtotal.',
         'discount_too_high' => 'El descuento supera el :max % del subtotal.',

@@ -47,6 +47,10 @@ On stocke les **faits** (dates, événements), on **calcule** les états :
 - Prix d'une offre : `offer_prices` garde le prix du jour et, s'il y en a un, le prochain prix
   (`next_amount_minor`, `next_from`). Le prix vendu se lit dans la date du jour de la succursale ;
   la prochaine écriture du prix range un prochain prix dont le jour est passé.
+- Meilleur prix d'un client : jamais stocké. Il se calcule à la vente à partir du prix public du
+  jour, des tarifs réservés de l'offre (`offer_rates`, `offer_rate_prices`) et de ce que le client
+  peut faire valoir aujourd'hui (convention en cours, pièce justificative pas expirée). La ligne de
+  vente fige le résultat (`unit_price_minor`, `list_price_minor`, `price_rule`, `price_label`).
 
 Un statut peut être mis en cache dans une colonne **uniquement** s'il est recalculé par
 l'Action qui change les faits, jamais par un cron.
@@ -55,7 +59,9 @@ l'Action qui change les faits, jamais par un cron.
 
 ```
 organization (1 ligne)          branches ─┬─ staff_assignments ── staff
-                                          ├─ offer_prices ── offer_durations ── offers ── offer_events
+                                          ├─ offer_prices ── offer_durations ── offers ─┬─ offer_events
+                                          │                        │              └─ offer_rates
+                                          │                        └──── offer_rate_prices ─┘
 licence (fichier, pas une table)          ├─ cash_days
                                           ├─ access_points ── access_events ── visits
 people ─┬─ credentials (qr, barcode, badge, fingerprint_ref, face_ref)

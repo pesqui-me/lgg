@@ -8,14 +8,17 @@ use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferEventKind;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
+use App\Modules\Catalog\Enums\RateAudience;
 use App\Modules\Catalog\Models\Offer;
 use App\Modules\Catalog\Models\OfferDuration;
 use App\Modules\Catalog\Models\OfferEvent;
 use App\Modules\Catalog\Models\OfferPrice;
+use App\Modules\Catalog\Models\OfferRate;
 use App\Modules\Catalog\Presenters\OfferTerms;
 use App\Modules\Catalog\Presenters\PriceRow;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
+use App\Support\Clients\ClientEligibility;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
 use App\Support\Offers\OfferHolders;
@@ -34,6 +37,7 @@ final readonly class OfferSheet
         private Branches $branches,
         private BranchToday $today,
         private StaffDirectory $staff,
+        private BestPrice $best,
     ) {}
 
     /**
@@ -45,9 +49,11 @@ final readonly class OfferSheet
         $offer->load([
             'durations',
             'prices' => fn ($q) => $q->withoutGlobalScope('branch')->whereIn('branch_id', $branchIds),
+            'rates.prices',
         ]);
         $names = $this->branches->names();
         $days = $this->today->days();
+        $conventions = $this->best->conventionNames();
 
         $sold = array_values(array_unique($offer->prices->pluck('branch_id')->all()));
         $columns = array_values(array_filter($branchIds, fn (int $id): bool => in_array($id, $sold, true)));
@@ -61,7 +67,9 @@ final readonly class OfferSheet
             'columns' => array_map(fn (int $id): array => ['id' => $id, 'name' => $names[$id] ?? '#'.$id], $columns),
             ...$this->grid($offer, $columns, $days, $names, $locale),
             'schedules' => $this->schedules($offer, $days, $names, $locale),
-            'rules' => $this->rules($offer, $sold, $names, $locale),
+            'rates' => $this->rates($offer, $days, $conventions, $locale),
+            'reservedTo' => $offer->convention_id !== null ? ($conventions[$offer->convention_id] ?? Translate::text('catalog::catalog.rates.convention_ended', [], $locale)) : '',
+            'rules' => $this->rules($offer, $sold, $names, $conventions, $locale),
             'history' => $this->history($offer, $names, $locale),
         ];
     }
@@ -90,6 +98,93 @@ final readonly class OfferSheet
         }
 
         return $rows;
+    }
+
+    /**
+     * Ce que le tiroir d'un tarif réservé propose : chaque durée, son prix public du jour (le plus
+     * bas et le plus haut des succursales) et le prix réservé déjà saisi.
+     *
+     * @param  list<int>  $branchIds
+     * @return list<array{publicId: string, label: string, public: string, publicMin: int|null, amount: string}>
+     */
+    public function rateRows(Offer $offer, ?OfferRate $rate, array $branchIds, string $locale): array
+    {
+        $offer->load(['durations', 'prices' => fn ($q) => $q->withoutGlobalScope('branch')->whereIn('branch_id', $branchIds)]);
+        $rate?->load('prices');
+        $days = $this->today->days();
+        $rows = [];
+        foreach ($offer->durations as $duration) {
+            $public = [];
+            foreach ($offer->prices->where('offer_duration_id', $duration->id) as $price) {
+                $public[] = $price->priceOn($days[$price->branch_id] ?? $this->today->day($price->branch_id));
+            }
+            usort($public, fn (Money $a, Money $b): int => $a->compareTo($b));
+            $low = $public[0] ?? null;
+            $high = $public !== [] ? $public[count($public) - 1] : null;
+            $own = $rate?->prices->firstWhere('offer_duration_id', $duration->id);
+            $rows[] = [
+                'publicId' => $duration->public_id,
+                'label' => PriceRow::label($offer, $duration, $locale),
+                'public' => match (true) {
+                    $low === null || $high === null => Translate::text('catalog::catalog.rates.public_none', [], $locale),
+                    $low->equals($high) => Translate::text('catalog::catalog.rates.public_price', ['price' => $low->format($locale)], $locale),
+                    default => Translate::text('catalog::catalog.rates.public_range', ['low' => $low->format($locale), 'high' => $high->format($locale)], $locale),
+                },
+                'publicMin' => $low?->amountMinor,
+                'amount' => $own !== null ? $own->price->toDecimalString() : '',
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Les tarifs réservés de l'offre, tels que la page les montre.
+     *
+     * @param  array<int, string>  $days
+     * @param  array<int, string>  $conventions
+     * @return list<array{publicId: string, audience: string, icon: string, name: string, sub: string, prices: list<array{label: string, price: string}>, warning: string}>
+     */
+    private function rates(Offer $offer, array $days, array $conventions, string $locale): array
+    {
+        $t = fn (string $key, array $replace = []): string => Translate::text('catalog::catalog.rates.'.$key, $replace, $locale);
+        $members = app()->bound(ClientEligibility::class) ? app(ClientEligibility::class)->conventions() : [];
+        $proofs = app()->bound(ClientEligibility::class) ? app(ClientEligibility::class)->proofKinds() : [];
+        $out = [];
+        foreach ($offer->rates as $rate) {
+            $prices = [];
+            $dearer = [];
+            foreach ($offer->durations as $duration) {
+                $row = $rate->prices->firstWhere('offer_duration_id', $duration->id);
+                if ($row === null) {
+                    continue;
+                }
+                $label = PriceRow::label($offer, $duration, $locale);
+                $prices[] = ['label' => $label, 'price' => $row->price->format($locale)];
+                foreach ($offer->prices->where('offer_duration_id', $duration->id) as $price) {
+                    if (! $row->price->lessThan($price->priceOn($days[$price->branch_id] ?? $this->today->day($price->branch_id)))) {
+                        $dearer[$label] = $label;
+                    }
+                }
+            }
+            $convention = $rate->audience === RateAudience::Convention;
+            $count = $convention ? ($members[(int) $rate->convention_id]['members'] ?? null) : null;
+            $out[] = [
+                'publicId' => $rate->public_id,
+                'audience' => $rate->audience->value,
+                'icon' => $convention ? 'shield' : ($rate->proof_kind === 'student_card' ? 'graduation-cap' : 'id-card'),
+                'name' => $this->best->name($rate, $conventions, $locale),
+                'sub' => match (true) {
+                    $convention && $count === null => $t('sub_convention_ended'),
+                    $convention => trans_choice('catalog::catalog.rates.sub_convention', (int) $count, ['count' => $count], $locale),
+                    default => $t('sub_proof', ['proof' => $proofs[(string) $rate->proof_kind] ?? (string) $rate->proof_kind]),
+                },
+                'prices' => $prices,
+                'warning' => $dearer !== [] ? $t('dearer', ['list' => implode(', ', $dearer)]) : '',
+            ];
+        }
+
+        return $out;
     }
 
     /**
@@ -275,9 +370,10 @@ final readonly class OfferSheet
     /**
      * @param  list<int>  $sold
      * @param  array<int, string>  $names
+     * @param  array<int, string>  $conventions
      * @return list<array{label: string, value: string, note: string}>
      */
-    private function rules(Offer $offer, array $sold, array $names, string $locale): array
+    private function rules(Offer $offer, array $sold, array $names, array $conventions, string $locale): array
     {
         $t = fn (string $key, array $replace = []): string => Translate::text('catalog::catalog.page.'.$key, $replace, $locale);
         $soldNames = array_values(array_filter(array_map(fn (int $id): ?string => $names[$id] ?? null, $sold)));
@@ -308,6 +404,16 @@ final readonly class OfferSheet
             $rules[] = ['label' => $t('rule_buy'), 'value' => $t('rule_buy_counter'), 'note' => $t('rule_buy_trial_note')];
         } else {
             $rules[] = ['label' => $t('rule_buy'), 'value' => $offer->is_public ? $t('rule_buy_both') : $t('rule_buy_counter'), 'note' => ''];
+            $rateNames = array_map(fn (OfferRate $r): string => $this->best->name($r, $conventions, $locale), $offer->rates->all());
+            $rules[] = [
+                'label' => $t('rule_who'),
+                'value' => $offer->convention_id !== null
+                    ? $t('rule_who_convention', ['name' => $conventions[$offer->convention_id] ?? Translate::text('catalog::catalog.rates.convention_ended', [], $locale)])
+                    : $t('rule_who_all'),
+                'note' => $offer->convention_id !== null
+                    ? $t('rule_who_convention_note')
+                    : ($rateNames !== [] ? $t('rule_who_rates', ['list' => implode(', ', $rateNames)]) : ''),
+            ];
         }
         $pitch = $offer->description->in($locale);
         if ($pitch !== '') {
@@ -343,13 +449,21 @@ final readonly class OfferSheet
                 OfferEventKind::Archived => $h('archived'),
                 OfferEventKind::Restored => $h('restored'),
                 OfferEventKind::CodeLocked => $h('code_locked', ['code' => (string) ($data['code'] ?? $offer->code)]),
+                OfferEventKind::RateAdded, OfferEventKind::RateChanged => $this->lineData($data) === []
+                    ? $h('rate_renamed', ['name' => (string) ($data['name'] ?? '')])
+                    : $h($event->kind === OfferEventKind::RateAdded ? 'rate_added' : 'rate_changed', [
+                        'name' => (string) ($data['name'] ?? ''),
+                        'list' => $this->lines($offer->kind, $this->lineData($data), $names, $locale, false),
+                    ]),
+                OfferEventKind::RateRemoved => $h('rate_removed', ['name' => (string) ($data['name'] ?? '')]),
             };
             $items[] = [
                 'date' => $date($event->created_at),
                 'text' => $text,
                 'who' => $event->staff_id !== null ? ($who[$event->staff_id] ?? '') : '',
                 'tone' => match ($event->kind) {
-                    OfferEventKind::PriceChanged, OfferEventKind::PriceScheduled => 'brand',
+                    OfferEventKind::PriceChanged, OfferEventKind::PriceScheduled, OfferEventKind::RateAdded, OfferEventKind::RateChanged => 'brand',
+                    OfferEventKind::RateRemoved => 'muted',
                     OfferEventKind::CodeLocked, OfferEventKind::Published, OfferEventKind::Restored => 'success',
                     OfferEventKind::Created, OfferEventKind::Archived, OfferEventKind::ScheduleCancelled => 'muted',
                     default => 'ink',

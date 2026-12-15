@@ -1,6 +1,7 @@
 @php
     $p = fn (string $key, array $replace = []): string => __('catalog::catalog.page.'.$key, $replace);
     $d = fn (string $key, array $replace = []): string => __('catalog::catalog.drawer.'.$key, $replace);
+    $r = fn (string $key, array $replace = []): string => __('catalog::catalog.rates.'.$key, $replace);
     $tones = [
         'membership' => 'bg-ink text-ink-inverse',
         'pass' => 'bg-brand-soft text-brand-ink',
@@ -27,6 +28,9 @@
                     <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-bold {{ $states[$offer['status']] }}">
                         <span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ $offer['statusLabel'] }}
                     </span>
+                    @if ($reservedTo !== '')
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-0.5 text-[12px] font-bold text-warning"><x-ui.icon name="shield" :size="13" />{{ $r('reserved_badge', ['name' => $reservedTo]) }}</span>
+                    @endif
                 </div>
                 <p class="mt-2.5 flex flex-wrap items-center gap-2 text-[13px] text-ink-muted">
                     <span class="rounded-xs bg-surface-sunken px-1.5 py-0.5 font-mono text-[13px] font-bold text-ink">{{ $offer['code'] }}</span>
@@ -121,9 +125,10 @@
     </div>
 
     @if ($tab === 'prix')
-        <section id="panel-prix" role="tabpanel" aria-labelledby="tab-prix" class="rounded-md border border-line bg-surface">
+        <div id="panel-prix" role="tabpanel" aria-labelledby="tab-prix" class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-labelledby="prices-title" class="min-w-0 rounded-md border border-line bg-surface">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-3.5 sm:px-5">
-                <h2 class="text-[17px] font-extrabold">{{ $p('prices_title') }}</h2>
+                <h2 id="prices-title" class="text-[17px] font-extrabold">{{ $p('prices_title') }}</h2>
                 @if ($sameEverywhere)
                     <span class="text-[13px] font-semibold text-ink-muted">{{ $p('same_everywhere') }}</span>
                 @elseif ($ownPrices !== '')
@@ -172,7 +177,61 @@
                     </tbody>
                 </table>
             </div>
+            @if ($offer['kind'] !== 'trial')
+                <p class="flex items-start gap-2 border-t border-line px-4 py-3 text-[13px] text-ink-muted sm:px-5"><x-ui.icon name="info" :size="15" class="mt-0.5 shrink-0" />{{ $r('lowest_note') }}</p>
+            @endif
         </section>
+
+        @if ($offer['kind'] !== 'trial')
+            <section aria-labelledby="rates-title" class="min-w-0 rounded-md border border-line bg-surface">
+                <div class="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
+                    <h2 id="rates-title" class="flex-1 text-[17px] font-extrabold">{{ $r('title') }}</h2>
+                    @if ($canRate)
+                        <x-ui.button variant="ghost" class="h-10 border border-line-control px-3 text-[14px]" wire:click="openRate" wire:loading.attr="disabled" wire:target="openRate"><x-ui.icon name="plus" :size="16" />{{ $r('add') }}</x-ui.button>
+                    @endif
+                </div>
+                @forelse ($rates as $rate)
+                    <div wire:key="rate-{{ $rate['publicId'] }}" x-data="{ drop: false }" class="flex gap-3 border-t border-line px-4 py-3.5 first-of-type:border-t-0 sm:px-5">
+                        <span @class(['flex size-9 shrink-0 items-center justify-center rounded-sm', 'bg-brand-soft text-brand-ink' => $rate['audience'] === 'convention', 'bg-surface-sunken text-ink' => $rate['audience'] !== 'convention'])><x-ui.icon :name="$rate['icon']" :size="18" /></span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-start gap-x-3 gap-y-1">
+                                <p class="min-w-0 flex-1 text-[15px] font-extrabold">{{ $rate['name'] }}</p>
+                                @if ($canRate)
+                                    <div class="flex items-center gap-1" x-show="! drop">
+                                        <button type="button" wire:click="openRate('{{ $rate['publicId'] }}')" class="ng-press h-8 rounded-xs px-2 text-[13px] font-semibold text-brand-ink hover:bg-brand-soft">{{ $r('edit') }}</button>
+                                        <button type="button" x-on:click="drop = true" class="ng-press h-8 rounded-xs px-2 text-[13px] font-semibold text-ink-muted hover:bg-surface-sunken hover:text-danger">{{ $r('remove') }}</button>
+                                    </div>
+                                @endif
+                            </div>
+                            <p class="mt-0.5 text-[13px] text-ink-muted">{{ $rate['sub'] }}</p>
+                            <p class="mt-1.5 text-[14px] tabular-nums">
+                                @foreach ($rate['prices'] as $i => $price)
+                                    @if ($i > 0)<span class="text-ink-muted"> · </span>@endif<span class="whitespace-nowrap">{{ $price['label'] }} <b>{{ $price['price'] }}</b></span>
+                                @endforeach
+                            </p>
+                            @if ($rate['warning'] !== '')
+                                <p class="mt-1.5 flex items-start gap-1.5 text-[13px] font-semibold text-warning"><x-ui.icon name="circle-alert" :size="14" class="mt-0.5 shrink-0" />{{ $rate['warning'] }}</p>
+                            @endif
+                            @if ($canRate)
+                                <div x-show="drop" x-cloak x-transition.opacity.duration.150ms role="alertdialog" aria-label="{{ $r('remove_title', ['name' => $rate['name']]) }}" class="mt-2.5 rounded-sm bg-surface-sunken px-3 py-2.5">
+                                    <p class="text-[13px] font-semibold">{{ $r('remove_text') }}</p>
+                                    <div class="mt-2 flex gap-2">
+                                        <x-ui.button variant="ghost" class="h-9 px-3 text-[13px]" x-on:click="drop = false">{{ $p('cancel') }}</x-ui.button>
+                                        <x-ui.button variant="dark" class="h-9 px-3 text-[13px]" wire:click="removeRate('{{ $rate['publicId'] }}')" x-on:click="drop = false">{{ $r('remove') }}</x-ui.button>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                @empty
+                    <div class="px-4 py-5 sm:px-5">
+                        <p class="text-[14px] font-semibold">{{ $r('empty') }}</p>
+                        <p class="mt-1 text-[13px] text-ink-muted">{{ $r('empty_hint') }}</p>
+                    </div>
+                @endforelse
+            </section>
+        @endif
+        </div>
     @elseif ($tab === 'regles')
         <section id="panel-regles" role="tabpanel" aria-labelledby="tab-regles" class="rounded-md border border-line bg-surface">
             <div class="flex items-center gap-4 border-b border-line px-4 py-3.5 sm:px-5">
@@ -252,7 +311,7 @@
                                     @if ($row['direction'] !== 'same')
                                         <x-ui.icon :name="$row['direction'] === 'up' ? 'arrow-up' : 'arrow-down'" :size="15" @class(['ml-2.5', 'text-warning' => $row['direction'] === 'up', 'text-success' => $row['direction'] === 'down']) />
                                     @endif
-                                    <input id="cp-{{ $i }}" type="text" inputmode="decimal" autocomplete="off" wire:model.blur="changePrices.{{ $row['publicId'] }}"
+                                    <input id="cp-{{ $i }}" type="text" inputmode="decimal" autocomplete="off" wire:model.blur.live="changePrices.{{ $row['publicId'] }}"
                                            class="h-full w-full min-w-0 bg-transparent px-3 text-right text-[17px] font-bold tabular-nums outline-none">
                                     <span class="whitespace-nowrap pr-3 text-[13px] font-semibold text-ink-muted">{{ $change['symbol'] }}</span>
                                 </div>
@@ -305,6 +364,105 @@
                 <div class="flex justify-end gap-2 border-t border-line px-5 py-3.5">
                     <x-ui.button variant="ghost" class="h-12 max-sm:hidden" wire:click="closeChange">{{ $p('cancel') }}</x-ui.button>
                     <x-ui.button class="h-12 max-sm:w-full" wire:click="applyChange" wire:loading.attr="disabled" wire:target="applyChange,changePrices,from">{{ $change['confirm'] }}</x-ui.button>
+                </div>
+            </section>
+        </div>
+    @endif
+
+    {{-- Tiroir « Tarif réservé » --}}
+    @if ($rateForm !== null)
+        <div class="fixed inset-0 z-40 flex items-end justify-end bg-scrim sm:items-stretch" x-on:keydown.escape.window="$wire.closeRate()">
+            <section role="dialog" aria-modal="true" aria-labelledby="rate-title" x-trap.noscroll="true"
+                     class="flex max-h-[92dvh] w-full flex-col rounded-t-lg bg-surface shadow-sheet sm:max-h-none sm:max-w-[34rem] sm:rounded-none">
+                <div class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+                    <div class="min-w-0">
+                        <h2 id="rate-title" class="text-xl font-extrabold leading-tight">{{ $rateForm['editing'] ? $r('drawer_edit') : $r('drawer_add') }}</h2>
+                        <p class="mt-0.5 text-[13px] text-ink-muted">{{ $offer['name'] }}</p>
+                    </div>
+                    <button type="button" wire:click="closeRate" class="ng-press flex size-10 shrink-0 items-center justify-center rounded-sm hover:bg-surface-sunken" aria-label="{{ $d('close') }}"><x-ui.icon name="x" :size="20" /></button>
+                </div>
+
+                <div class="grid flex-1 content-start gap-5 overflow-y-auto px-5 py-4">
+                    @if (! $rateForm['editing'])
+                        <div class="grid gap-2">
+                            <p class="text-[14px] font-bold">{{ $r('for_whom') }}</p>
+                            <div role="group" aria-label="{{ $r('for_whom') }}" class="inline-flex w-fit rounded-sm border border-line-control bg-surface p-0.5">
+                                <button type="button" wire:click="$set('rateAudience', 'convention')" aria-pressed="{{ $rateAudience === 'convention' ? 'true' : 'false' }}" @class(['ng-press h-10 rounded-xs px-3.5 text-[14px] font-semibold', 'bg-ink text-ink-inverse' => $rateAudience === 'convention', 'hover:bg-surface-sunken' => $rateAudience !== 'convention'])>{{ $r('audience_convention') }}</button>
+                                <button type="button" wire:click="$set('rateAudience', 'proof')" aria-pressed="{{ $rateAudience === 'proof' ? 'true' : 'false' }}" @class(['ng-press h-10 rounded-xs px-3.5 text-[14px] font-semibold', 'bg-ink text-ink-inverse' => $rateAudience === 'proof', 'hover:bg-surface-sunken' => $rateAudience !== 'proof'])>{{ $r('audience_proof') }}</button>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if ($rateAudience === 'convention')
+                        <div class="grid gap-1.5">
+                            <label for="rate-convention" class="text-[14px] font-bold">{{ $r('convention') }}</label>
+                            @if ($rateForm['conventions'] === [] && $rateConvention === '')
+                                <p class="rounded-sm bg-surface-sunken px-3.5 py-3 text-[14px]">{{ $r('no_convention') }}
+                                    @if ($rateForm['canConfigure'])<a href="{{ route('settings.conventions') }}" wire:navigate class="font-semibold text-brand-ink hover:underline">{{ $r('no_convention_link') }}</a>@endif
+                                </p>
+                            @else
+                                <select id="rate-convention" wire:model="rateConvention" @disabled($rateForm['editing']) class="h-12 w-full rounded-sm border border-line-control bg-surface px-3 text-[16px] font-semibold disabled:bg-surface-sunken">
+                                    @foreach ($rateForm['conventions'] as $id => $convention)
+                                        <option value="{{ $id }}">{{ trans_choice('catalog::catalog.rates.convention_option', $convention['members'], ['name' => $convention['name'], 'count' => $convention['members']]) }}</option>
+                                    @endforeach
+                                </select>
+                                <p class="text-[13px] text-ink-muted">{{ $r('convention_hint') }}</p>
+                            @endif
+                        </div>
+                    @else
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div class="grid content-start gap-1.5">
+                                <label for="rate-proof" class="text-[14px] font-bold">{{ $r('proof') }}</label>
+                                <select id="rate-proof" wire:model="rateProof" @disabled($rateForm['editing']) class="h-12 w-full rounded-sm border border-line-control bg-surface px-3 text-[16px] font-semibold disabled:bg-surface-sunken">
+                                    @foreach ($rateForm['proofs'] as $kind => $label)
+                                        <option value="{{ $kind }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="grid content-start gap-1.5">
+                                <label for="rate-name" class="text-[14px] font-bold">{{ $r('name') }}</label>
+                                <input id="rate-name" type="text" maxlength="40" wire:model="rateName" placeholder="{{ $r('name_placeholder') }}" autocomplete="off"
+                                       class="h-12 w-full rounded-sm border border-line-control bg-surface px-3.5 text-[16px] font-semibold focus:border-ink focus:outline-none">
+                            </div>
+                            <p class="text-[13px] text-ink-muted sm:col-span-2">{{ $r('proof_hint') }}</p>
+                        </div>
+                    @endif
+
+                    <div class="grid gap-3">
+                        <div>
+                            <p class="text-[14px] font-bold">{{ $r('prices') }}</p>
+                            <p class="text-[13px] text-ink-muted">{{ $r('prices_hint') }}</p>
+                        </div>
+                        @foreach ($rateForm['rows'] as $i => $row)
+                            <div wire:key="rr-{{ $row['publicId'] }}" class="grid grid-cols-[minmax(0,1fr)_11rem] items-center gap-x-3">
+                                <label for="rp-{{ $i }}" class="min-w-0">
+                                    <span class="block text-[15px] font-bold">{{ $row['label'] }}</span>
+                                    <span @class(['block truncate text-[12.5px]', 'font-semibold text-warning' => $row['state'] === 'dearer', 'text-ink-muted' => $row['state'] !== 'dearer']) title="{{ $row['public'] }}">{{ $row['state'] === 'dearer' ? $r('not_lower') : $row['public'] }}</span>
+                                </label>
+                                <div @class(['flex h-12 items-center rounded-sm border bg-surface focus-within:border-ink', 'border-line-control' => in_array($row['state'], ['empty', 'invalid'], true), 'border-warning' => $row['state'] === 'dearer', 'border-success' => $row['state'] === 'lower'])>
+                                    @if ($row['state'] === 'lower')
+                                        <x-ui.icon name="arrow-down" :size="15" class="ml-2.5 text-success" />
+                                    @endif
+                                    <input id="rp-{{ $i }}" type="text" inputmode="decimal" autocomplete="off" wire:model.blur.live="ratePrices.{{ $row['publicId'] }}" placeholder="—"
+                                           class="h-full w-full min-w-0 bg-transparent px-3 text-right text-[17px] font-bold tabular-nums outline-none">
+                                    <span class="whitespace-nowrap pr-3 text-[13px] font-semibold text-ink-muted">{{ $rateForm['symbol'] }}</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <p class="flex items-start gap-2 rounded-md bg-surface-sunken px-4 py-3 text-[13px]"><x-ui.icon name="info" :size="15" class="mt-0.5 shrink-0 text-ink-muted" />{{ $r('lowest_note') }}</p>
+
+                    @if ($rateError !== '')
+                        <p role="alert" class="flex items-center gap-2 rounded-sm border border-danger/40 bg-danger-soft px-4 py-3 text-[14px] font-semibold text-danger">
+                            <x-ui.icon name="circle-alert" :size="17" />{{ $rateError }}
+                        </p>
+                    @endif
+                </div>
+
+                <div class="flex justify-end gap-2 border-t border-line px-5 py-3.5">
+                    <x-ui.button variant="ghost" class="h-12 max-sm:hidden" wire:click="closeRate">{{ $p('cancel') }}</x-ui.button>
+                    <x-ui.button class="h-12 max-sm:w-full" wire:click="saveRate" wire:loading.attr="disabled" wire:target="saveRate,ratePrices">{{ $r('save') }}</x-ui.button>
                 </div>
             </section>
         </div>

@@ -19,6 +19,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $label
  * @property int $quantity
  * @property int $unit_price_minor
+ * @property int|null $list_price_minor
+ * @property string|null $price_rule
+ * @property string|null $price_label
  * @property int $total_minor
  * @property CarbonImmutable|null $starts_on
  * @property int|null $entitlement_id
@@ -29,7 +32,8 @@ final class SaleLine extends Model
     protected $table = 'sale_lines';
 
     protected $fillable = [
-        'sale_id', 'offer_id', 'offer_code', 'label', 'quantity', 'unit_price_minor', 'total_minor', 'starts_on', 'entitlement_id',
+        'sale_id', 'offer_id', 'offer_code', 'label', 'quantity', 'unit_price_minor', 'list_price_minor', 'price_rule', 'price_label',
+        'total_minor', 'starts_on', 'entitlement_id',
     ];
 
     /**
@@ -45,6 +49,14 @@ final class SaleLine extends Model
         return Money::of($this->total_minor, $currency);
     }
 
+    /** Le prix public du jour, quand un tarif réservé a donné un prix plus bas. */
+    public function listPrice(string $currency): ?Money
+    {
+        return $this->list_price_minor !== null && $this->list_price_minor !== $this->unit_price_minor
+            ? Money::of($this->list_price_minor, $currency)
+            : null;
+    }
+
     /**
      * @return array<string, string>
      */
@@ -53,6 +65,7 @@ final class SaleLine extends Model
         return [
             'quantity' => 'integer',
             'unit_price_minor' => 'integer',
+            'list_price_minor' => 'integer',
             'total_minor' => 'integer',
             'starts_on' => 'immutable_date',
         ];

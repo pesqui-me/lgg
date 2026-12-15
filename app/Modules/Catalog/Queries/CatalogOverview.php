@@ -25,6 +25,7 @@ final readonly class CatalogOverview
     public function __construct(
         private BranchToday $today,
         private OfferFigures $figures,
+        private BestPrice $best,
     ) {}
 
     /**
@@ -37,7 +38,7 @@ final readonly class CatalogOverview
     public function handle(string $filter, string $search, ?int $branchId, string $locale, bool $onSaleOnly = false): array
     {
         $offers = Offer::withTrashed()
-            ->with(['durations', 'prices' => fn ($q) => $q->withoutGlobalScope('branch')])
+            ->with(['durations', 'rates', 'prices' => fn ($q) => $q->withoutGlobalScope('branch')])
             ->orderBy('sort_order')->orderBy('code')
             ->get();
         // Qui ne peut que consulter (le gérant) ne voit que ce qui se vend : ni brouillons ni archives.
@@ -73,12 +74,13 @@ final readonly class CatalogOverview
         }
 
         $day = $branchId !== null ? $this->today->day($branchId) : null;
+        $conventions = $shown->contains(fn (Offer $o): bool => $o->convention_id !== null || $o->rates->isNotEmpty()) ? $this->best->conventionNames() : [];
         $figures = $this->figures->handle($shown->pluck('public_id', 'id')->all(), $branchId !== null ? [$branchId] : []);
 
         return [
             'chips' => $chips,
             'cards' => array_values($shown->map(fn (Offer $offer): array => [
-                ...$this->card($offer, $branchId, $day, $locale),
+                ...$this->card($offer, $branchId, $day, $conventions, $locale),
                 'figures' => isset($figures[$offer->public_id]) ? [
                     'active' => $figures[$offer->public_id]['usage']->active,
                     'sales' => $figures[$offer->public_id]['sales']->count,
@@ -89,9 +91,10 @@ final readonly class CatalogOverview
     }
 
     /**
+     * @param  array<int, string>  $conventions
      * @return array<string, mixed>
      */
-    private function card(Offer $offer, ?int $branchId, ?string $day, string $locale): array
+    private function card(Offer $offer, ?int $branchId, ?string $day, array $conventions, string $locale): array
     {
         /** @var array<int, OfferPrice> $prices */
         $prices = [];
@@ -133,8 +136,13 @@ final readonly class CatalogOverview
         };
 
         $badges = [];
-        if (! $offer->is_public) {
+        if ($offer->convention_id !== null) {
+            $badges[] = Translate::text('catalog::catalog.badges.reserved', ['name' => $conventions[$offer->convention_id] ?? Translate::text('catalog::catalog.rates.convention_ended', [], $locale)], $locale);
+        } elseif (! $offer->is_public) {
             $badges[] = Translate::text('catalog::catalog.badges.counter_only', [], $locale);
+        }
+        if ($offer->rates->isNotEmpty()) {
+            $badges[] = Translate::text('catalog::catalog.badges.rates', ['list' => implode(', ', $offer->rates->map(fn ($r): string => $this->best->name($r, $conventions, $locale))->all())], $locale);
         }
         if ($offer->kind === OfferKind::Trial) {
             $badges[] = Translate::text('catalog::catalog.badges.once', [], $locale);
