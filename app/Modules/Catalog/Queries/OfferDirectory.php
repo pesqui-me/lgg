@@ -9,6 +9,7 @@ use App\Modules\Catalog\Actions\ReleasePromotionUses;
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\OfferSummary;
 use App\Modules\Catalog\Data\PriceQuote;
+use App\Modules\Catalog\Data\RegistrationFee;
 use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Enums\PromotionAudience;
 use App\Modules\Catalog\Enums\PromotionState;
@@ -29,6 +30,7 @@ final readonly class OfferDirectory implements Offers
     public function __construct(
         private BranchToday $today,
         private BestPrice $best,
+        private RegistrationFees $fees,
     ) {}
 
     public function publicForBranch(int $branchId, ?string $locale = null): array
@@ -67,6 +69,11 @@ final readonly class OfferDirectory implements Offers
         $offer = $this->findPublic($publicId, $branchId, $locale);
 
         return $offer === null ? null : ($this->best->quotes([$offer], null, $locale, BestPrice::SITE, $promoCode, $returning)[0] ?? null);
+    }
+
+    public function registrationFee(int $branchId, array $quotes, ?string $locale = null): ?RegistrationFee
+    {
+        return $this->fees->quote($branchId, $quotes, $locale);
     }
 
     public function promoCode(string $code, int $branchId, bool $online, ?string $locale = null): ?string

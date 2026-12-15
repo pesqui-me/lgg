@@ -91,6 +91,7 @@ final readonly class SavePromotion
                 'on_site' => $onSite,
                 'code' => $code,
                 'max_uses' => $input->maxUses,
+                'waives_fee' => $input->waivesFee,
                 'updated_by' => $by,
             ]);
             $added = ! $promotion->exists;

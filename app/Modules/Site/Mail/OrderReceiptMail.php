@@ -39,7 +39,23 @@ final class OrderReceiptMail extends Mailable
             'amount' => $this->order->amount->isZero()
                 ? Translate::text('site::site.order.free', [], $this->order->locale)
                 : $this->order->amount->format($this->order->locale),
+            'fee' => $this->feeText(),
+            'total' => $this->order->total()->format($this->order->locale),
             'url' => route('site.order', $this->order),
         ]);
+    }
+
+    /** « 5 000 F », ou « Offerts · Promo de Noël (au lieu de 5 000 F) » ; vide sans frais d'inscription. */
+    private function feeText(): string
+    {
+        $fee = $this->order->registrationFee();
+        $offered = $this->order->registrationFeeOffered();
+        if ($fee === null) {
+            return '';
+        }
+
+        return $offered !== null
+            ? Translate::text('site::site.order.fee_offered', ['label' => (string) $this->order->registration_fee_label, 'price' => $offered->format($this->order->locale)], $this->order->locale)
+            : $fee->format($this->order->locale);
     }
 }

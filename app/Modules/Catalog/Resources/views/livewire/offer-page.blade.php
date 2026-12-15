@@ -286,6 +286,9 @@
                             @if ($rule['note'] !== '')
                                 <span class="mt-0.5 block text-[13px] text-ink-muted">{{ $rule['note'] }}</span>
                             @endif
+                            @if (($rule['settings'] ?? false) && $canManage)
+                                <a href="{{ route('settings.registration-fee') }}" wire:navigate class="mt-1 inline-block text-[13px] font-semibold text-brand-ink hover:underline">{{ $p('rule_fee_settings') }}</a>
+                            @endif
                         </dd>
                     </div>
                 @endforeach

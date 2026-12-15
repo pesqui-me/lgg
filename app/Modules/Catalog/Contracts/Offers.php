@@ -6,6 +6,7 @@ namespace App\Modules\Catalog\Contracts;
 
 use App\Modules\Catalog\Data\OfferSummary;
 use App\Modules\Catalog\Data\PriceQuote;
+use App\Modules\Catalog\Data\RegistrationFee;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 
 /**
@@ -97,4 +98,14 @@ interface Offers
      * @return list<string>
      */
     public function reservedRates(string $offerPublicId, ?string $locale = null): array;
+
+    /**
+     * Les frais d'inscription qu'un nouveau client (jamais eu d'abonnement ni de carnet) paie avec
+     * cette vente dans la succursale, sur une ligne à part : null si la succursale n'en demande pas,
+     * ou si aucune ligne n'est un abonnement ou un carnet. Offerts quand une promotion retenue sur
+     * une ligne les offre. Savoir si le client est nouveau revient à l'appelant.
+     *
+     * @param  list<PriceQuote>  $quotes  les lignes de la vente, à leur prix retenu
+     */
+    public function registrationFee(int $branchId, array $quotes, ?string $locale = null): ?RegistrationFee;
 }

@@ -23,5 +23,7 @@ final readonly class NewSale
         public ?string $note = null,
         /** Code promo donné par le client (« NOEL26 »). */
         public ?string $promoCode = null,
+        /** L'accueil ne compte pas les frais d'inscription : le client était déjà inscrit (ancien système). */
+        public bool $skipFee = false,
     ) {}
 }

@@ -31,5 +31,7 @@ final readonly class PromotionInput
         public bool $onSite = true,
         public ?string $code = null,
         public ?int $maxUses = null,
+        /** Offre aussi les frais d'inscription au nouveau client qui en profite. */
+        public bool $waivesFee = false,
     ) {}
 }

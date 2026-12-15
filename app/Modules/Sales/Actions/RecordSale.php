@@ -6,6 +6,7 @@ namespace App\Modules\Sales\Actions;
 
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\PriceQuote;
+use App\Modules\Catalog\Data\RegistrationFee;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Contracts\Entitlements;
@@ -21,11 +22,14 @@ use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\SalePayment;
+use App\Support\Offers\OfferHolders;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Enregistre une vente au comptoir : chaque offre vendue ouvre un droit d'accès,
- * les encaissements sont inscrits en ajout seul. Tout ou rien.
+ * les encaissements sont inscrits en ajout seul. Tout ou rien. Un nouveau client qui prend un
+ * abonnement ou un carnet paie les frais d'inscription de la succursale, sur une ligne à part.
  */
 final readonly class RecordSale
 {
@@ -65,6 +69,13 @@ final readonly class RecordSale
             $subtotal += $quote->price->amountMinor;
         }
         /** @var string $currency */
+        $fee = $this->fee($input, $quotes, $locale);
+        if ($fee !== null && $fee->amount->currency->code !== $currency) {
+            throw SaleRefused::because('mixed_currencies');
+        }
+        $feeDue = $fee !== null && ! $input->skipFee ? $fee->due()->amountMinor : 0;
+
+        // La remise de l'accueil porte sur les offres, pas sur les frais d'inscription.
         $discount = $input->discountMinor;
         $reason = trim((string) $input->discountReason);
         if ($discount < 0 || $discount > $subtotal) {
@@ -79,6 +90,7 @@ final readonly class RecordSale
                 throw SaleRefused::because('discount_reason_required');
             }
         }
+        $subtotal += $feeDue;
         $total = $subtotal - $discount;
 
         $payments = $this->withoutChange($input->payments, $total);
@@ -87,7 +99,7 @@ final readonly class RecordSale
             throw SaleRefused::because('must_pay_in_full');
         }
 
-        return DB::transaction(function () use ($input, $by, $quotes, $currency, $subtotal, $discount, $reason, $total, $payments): Sale {
+        return DB::transaction(function () use ($input, $by, $quotes, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue): Sale {
             $number = (int) Sale::query()->withoutGlobalScope('branch')
                 ->where('branch_id', $input->branchId)->lockForUpdate()->max('number') + 1;
 
@@ -136,6 +148,30 @@ final readonly class RecordSale
                 ]);
             }
 
+            if ($fee !== null) {
+                SaleLine::query()->create([
+                    'sale_id' => $sale->id,
+                    'offer_code' => '',
+                    'label' => mb_substr($fee->label, 0, 190),
+                    'quantity' => 1,
+                    'unit_price_minor' => $feeDue,
+                    'list_price_minor' => $fee->amount->amountMinor,
+                    'price_rule' => match (true) {
+                        $input->skipFee => SaleLine::FEE_SKIPPED,
+                        $fee->isOffered() => SaleLine::FEE.':promo:'.$fee->promotion,
+                        default => SaleLine::FEE,
+                    },
+                    'price_label' => match (true) {
+                        $input->skipFee => mb_substr(__('sales::sales.desk.fee_skipped_label'), 0, 190),
+                        $fee->isOffered() => mb_substr($fee->offeredLabel, 0, 190),
+                        default => null,
+                    },
+                    'total_minor' => $feeDue,
+                    'starts_on' => null,
+                    'entitlement_id' => null,
+                ]);
+            }
+
             // Une place par vente et par promotion (la limite compte des ventes, pas des lignes) ;
             // elle tient même si deux caisses vendent la dernière en même temps.
             $promotions = array_unique(array_filter(array_map(fn (PriceQuote $q): ?string => $q->promotion, $quotes)));
@@ -163,6 +199,22 @@ final readonly class RecordSale
 
             return $sale->load(['lines', 'payments']);
         });
+    }
+
+    /**
+     * Les frais d'inscription de cette vente : seulement pour un nouveau client (jamais eu
+     * d'abonnement ni de carnet), regardé avant que la vente ne lui en ouvre un.
+     *
+     * @param  list<PriceQuote>  $quotes
+     */
+    private function fee(NewSale $input, array $quotes, string $locale): ?RegistrationFee
+    {
+        $fee = $this->offers->registrationFee($input->branchId, $quotes, $locale);
+        if ($fee === null || ! app()->bound(OfferHolders::class)) {
+            return null;
+        }
+
+        return app(OfferHolders::class)->standing($input->personId, CarbonImmutable::now()->toDateString())->isNew ? $fee : null;
     }
 
     /**

@@ -6,6 +6,7 @@ namespace App\Modules\Sales\Livewire;
 
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\PriceQuote;
+use App\Modules\Catalog\Data\RegistrationFee;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Contracts\Entitlements;
@@ -91,6 +92,9 @@ final class SaleDesk extends Component
 
     public string $error = '';
 
+    /** L'accueil ne compte pas les frais d'inscription (client déjà inscrit dans l'ancien système). */
+    public bool $skipFee = false;
+
     /** La vente enregistrée : le ticket passe en « Encaissé ». */
     public string $sold = '';
 
@@ -121,6 +125,7 @@ final class SaleDesk extends Component
         $this->personId = $client?->id;
         $this->clientRef = $client !== null ? $client->code : '';
         $this->clientSearch = '';
+        $this->skipFee = false;
         $this->dropUnavailable($offers, $context);
     }
 
@@ -128,7 +133,15 @@ final class SaleDesk extends Component
     {
         $this->personId = null;
         $this->clientRef = '';
+        $this->skipFee = false;
         $this->dropUnavailable($offers, $context);
+    }
+
+    /** Les frais d'inscription baissent le prix : comme une remise, seulement pour qui peut en faire. */
+    public function toggleFee(): void
+    {
+        abort_unless(Gate::allows('sales.discount'), 403);
+        $this->skipFee = ! $this->skipFee;
     }
 
     /** Une tuile : ses durées s'ouvrent ; une offre à durée unique va directement au ticket. */
@@ -296,7 +309,7 @@ final class SaleDesk extends Component
     public function save(RecordSale $record, Offers $offers, BranchContext $context, Settings $settings): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
-        if (trim($this->discountPercent) !== '' && ! Gate::allows('sales.discount')) {
+        if ((trim($this->discountPercent) !== '' || $this->skipFee) && ! Gate::allows('sales.discount')) {
             abort(403);
         }
         $this->error = '';
@@ -352,6 +365,7 @@ final class SaleDesk extends Component
                 $this->discountReason,
                 $this->note,
                 $this->promoCode !== '' ? $this->promoCode : null,
+                $this->skipFee && $totals['fee'] !== null,
             ), is_int($id) ? $id : null);
         } catch (SaleRefused $e) {
             $this->error = $e->getMessage();
@@ -369,7 +383,7 @@ final class SaleDesk extends Component
     /** Ticket suivant : on garde la succursale, on repart de zéro. */
     public function newSale(BranchContext $context, BranchClock $clock): void
     {
-        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active');
+        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee');
         $this->lines = [['offer' => '', 'startsOn' => $clock->today($context->id())]];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
@@ -499,7 +513,7 @@ final class SaleDesk extends Component
 
     /**
      * @param  array<string, PriceQuote>|null  $quotes
-     * @return array{currency: string, list: Money, reduced: Money, subtotal: Money, discount: Money, percent: int, total: Money, paid: Money, rest: Money, maxDiscount: int, credit: bool, tooHigh: bool}|null
+     * @return array{currency: string, list: Money, reduced: Money, subtotal: Money, discount: Money, percent: int, total: Money, paid: Money, rest: Money, maxDiscount: int, credit: bool, tooHigh: bool, fee: RegistrationFee|null, feeDue: Money}|null
      */
     private function totals(Offers $offers, BranchContext $context, Settings $settings, ?array $quotes = null): ?array
     {
@@ -511,16 +525,25 @@ final class SaleDesk extends Component
         $quotes ??= $this->quotes($offers, $branchId);
         $list = 0;
         $subtotal = 0;
+        $picked = [];
         foreach ($this->lines as $line) {
             $quote = $quotes[$line['offer']] ?? null;
             $list += $quote !== null ? $quote->offer->price->amountMinor : 0;
             $subtotal += $quote !== null ? $quote->price->amountMinor : 0;
+            if ($quote !== null) {
+                $picked[] = $quote;
+            }
         }
         $max = (int) $settings->get('sales.max_discount_percent', $branchId);
         $percent = (int) preg_replace('/\D/', '', $this->discountPercent);
         $tooHigh = $percent > $max;
-        // La remise se calcule sur le sous-total ; au-delà du plafond, la vente sera refusée.
+        // La remise se calcule sur les offres ; au-delà du plafond, la vente sera refusée.
         $discount = $percent > 0 ? min($subtotal, Money::of($subtotal, $currency)->percentage(min($percent, 100) * 100)->amountMinor) : 0;
+        // Un nouveau client qui prend un abonnement ou un carnet paie les frais d'inscription, à part.
+        $standing = $picked !== [] ? $this->standing(app(BranchClock::class)->today($branchId)) : null;
+        $fee = $standing !== null && $standing->isNew ? $offers->registrationFee($branchId, $picked, app()->getLocale()) : null;
+        $feeDue = $fee !== null && ! $this->skipFee ? $fee->due()->amountMinor : 0;
+        $subtotal += $feeDue;
         $total = max(0, $subtotal - $discount);
         $paid = $this->splitPay || trim($this->payments[0]['amount'] ?? '') !== '' ? $this->paidMinor($currency) : $total;
 
@@ -537,6 +560,8 @@ final class SaleDesk extends Component
             'maxDiscount' => $max,
             'credit' => (bool) $settings->get('sales.allow_credit', $branchId),
             'tooHigh' => $tooHigh,
+            'fee' => $fee,
+            'feeDue' => Money::of($feeDue, $currency),
         ];
     }
 

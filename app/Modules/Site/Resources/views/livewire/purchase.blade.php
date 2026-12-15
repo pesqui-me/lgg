@@ -109,6 +109,11 @@
             </div>
         @endif
 
+        {{-- Frais d'inscription : une fois, pour un nouveau client --}}
+        @if ($fee)
+            <p class="flex min-w-0 items-start gap-2.5 text-[14px] text-ink-muted lg:col-start-1"><x-ui.icon name="user-plus" :size="16" class="mt-0.5 shrink-0" /><span>{{ $fee->isOffered() ? __('site::site.purchase.fee_offered', ['name' => $fee->offeredBy, 'amount' => $fee->amount->format($locale)]) : __('site::site.purchase.fee_hint', ['amount' => $fee->amount->format($locale)]) }}</span></p>
+        @endif
+
         {{-- Tarifs réservés : à l'accueil, sur justificatif --}}
         @if ($rates !== [])
             <p class="flex min-w-0 items-start gap-2.5 text-[14px] text-ink-muted lg:col-start-1"><x-ui.icon name="shield" :size="16" class="mt-0.5 shrink-0" /><span>{{ __('site::site.offer.rates_hint', ['names' => implode(', ', $rates)]) }}</span></p>
@@ -134,7 +139,7 @@
             <div class="absolute inset-0 bg-scrim" wire:click="closeSheet"></div>
             <form wire:submit="submit" class="relative grid max-h-[92dvh] w-full max-w-lg grid-cols-1 gap-4 overflow-y-auto rounded-t-[1.25rem] border border-line bg-surface p-5 sm:rounded-md sm:p-6">
                 <div class="flex items-start justify-between gap-3">
-                    <h2 id="sheet-title" class="text-3xl font-black uppercase italic ng-condensed">{{ $free ? __('site::site.purchase.reserve_title') : __('site::site.purchase.pay', ['amount' => $quote->price->format($locale)]) }}</h2>
+                    <h2 id="sheet-title" class="text-3xl font-black uppercase italic ng-condensed">{{ $free ? __('site::site.purchase.reserve_title') : __('site::site.purchase.pay', ['amount' => ($fee ? $quote->price->plus($fee->due()) : $quote->price)->format($locale)]) }}</h2>
                     <button type="button" wire:click="closeSheet" class="-mr-1 shrink-0 rounded-sm p-1.5 text-ink-muted hover:text-ink" aria-label="{{ __('site::site.purchase.close') }}"><x-ui.icon name="x" :size="20" /></button>
                 </div>
                 <p class="-mt-2 text-ink-muted">
@@ -148,6 +153,19 @@
                 <x-ui.input name="name" wire:model="name" :label="__('site::site.purchase.name')" autocomplete="name" required />
                 <x-ui.input name="email" type="email" wire:model="email" :label="__('site::site.purchase.email')" :hint="__('site::site.purchase.email_hint')" autocomplete="email" required />
                 <x-ui.input name="phone" type="tel" wire:model="phone" :label="__('site::site.purchase.phone')" :hint="__('site::site.purchase.phone_hint')" autocomplete="tel" required />
+                @if ($fee)
+                    <div class="grid gap-1.5 rounded-sm bg-surface-sunken px-4 py-3 text-[14px]">
+                        <dl class="grid gap-1 tabular-nums">
+                            <div class="flex items-baseline justify-between gap-3"><dt class="min-w-0 break-words">{{ $summary->name }}</dt><dd class="shrink-0 text-right">{{ $quote->price->format($locale) }}</dd></div>
+                            <div class="flex items-baseline justify-between gap-3">
+                                <dt class="min-w-0">{{ $fee->label }}@if ($fee->isOffered())<span class="block text-[12px] text-ink-muted">{{ $fee->offeredLabel }}</span>@endif</dt>
+                                <dd class="shrink-0 text-right">@if ($fee->isOffered())<s class="mr-1 text-ink-muted">{{ $fee->amount->format($locale) }}</s>@endif{{ $fee->due()->format($locale) }}</dd>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-3 border-t border-line pt-1 font-bold"><dt>{{ __('site::site.purchase.total') }}</dt><dd class="shrink-0 text-right">{{ $quote->price->plus($fee->due())->format($locale) }}</dd></div>
+                        </dl>
+                        <p class="text-[13px] text-ink-muted">{{ __('site::site.purchase.fee_returning') }}</p>
+                    </div>
+                @endif
                 <button type="submit" wire:loading.attr="disabled" class="ng-press mt-1 inline-flex min-h-13 items-center justify-center gap-2 rounded-sm bg-brand px-5 py-2 text-base font-extrabold uppercase tracking-wide text-on-brand hover:bg-brand-strong disabled:opacity-50 sm:text-lg">
                     <span wire:loading.remove wire:target="submit">{{ $free ? __('site::site.purchase.confirm_free') : __('site::site.purchase.continue_payment') }}</span>
                     <span wire:loading wire:target="submit">{{ __('site::site.purchase.wait') }}</span>

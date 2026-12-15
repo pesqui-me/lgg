@@ -36,7 +36,7 @@ final readonly class PromotionPreview
     ) {}
 
     /**
-     * @param  array{name: string, durations: list<string>, discount: string, value: string, from: string, to: string, who: string, branches: list<int>, atDesk: bool, onSite: bool, codeOn: bool, code: string, limitOn: bool, limit: string, existing: bool}  $state
+     * @param  array{name: string, durations: list<string>, discount: string, value: string, from: string, to: string, who: string, branches: list<int>, atDesk: bool, onSite: bool, codeOn: bool, code: string, limitOn: bool, limit: string, existing: bool, waivesFee?: bool}  $state
      * @return array<string, mixed>
      */
     public function handle(array $state, string $locale): array
@@ -122,6 +122,7 @@ final readonly class PromotionPreview
                 $where !== [] ? implode($t('and'), $where) : $t('sum_no_branch'),
                 $state['codeOn'] && trim($state['code']) !== '' ? $t('sum_code', ['code' => mb_strtoupper(trim($state['code']))]) : null,
                 $state['limitOn'] && (int) $state['limit'] > 0 ? trans_choice('catalog::catalog.promotions.sum_limit', (int) $state['limit'], ['count' => (int) $state['limit']], $locale) : null,
+                ($state['waivesFee'] ?? false) ? $t('sum_fee') : null,
             ])),
             'launch' => match (true) {
                 $state['existing'] => $t('save'),
