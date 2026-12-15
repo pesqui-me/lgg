@@ -40,6 +40,7 @@ use App\Modules\Sales\Livewire\TabBoard;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\CashRules;
 use App\Modules\Sales\Queries\DiscountLimits;
+use App\Modules\Sales\Queries\OutCategories;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\SaleCommands;
 use App\Modules\Sales\Queries\SalesFigures;
@@ -167,6 +168,8 @@ final class SalesServiceProvider extends ServiceProvider
             new SettingDefinition(CashRules::GAP_TOLERANCE, SettingType::Integer, CashRules::DEFAULT_GAP_TOLERANCE, SettingScope::Branch, 0),
             new SettingDefinition(CashRules::GAP_DIRECTION, SettingType::Integer, CashRules::DEFAULT_GAP_DIRECTION, SettingScope::Branch, 0),
             new SettingDefinition(CashRules::REMIND_HOUR, SettingType::Integer, CashRules::DEFAULT_REMIND_HOUR, SettingScope::Branch, 12, 24),
+            // Les catégories de sortie (liste JSON) ; vide : les six de NOGYM.
+            new SettingDefinition(OutCategories::KEY, SettingType::String, '', SettingScope::Branch),
         );
 
         $catalog->declare(

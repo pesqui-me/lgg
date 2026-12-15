@@ -1,4 +1,4 @@
-{{-- Réglages › Caisse (direction) : le reçu et les remises, pour toutes les salles ou pour une salle. Les champs s'enregistrent en quittant la case ;
+{{-- Réglages › Caisse (direction) : le reçu, les remises, la journée de caisse et l'ardoise, pour toutes les salles ou pour une salle. Les champs s'enregistrent en quittant la case ;
      à droite, le reçu tel qu'il sortira de l'imprimante. --}}
 @php
     $t = fn (string $key, array $replace = []): string => __('sales::sales.receipt_settings.'.$key, $replace);
@@ -56,7 +56,7 @@
                 </div>
             </div>
 
-            @if ($error !== '' && ! in_array($errorField, ['name', 'taxId', 'phone', 'footer', 'free', 'max'], true))
+            @if ($error !== '' && in_array($errorField, ['', 'format', 'email'], true))
                 <p role="alert" class="flex items-center gap-2 rounded-sm border border-danger/40 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger">
                     <x-ui.icon name="circle-alert" :size="18" class="shrink-0" />{{ $error }}
                 </p>
@@ -132,6 +132,84 @@
                     @endif
                 </div>
             @endforeach
+        </section>
+
+        {{-- Journée de caisse : ce que l'accueil sort seul, l'écart accepté à la fermeture, qui est prévenu, le rappel du soir,
+             et les catégories proposées pour une sortie. --}}
+        <section aria-labelledby="cash-title" class="grid grid-cols-1 content-start gap-5 rounded-md border border-line bg-surface p-4 sm:p-5">
+            <div class="grid gap-1">
+                <h2 id="cash-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="banknote" :size="19" />{{ $t('cash') }}</h2>
+                <p class="text-[14px] text-ink-muted">{{ $t('cash_intro') }}</p>
+            </div>
+            @foreach (['out', 'gap', 'direction', 'hour'] as $f)
+                <div class="grid gap-2">
+                    <p class="{{ $label }}"><span id="cash-{{ $f }}">{{ $t('cash_'.$f) }}</span>
+                        @if ($atBranch && $cashOwn[$f] !== null)<button type="button" wire:click="inheritCashRule('{{ $f }}')" class="shrink-0 font-bold whitespace-nowrap text-brand-ink hover:underline">{{ $t('use_common') }}</button>@endif
+                    </p>
+                    {{-- Quatre choix ou plus : deux par ligne au téléphone plutôt qu'un seul orphelin. --}}
+                    @php $cols = match (count($cashChoices[$f])) { 1 => 'grid-cols-1', 2 => 'grid-cols-2', 3 => 'grid-cols-3', 4 => 'grid-cols-2 sm:grid-cols-4', default => 'grid-cols-3 sm:grid-cols-5' }; @endphp
+                    <div role="group" aria-labelledby="cash-{{ $f }}" aria-describedby="cash-{{ $f }}-hint" class="grid {{ $cols }} rounded-sm border border-line-control bg-surface p-0.5">
+                        @foreach ($cashChoices[$f] as $o)
+                            <button type="button" wire:key="c-{{ $f }}-{{ $o['value'] }}" wire:click="pickCashRule('{{ $f }}', {{ $o['value'] }})" aria-pressed="{{ $cash[$f] === $o['value'] ? 'true' : 'false' }}" @disabled($o['off'])
+                                    @class(['ng-press min-h-11 rounded-[5px] px-2 text-[14px] font-bold tabular-nums whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-35', 'bg-ink text-ink-inverse' => $cash[$f] === $o['value'], 'hover:bg-surface-sunken' => $cash[$f] !== $o['value']])>{{ $o['label'] }}</button>
+                        @endforeach
+                    </div>
+                    @if ($errorField === 'cash_'.$f)
+                        <p id="cash-{{ $f }}-hint" role="alert" class="flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>
+                    @else
+                        <p id="cash-{{ $f }}-hint" class="text-[13px] text-ink-muted">{{ $t('cash_'.$f.'_hint') }}</p>
+                    @endif
+                </div>
+            @endforeach
+
+            <div class="grid gap-2.5 border-t border-line pt-4">
+                <p class="{{ $label }}"><span id="cash-categories">{{ $t('categories') }}</span>
+                    @if ($atBranch && $categoriesOwn)<button type="button" wire:click="inheritCategories" class="shrink-0 font-bold whitespace-nowrap text-brand-ink hover:underline">{{ $t('use_common') }}</button>@endif
+                </p>
+                <ul aria-labelledby="cash-categories" class="flex flex-wrap gap-1.5">
+                    @foreach ($categories as $c)
+                        <li wire:key="cat-{{ $c['key'] }}" @class(['inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full border border-line-control bg-surface ps-3 text-[14px] font-semibold', 'pe-1' => ! $c['fixed'], 'pe-3.5' => $c['fixed']])>
+                            <x-ui.icon :name="$c['icon']" :size="15" class="shrink-0 text-ink-muted" /><span class="min-w-0 truncate">{{ $c['label'] }}</span>
+                            @unless ($c['fixed'])
+                                <button type="button" wire:click="removeCategory('{{ $c['key'] }}')" aria-label="{{ $t('category_remove', ['name' => $c['label']]) }}" class="ng-press grid size-8 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-surface-sunken hover:text-ink"><x-ui.icon name="x" :size="15" /></button>
+                            @endunless
+                        </li>
+                    @endforeach
+                    @if (! $addingCategory && ! $categoriesFull)
+                        <li><button type="button" wire:click="openCategory" class="ng-press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-dashed border-ink-muted/60 px-3.5 text-[14px] font-bold hover:bg-surface-sunken"><x-ui.icon name="plus" :size="15" />{{ $t('category_add') }}</button></li>
+                    @endif
+                </ul>
+                @if ($addingCategory)
+                    <form wire:submit="addCategory" class="grid gap-2 rounded-sm border border-line bg-surface-sunken p-3">
+                        <label for="new-category" class="text-[13px] font-semibold">{{ $t('category_name') }}</label>
+                        <div class="flex flex-wrap gap-2">
+                            <input id="new-category" type="text" wire:model="newCategory" maxlength="{{ $categoryMax }}" autocomplete="off" placeholder="{{ $t('category_placeholder') }}" x-init="$el.focus()"
+                                   @if ($errorField === 'category') aria-invalid="true" aria-describedby="new-category-error" @endif class="{{ $field }} flex-1 basis-52">
+                            <div class="flex gap-2">
+                                <button type="submit" class="ng-press min-h-11 rounded-sm bg-ink px-4 text-[14px] font-bold text-ink-inverse">{{ $t('category_save') }}</button>
+                                <button type="button" wire:click="closeCategory" class="ng-press min-h-11 rounded-sm px-3 text-[14px] font-bold hover:bg-surface">{{ $t('category_cancel') }}</button>
+                            </div>
+                        </div>
+                        @if ($errorField === 'category')
+                            <p id="new-category-error" role="alert" class="flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>
+                        @endif
+                    </form>
+                @elseif ($errorField === 'category')
+                    <p role="alert" class="flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>
+                @endif
+                @if ($removedCategories !== [])
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[13px] text-ink-muted">{{ $t('category_put_back') }}</span>
+                        @foreach ($removedCategories as $r)
+                            <button type="button" wire:key="rc-{{ $r['key'] }}" wire:click="restoreCategory('{{ $r['key'] }}')" @disabled($categoriesFull) aria-label="{{ $t('category_restore', ['name' => $r['label']]) }}"
+                                    class="ng-press inline-flex min-h-9 items-center gap-1 rounded-full border border-line-control bg-surface px-3 text-[13px] font-semibold text-ink-muted hover:bg-surface-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"><x-ui.icon name="undo-2" :size="13" />{{ $r['label'] }}</button>
+                        @endforeach
+                    </div>
+                @endif
+                <p class="text-[13px] text-ink-muted">{{ $categoriesFull ? $t('categories_full', ['max' => count($categories)]) : $t('categories_hint') }}</p>
+            </div>
+
+            <p class="flex items-start gap-2 border-t border-line pt-4 text-[13px] text-ink-muted"><x-ui.icon name="info" :size="15" class="mt-px shrink-0" />{{ $coinSeries !== '' ? $t('coins_note', ['series' => $coinSeries]) : $t('coins_typed') }}</p>
         </section>
 
         {{-- Ardoise : l'autoriser, le plafond par client, le rappel par e-mail au client. --}}

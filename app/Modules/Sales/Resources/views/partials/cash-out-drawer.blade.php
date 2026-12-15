@@ -41,8 +41,8 @@
                 <legend class="{{ $label }}">{{ $t('out_for') }}</legend>
                 <div class="grid grid-cols-2 gap-1.5">
                     @foreach ($categories as $category)
-                        <button type="button" wire:key="oc-{{ $category->value }}" wire:click="pickCategory('{{ $category->value }}')" aria-pressed="{{ $outCategory === $category->value ? 'true' : 'false' }}"
-                                class="{{ $chip }} justify-start {{ $outCategory === $category->value ? $on : $off }}"><x-ui.icon :name="$category->icon()" :size="16" />{{ $category->label() }}</button>
+                        <button type="button" wire:key="oc-{{ $category->key }}" wire:click="pickCategory('{{ $category->key }}')" aria-pressed="{{ $outCategory === $category->key ? 'true' : 'false' }}"
+                                class="{{ $chip }} justify-start {{ $outCategory === $category->key ? $on : $off }}"><x-ui.icon :name="$category->icon()" :size="16" class="shrink-0" /><span class="min-w-0 text-start leading-tight [overflow-wrap:anywhere]">{{ $category->label() }}</span></button>
                     @endforeach
                 </div>
             </fieldset>

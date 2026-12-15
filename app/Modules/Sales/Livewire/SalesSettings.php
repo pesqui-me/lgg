@@ -7,26 +7,35 @@ namespace App\Modules\Sales\Livewire;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Organization\Data\BranchCard;
+use App\Modules\Sales\Actions\ChangeOutCategories;
+use App\Modules\Sales\Actions\SaveCashRule;
 use App\Modules\Sales\Actions\SaveDiscountLimit;
 use App\Modules\Sales\Actions\SaveReceiptSetting;
 use App\Modules\Sales\Actions\SaveTabRule;
+use App\Modules\Sales\Data\OutCategory;
 use App\Modules\Sales\Data\Receipt;
 use App\Modules\Sales\Data\ReceiptLayout;
+use App\Modules\Sales\Enums\CashOutCategory;
 use App\Modules\Sales\Enums\ReceiptFormat;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Presenters\AmountInWords;
+use App\Modules\Sales\Queries\CashRules;
+use App\Modules\Sales\Queries\Denominations;
 use App\Modules\Sales\Queries\DiscountLimits;
+use App\Modules\Sales\Queries\OutCategories;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\TabRules;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
+use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Réglages › Caisse (direction) : le reçu et les remises, pour toutes les salles ou pour une salle. Chaque champ
+ * Réglages › Caisse (direction) : le reçu, les remises, la journée de caisse et l'ardoise, pour toutes les
+ * salles ou pour une salle. Chaque champ
  * s'enregistre en quittant la case ; vide, il reprend la valeur de toutes les salles. L'aperçu
  * montre le reçu tel qu'il sortira de l'imprimante.
  */
@@ -52,6 +61,11 @@ final class SalesSettings extends Component
 
     /** Le champ refusé : son message s'affiche sous la case. */
     public string $errorField = '';
+
+    /** La case « Ajouter une catégorie de sortie » est ouverte. */
+    public bool $addingCategory = false;
+
+    public string $newCategory = '';
 
     public function mount(ReceiptSettings $receipts): void
     {
@@ -129,8 +143,63 @@ final class SalesSettings extends Component
         $this->saveTab($field, null, $save);
     }
 
-    /** Toute la salle reprend les réglages communs : le reçu, les remises et l'ardoise. */
-    public function forget(SaveReceiptSetting $save, SaveDiscountLimit $discounts, SaveTabRule $tabs, ReceiptSettings $receipts): void
+    /** Journée de caisse : seuil du code du gérant (out), écart toléré (gap), écart pour la direction (direction), heure du rappel (hour). */
+    public function pickCashRule(string $field, int $value, SaveCashRule $save): void
+    {
+        abort_unless(in_array($field, ['out', 'gap', 'direction', 'hour'], true), 404);
+        $this->saveCash($field, $value, $save);
+    }
+
+    /** « Comme toutes les salles » pour une règle de la journée de caisse. */
+    public function inheritCashRule(string $field, SaveCashRule $save): void
+    {
+        abort_unless(in_array($field, ['out', 'gap', 'direction', 'hour'], true), 404);
+        $this->saveCash($field, null, $save);
+    }
+
+    public function openCategory(): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $this->reset('newCategory', 'error', 'errorField');
+        $this->addingCategory = true;
+    }
+
+    public function closeCategory(): void
+    {
+        $this->reset('newCategory', 'addingCategory', 'error', 'errorField');
+    }
+
+    public function addCategory(ChangeOutCategories $change): void
+    {
+        $this->changeCategories(function () use ($change): void {
+            $change->add($this->branchId, $this->newCategory, app()->getLocale(), $this->actorId());
+            $this->reset('newCategory', 'addingCategory');
+        });
+    }
+
+    /** Remet une catégorie de NOGYM retirée. */
+    public function restoreCategory(string $key, ChangeOutCategories $change): void
+    {
+        $category = CashOutCategory::tryFrom($key);
+        abort_if($category === null, 404);
+        $this->changeCategories(fn () => $change->restore($this->branchId, $category, $this->actorId()));
+    }
+
+    public function removeCategory(string $key, ChangeOutCategories $change): void
+    {
+        $this->changeCategories(fn () => $change->remove($this->branchId, $key, $this->actorId()));
+    }
+
+    /** « Comme toutes les salles » pour la liste des catégories de sortie. */
+    public function inheritCategories(ChangeOutCategories $change): void
+    {
+        if ($this->branchId !== null) {
+            $this->changeCategories(fn () => $change->forget((int) $this->branchId, $this->actorId()));
+        }
+    }
+
+    /** Toute la salle reprend les réglages communs : le reçu, les remises, la journée de caisse et l'ardoise. */
+    public function forget(SaveReceiptSetting $save, SaveDiscountLimit $discounts, SaveTabRule $tabs, SaveCashRule $cash, ChangeOutCategories $categories, ReceiptSettings $receipts): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
         if ($this->branchId === null) {
@@ -139,14 +208,19 @@ final class SalesSettings extends Component
         $save->forget($this->branchId, $this->actorId());
         $discounts->forget($this->branchId, $this->actorId());
         $tabs->forget($this->branchId, $this->actorId());
+        $cash->forget($this->branchId, $this->actorId());
+        $categories->forget($this->branchId, $this->actorId());
         $this->readOwn($receipts);
-        $this->reset('error', 'errorField');
+        $this->reset('error', 'errorField', 'addingCategory', 'newCategory');
         $this->notice = Translate::text('sales::sales.receipt_settings.forgotten');
     }
 
-    public function render(Branches $branches, ReceiptSettings $receipts, Settings $settings, DiscountLimits $limits, TabRules $tabRules): View
+    public function render(Branches $branches, ReceiptSettings $receipts, Settings $settings, DiscountLimits $limits, TabRules $tabRules, CashRules $cashRules, OutCategories $outCategories): View
     {
         $discountOwn = $limits->own($this->branchId);
+        $cashOwn = $cashRules->own($this->branchId);
+        $categories = $outCategories->effective($this->branchId);
+        $categoriesOwn = $outCategories->own($this->branchId) !== null;
         $tabOwn = $tabRules->own($this->branchId);
         $tab = $tabRules->effective($this->branchId);
         $currency = (string) $settings->get('organization.currency');
@@ -167,7 +241,7 @@ final class SalesSettings extends Component
             'format' => $format,
             'formats' => ReceiptFormat::cases(),
             'email' => $own['email'] ?? $inherited['email'],
-            'overridden' => $this->branchId !== null && array_filter([...array_values($own), ...array_values($discountOwn), ...array_values($tabOwn)], fn (mixed $v): bool => $v !== null && $v !== '') !== [],
+            'overridden' => $this->branchId !== null && ($categoriesOwn || array_filter([...array_values($own), ...array_values($discountOwn), ...array_values($tabOwn), ...array_values($cashOwn)], fn (mixed $v): bool => $v !== null && $v !== '') !== []),
             'tab' => $tab,
             'tabOwn' => $tabOwn,
             'tabLimits' => array_map(fn (int $minor): array => ['value' => $minor, 'label' => Money::of($minor, $currency)->format($locale)], collect([...TabRules::limitChoices($currency), $tab['limit']])->unique()->sort()->values()->all()),
@@ -175,9 +249,94 @@ final class SalesSettings extends Component
             'discounts' => $discounts,
             'discountOwn' => $discountOwn,
             'discountChoices' => ['free' => $choices(DiscountLimits::FREE_CHOICES, $discounts['free']), 'max' => $choices(DiscountLimits::MAX_CHOICES, $discounts['max'])],
+            ...$this->cashView($cashRules->effective($this->branchId), $cashOwn, $currency, $locale),
+            'categories' => array_map(fn (OutCategory $c): array => ['key' => $c->key, 'label' => $c->label($locale), 'icon' => $c->icon(), 'fixed' => $c->key === CashOutCategory::Other->value], $categories),
+            'categoriesOwn' => $categoriesOwn,
+            'categoriesFull' => count($categories) >= OutCategories::MAX,
+            'removedCategories' => array_map(fn (CashOutCategory $c): array => ['key' => $c->value, 'label' => $c->label($locale)], OutCategories::removed($categories)),
+            'categoryMax' => OutCategories::NAME_MAX,
+            'coinSeries' => Denominations::for($currency) !== [] && in_array($currency, ['XOF', 'XAF', 'EUR'], true)
+                ? Translate::text('sales::sales.receipt_settings.coins_series.'.$currency)
+                : '',
             'preview' => $this->preview($format, $own, $inherited, $branch instanceof BranchCard ? $branch : ($list[0] ?? null), $locale, $currency),
             'limits' => ['name' => SaveReceiptSetting::NAME_MAX, 'taxId' => SaveReceiptSetting::TAX_ID_MAX, 'phone' => SaveReceiptSetting::PHONE_MAX, 'footer' => SaveReceiptSetting::FOOTER_MAX],
         ])->title(Translate::text('sales::sales.receipt_settings.title'));
+    }
+
+    /**
+     * Les quatre règles de la journée de caisse, avec les choix proposés (la valeur en cours y est
+     * toujours) ; les choix incohérents entre l'écart toléré et celui de la direction sont grisés.
+     *
+     * @param  array{out: int, gap: int, direction: int, hour: int}  $cash
+     * @param  array{out: int|null, gap: int|null, direction: int|null, hour: int|null}  $own
+     * @return array{cash: array{out: int, gap: int, direction: int, hour: int}, cashOwn: array{out: int|null, gap: int|null, direction: int|null, hour: int|null}, cashChoices: array{out: list<array{value: int, label: string, off: bool}>, gap: list<array{value: int, label: string, off: bool}>, direction: list<array{value: int, label: string, off: bool}>, hour: list<array{value: int, label: string, off: bool}>}}
+     */
+    private function cashView(array $cash, array $own, string $currency, string $locale): array
+    {
+        $money = fn (int $minor): string => Money::of($minor, $currency)->format($locale);
+        $hour = fn (int $h): string => $h === 24
+            ? Translate::text('sales::sales.receipt_settings.cash_midnight')
+            : Translate::text('sales::sales.receipt_settings.cash_hour_value', ['hour' => $h]);
+
+        return [
+            'cash' => $cash,
+            'cashOwn' => $own,
+            'cashChoices' => [
+                'out' => $this->options(CashRules::amountChoices(CashRules::OUT_CODE_CHOICES, $currency), $cash['out'], $money),
+                'gap' => $this->options(CashRules::amountChoices(CashRules::GAP_TOLERANCE_CHOICES, $currency), $cash['gap'], $money, fn (int $v): bool => $v > $cash['direction']),
+                'direction' => $this->options(CashRules::amountChoices(CashRules::GAP_DIRECTION_CHOICES, $currency), $cash['direction'], $money, fn (int $v): bool => $v < $cash['gap']),
+                'hour' => $this->options(CashRules::REMIND_CHOICES, $cash['hour'], $hour),
+            ],
+        ];
+    }
+
+    /**
+     * Les choix proposés, la valeur en cours comprise, du plus petit au plus grand.
+     *
+     * @param  list<int>  $values
+     * @param  Closure(int): string  $label
+     * @param  (Closure(int): bool)|null  $off
+     * @return list<array{value: int, label: string, off: bool}>
+     */
+    private function options(array $values, int $current, Closure $label, ?Closure $off = null): array
+    {
+        $values = array_values(array_unique([...$values, $current]));
+        sort($values);
+
+        return array_map(fn (int $v): array => ['value' => $v, 'label' => $label($v), 'off' => $off !== null && $off($v)], $values);
+    }
+
+    /**
+     * @param  'out'|'gap'|'direction'|'hour'  $field
+     */
+    private function saveCash(string $field, ?int $value, SaveCashRule $save): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $this->reset('notice', 'error', 'errorField');
+        try {
+            $save->handle($this->branchId, $field, $value, $this->actorId());
+        } catch (SaleRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'cash_'.$field;
+
+            return;
+        }
+        $this->notice = Translate::text('sales::sales.receipt_settings.saved');
+    }
+
+    private function changeCategories(callable $change): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $this->reset('notice', 'error', 'errorField');
+        try {
+            $change();
+        } catch (SaleRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'category';
+
+            return;
+        }
+        $this->notice = Translate::text('sales::sales.receipt_settings.saved');
     }
 
     /**

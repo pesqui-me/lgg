@@ -63,6 +63,7 @@ final readonly class RecordCashOut
                 'cash_session_id' => $session->id,
                 'branch_id' => $session->branch_id,
                 'category' => $input->category,
+                'category_label' => $input->categoryLabel !== null && ! $input->categoryLabel->isEmpty() ? $input->categoryLabel : null,
                 'reason' => mb_substr($reason, 0, 200),
                 'amount_minor' => $input->amountMinor,
                 'currency' => $session->currency,
