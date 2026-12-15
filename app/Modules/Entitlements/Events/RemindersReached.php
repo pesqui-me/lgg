@@ -6,6 +6,7 @@ namespace App\Modules\Entitlements\Events;
 
 use App\Modules\Entitlements\Enums\ReminderKind;
 use App\Support\Notifications\NotifiableEvent;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
@@ -13,7 +14,7 @@ use Illuminate\Foundation\Events\Dispatchable;
  * fini…). Un seul événement par passage et par moment : l'équipe reçoit la liste, pas un message
  * par client. Les règles de notification décident qui est prévenu.
  */
-final readonly class RemindersReached implements NotifiableEvent
+final readonly class RemindersReached implements NotifiableEvent, ShouldDispatchAfterCommit
 {
     use Dispatchable;
 
