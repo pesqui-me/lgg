@@ -25,5 +25,10 @@ final readonly class NewSale
         public ?string $promoCode = null,
         /** L'accueil ne compte pas les frais d'inscription : le client était déjà inscrit (ancien système). */
         public bool $skipFee = false,
+        /**
+         * Offert en entier (direction) : 100 % de remise sur les offres, sans frais d'inscription
+         * ni paiement ; le motif est obligatoire. La vente à 0 F reste dans les ventes.
+         */
+        public bool $gift = false,
     ) {}
 }

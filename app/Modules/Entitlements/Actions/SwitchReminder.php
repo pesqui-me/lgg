@@ -28,7 +28,7 @@ final readonly class SwitchReminder
     public function handle(int $branchId, string $row, string $who, bool $on, ?int $by = null): void
     {
         if (! in_array($row, ReminderGrid::rows(), true) || ! in_array($who, ReminderGrid::WHO, true)
-            || ($who === 'client' && $row === ReminderGrid::PAUSE_REQUESTED)) {
+            || ($who === 'client' && ReminderGrid::teamOnly($row))) {
             throw EntitlementRefused::because('reminder_cell');
         }
 
@@ -37,6 +37,9 @@ final readonly class SwitchReminder
 
             return;
         }
-        $this->switches->set(ReminderGrid::ruleCode($row), $branchId, $who, $on, $by);
+        // « Direction » : le propriétaire et les directeurs, ensemble.
+        foreach ($who === 'director' ? ReminderGrid::DIRECTION : [$who] as $role) {
+            $this->switches->set(ReminderGrid::ruleCode($row), $branchId, $role, $on, $by);
+        }
     }
 }

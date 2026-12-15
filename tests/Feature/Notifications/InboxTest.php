@@ -68,6 +68,18 @@ it('affiche la page des notifications et filtre ce qui reste à traiter', functi
         ->assertViewHas('items', fn ($items): bool => $items->total() === 2);
 });
 
+it('ne montre qu\'un seul « À traiter », et plus rien une fois l\'action faite', function (): void {
+    event(new DemoNotifiableEvent($this->branchA, actionKey: 'expense:1'));
+    $label = e(__('notifications::notifications.inbox.open_action'));
+
+    $html = Livewire::actingAs($this->manager)->test(Inbox::class)->html();
+    expect(substr_count($html, $label))->toBe(2); // l'onglet « À traiter (1) » et un seul badge
+
+    StaffNotification::query()->where('action_key', 'expense:1')->update(['resolved_at' => now()]);
+    $html = Livewire::actingAs($this->manager)->test(Inbox::class)->html();
+    expect(substr_count($html, $label))->toBe(1); // l'onglet seul
+});
+
 it('marque une seule notification comme lue, jamais celle d\'un autre', function (): void {
     event(new DemoNotifiableEvent($this->branchA));
     $mine = StaffNotification::query()->where('staff_id', $this->manager->id)->where('rule_code', 'demo.expense.manager')->sole();

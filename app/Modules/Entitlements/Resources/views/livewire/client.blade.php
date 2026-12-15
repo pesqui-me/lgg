@@ -67,6 +67,19 @@
     @if ($error !== '')
         <div class="px-4 pt-4 sm:px-5"><x-ui.alert tone="danger">{{ $error }}</x-ui.alert></div>
     @endif
+    @if ($done !== '')
+        {{-- Jours offerts : la nouvelle fin, et le message prêt pour prévenir le client. --}}
+        <div role="status" class="mx-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm border border-success bg-success-soft px-3 py-2.5 sm:mx-5">
+            <x-ui.icon name="gift" :size="18" class="shrink-0 text-success" />
+            <p class="min-w-0 flex-1 text-sm font-bold">{{ $done }}</p>
+            <div class="flex flex-wrap gap-2">
+                @if ($doneLink !== null)
+                    <a href="{{ $doneLink }}" target="_blank" rel="noopener" class="ng-press inline-flex min-h-9 items-center gap-1.5 rounded-sm bg-ink px-3 py-1 text-sm font-bold text-ink-inverse"><x-ui.icon name="message-circle" :size="15" />{{ __('entitlements::entitlements.gift.tell') }}</a>
+                @endif
+                <button type="button" wire:click="dismissDone" class="ng-press inline-flex min-h-9 items-center rounded-sm border border-line-control bg-surface px-3 py-1 text-sm font-bold hover:border-ink">{{ __('entitlements::entitlements.requests.ok') }}</button>
+            </div>
+        </div>
+    @endif
 
     @if ($frise === null)
         <p class="px-4 py-5 text-ink-muted sm:px-5">{{ $entitlements->isEmpty() ? __('entitlements::entitlements.panel.none') : __('entitlements::entitlements.panel.none_current') }}</p>
@@ -170,6 +183,9 @@
                         @if ($e->countsSessions())
                             · {{ trans_choice('entitlements::entitlements.panel.sessions', (int) $e->sessionsBought(), ['count' => (int) $e->sessionsBought()]) }}
                         @endif
+                        @if ($e->giftedDays() > 0)
+                            · {{ trans_choice('entitlements::entitlements.gift.included', $e->giftedDays(), ['count' => $e->giftedDays()]) }}
+                        @endif
                     </p>
                     <p class="mt-0.5 text-sm">
                         @if ($e->cancelled_at)
@@ -197,7 +213,7 @@
                     @endif
                 </div>
 
-                @if ($mine && $live && ($canPause || $canCancel))
+                @if ($mine && $live && ($canPause || $canCancel || $canGift))
                     <div class="flex flex-wrap gap-2">
                         @if ($canPause && $status === $S::Scheduled)
                             <button type="button" wire:click="startToday('{{ $e->public_id }}')" class="{{ $btn }}"><x-ui.icon name="play" :size="15" />{{ __('entitlements::entitlements.actions.start_today') }}</button>
@@ -208,6 +224,9 @@
                             @else
                                 <button type="button" wire:click="open('{{ $e->public_id }}', 'pause')" class="{{ $btn }}"><x-ui.icon name="pause" :size="15" />{{ __('entitlements::entitlements.actions.pause') }}</button>
                             @endif
+                        @endif
+                        @if ($canGift && $e->kind === \App\Modules\Catalog\Enums\OfferKind::Membership && $ends !== null)
+                            <button type="button" wire:click="open('{{ $e->public_id }}', 'gift')" class="{{ $btn }}"><x-ui.icon name="gift" :size="15" />{{ __('entitlements::entitlements.gift.action') }}</button>
                         @endif
                         @if ($canCancel)
                             <button type="button" wire:click="open('{{ $e->public_id }}', 'cancel')" class="{{ $btn }} text-danger hover:border-danger"><x-ui.icon name="circle-x" :size="15" />{{ __('entitlements::entitlements.actions.cancel') }}</button>
@@ -445,32 +464,7 @@
         </div>
     @endif
 
-    @if ($canGrant)
-        <form wire:submit="grant" class="grid grid-cols-1 gap-3 border-t border-line px-4 py-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:px-5">
-            @if ($currentBranch === null)
-                <div class="grid gap-1.5 sm:col-span-3">
-                    <label for="f-ent-branch" class="text-[13px] font-semibold tracking-wide">{{ __('entitlements::entitlements.grant.branch') }}</label>
-                    <select id="f-ent-branch" wire:model.live="branchId" class="h-11 rounded-sm border border-line-control bg-surface px-3 text-base">
-                        <option value="">—</option>
-                        @foreach ($branches as $id => $name)
-                            <option value="{{ $id }}">{{ $name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            @endif
-            <div class="grid min-w-0 gap-1.5">
-                <label for="f-ent-offer" class="text-[13px] font-semibold tracking-wide">{{ __('entitlements::entitlements.grant.offer') }}</label>
-                <select id="f-ent-offer" wire:model="offer" class="h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-base">
-                    <option value="">—</option>
-                    @foreach ($offers as $o)
-                        <option value="{{ $o->publicId }}">{{ $o->name }} · {{ $o->price->format($locale) }}</option>
-                    @endforeach
-                </select>
-                @error('offer') <p class="text-sm text-danger">{{ $message }}</p> @enderror
-            </div>
-            <x-ui.input name="startsOn" type="date" wire:model="startsOn" :label="__('entitlements::entitlements.grant.starts_on')" />
-            <x-ui.button type="submit" variant="secondary">{{ __('entitlements::entitlements.grant.action') }}</x-ui.button>
-            <p class="text-sm text-ink-muted sm:col-span-3">{{ __('entitlements::entitlements.grant.hint') }}</p>
-        </form>
+    @if ($giftDrawer)
+        @include('entitlements::livewire.client-gift-drawer', ['g' => $giftDrawer])
     @endif
 </section>

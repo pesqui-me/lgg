@@ -150,6 +150,12 @@ return [
             'presale_short' => 'Prévente : commence le :date',
             'covered' => 'Déjà payé jusqu\'au :date (:offer)',
         ],
+        'gift' => 'Offrir (vente à 0 F)',
+        'gift_reason' => 'Pourquoi c\'est offert (obligatoire)',
+        'gift_hint' => 'Réservé à la direction. La vente à 0 F reste dans les ventes, avec ce motif ; rien n\'est encaissé.',
+        'gift_line' => 'Offert',
+        'gift_save' => 'Enregistrer · offert',
+        'gift_done' => 'Offert : rien encaissé',
     ],
     'units' => [
         'day' => ':count jour|:count jours',
@@ -199,6 +205,7 @@ return [
         'reason_required' => 'Indiquez un motif (au moins 5 caractères).',
         'amount_unreadable' => 'Un montant est illisible.',
         'start_in_past' => 'Le début ne peut pas être avant aujourd\'hui.',
+        'gift_reason_required' => 'Indiquez pourquoi c\'est offert.',
     ],
     'home' => [
         'figure_cashed' => 'Encaissé',

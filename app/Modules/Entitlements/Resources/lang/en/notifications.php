@@ -35,5 +35,25 @@ return [
             'title' => 'Pass almost used: :count client(s)',
             'body' => ':clients. See Follow-ups.',
         ],
+        'days_gifted' => [
+            'label' => 'Days given by the manager',
+            'title' => 'Free days: :client',
+            'body' => ':days d on :offer · :reason · by :by.',
+        ],
+        'gift_requested' => [
+            'label' => 'Free days asked of management',
+            'title' => 'Free days to decide: :client',
+            'body' => ':days d on :offer · :reason · asked by :by. Give or refuse on the client page.',
+        ],
+        'gift_accepted' => [
+            'label' => 'Free days given by management',
+            'title' => 'Free days given: :client',
+            'body' => 'Management gives :days d on :offer. You can tell the client.',
+        ],
+        'gift_refused' => [
+            'label' => 'Free days refused by management',
+            'title' => 'Free days refused: :client',
+            'body' => 'Management does not give the :days d asked on :offer. Their note is in the client\'s history.',
+        ],
     ],
 ];

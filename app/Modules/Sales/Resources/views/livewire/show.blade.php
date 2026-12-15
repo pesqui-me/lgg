@@ -35,7 +35,7 @@
         </ul>
         <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line px-4 py-3 text-[15px] sm:px-6">
             @if ($sale->discount_minor > 0)
-                <dt class="text-ink-muted">{{ __('sales::sales.desk.discount') }} <span class="text-sm">({{ $sale->discount_reason }})</span></dt><dd class="text-right tabular-nums">− {{ $sale->discount()->format($locale) }}</dd>
+                <dt class="text-ink-muted">{{ $sale->total_minor === 0 ? __('sales::sales.desk.gift_line') : __('sales::sales.desk.discount') }} <span class="text-sm">({{ $sale->discount_reason }})</span></dt><dd class="text-right tabular-nums">− {{ $sale->discount()->format($locale) }}</dd>
             @endif
             <dt class="font-bold">{{ __('sales::sales.desk.total') }}</dt><dd class="text-right font-bold tabular-nums">{{ $sale->total()->format($locale) }}</dd>
         </dl>

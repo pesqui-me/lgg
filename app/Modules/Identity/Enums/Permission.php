@@ -39,8 +39,12 @@ enum Permission: string
     /** Lire les notes « pour les coachs » (blessure, programme) : coachs, gérant, direction. */
     case ClientsCoachNotes = 'clients.coach_notes';
     case EntitlementsView = 'entitlements.view';
-    case EntitlementsGrant = 'entitlements.grant';
+    /** Offrir des jours sur un abonnement, dans la limite du mois fixée par la direction : le gérant. */
+    case EntitlementsGift = 'entitlements.gift';
+    /** Offrir des jours sans limite et décider des demandes du gérant : direction seule. */
+    case EntitlementsGiftAny = 'entitlements.gift_any';
     case EntitlementsPause = 'entitlements.pause';
+    /** Annuler un abonnement (sans toucher à l'argent) : direction seule. */
     case EntitlementsCancel = 'entitlements.cancel';
     /** Faire entrer un client (scan, « Entrée ») et annuler une entrée dans les 15 minutes. */
     case EntitlementsEnter = 'entitlements.enter';
@@ -56,6 +60,8 @@ enum Permission: string
     case SalesSell = 'sales.sell';
     case SalesDiscount = 'sales.discount';
     case SalesRefund = 'sales.refund';
+    /** Offrir une formule en entier : une vente à 0 F (100 % de remise), direction seule. */
+    case SalesGive = 'sales.give';
 
     /**
      * Ce qu'un poste d'accueil partagé permet, quel que soit le rôle de la personne qui l'ouvre
@@ -71,7 +77,6 @@ enum Permission: string
             self::ClientsView,
             self::ClientsManage,
             self::EntitlementsView,
-            self::EntitlementsGrant,
             self::EntitlementsPause,
             self::EntitlementsEnter,
             self::EntitlementsFollowUp,

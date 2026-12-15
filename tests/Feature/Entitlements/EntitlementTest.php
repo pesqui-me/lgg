@@ -158,15 +158,12 @@ it('affiche les droits sur la fiche client et laisse l\'accueil mettre en pause,
     expect($e->load('pauses')->pauses)->toHaveCount(1);
 });
 
-it('laisse le gérant ajouter un droit depuis la fiche client', function (): void {
+it('ne crée plus de droit à la main depuis la fiche : un droit naît d\'une vente (à 0 F pour la direction)', function (): void {
     $manager = app(InviteStaff::class)->handle(new NewStaff('Gérant Démo', 'gerant@example.test', Role::Manager, $this->branch->id));
     app(BranchContext::class)->set($this->branch->id);
 
     Livewire::actingAs($manager)->test(ClientEntitlements::class, ['personId' => $this->person->id])
-        ->set('offer', $this->monthly->public_id)
-        ->set('startsOn', '2027-01-01')
-        ->call('grant')
-        ->assertSet('error', '')
-        ->assertSee('À venir');
-    expect(Entitlement::query()->count())->toBe(1);
+        ->assertDontSee('Ajouter le droit');
+    expect(method_exists(ClientEntitlements::class, 'grant'))->toBeFalse()
+        ->and(Entitlement::query()->count())->toBe(0);
 });

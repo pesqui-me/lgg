@@ -35,5 +35,25 @@ return [
             'title' => '次卡即将用完：:count 位客户',
             'body' => ':clients。请在“跟进”中查看。',
         ],
+        'days_gifted' => [
+            'label' => '店长赠送的天数',
+            'title' => '赠送天数：:client',
+            'body' => ':offer 赠送 :days 天 · :reason · 由 :by 操作。',
+        ],
+        'gift_requested' => [
+            'label' => '向管理层申请赠送天数',
+            'title' => '待决定的赠送天数：:client',
+            'body' => ':offer 赠送 :days 天 · :reason · 申请人 :by。请在客户页面批准或拒绝。',
+        ],
+        'gift_accepted' => [
+            'label' => '管理层批准的赠送天数',
+            'title' => '赠送天数已批准：:client',
+            'body' => '管理层为 :offer 赠送 :days 天。您可以通知客户。',
+        ],
+        'gift_refused' => [
+            'label' => '管理层拒绝的赠送天数',
+            'title' => '赠送天数被拒绝：:client',
+            'body' => '管理层未批准为 :offer 申请的 :days 天。留言见客户记录。',
+        ],
     ],
 ];

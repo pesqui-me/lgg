@@ -92,3 +92,18 @@ function offerOnSale(
 
     return $offer->durations()->firstOrFail();
 }
+
+/**
+ * Les morceaux apparaissent dans cet ordre dans le HTML (après un call() Livewire, lire $component->html()).
+ *
+ * @param  list<string>  $parts
+ */
+function seesInOrder(string $html, array $parts): void
+{
+    $at = 0;
+    foreach ($parts as $part) {
+        $found = mb_strpos($html, e($part), $at);
+        expect($found)->not->toBeFalse('« '.$part.' » manque après la position '.$at);
+        $at = (int) $found + mb_strlen(e($part));
+    }
+}

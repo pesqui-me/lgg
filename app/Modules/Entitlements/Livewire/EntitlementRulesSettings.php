@@ -22,8 +22,8 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Réglages › Abonnements (direction) : les règles de pause, de renouvellement en ligne et de
- * prévente de chaque succursale.
+ * Réglages › Abonnements (direction) : les règles de pause, de renouvellement en ligne, de
+ * prévente, ce que le gérant fait seul (jours offerts) et qui est prévenu, pour chaque succursale.
  * Chaque changement s'enregistre aussitôt ; l'accueil et le gérant les appliquent sans avoir à
  * les connaître (le tiroir « Mettre en pause » les montre déjà).
  */
@@ -152,6 +152,8 @@ final class EntitlementRulesSettings extends Component
             'pause' => $pause,
             'presale' => $branch instanceof BranchCard ? $rules->presaleDays($branch->id) : null,
             'renewOnline' => $branch instanceof BranchCard && $rules->renewOnline($branch->id),
+            'giftMax' => $branch instanceof BranchCard ? $rules->giftMax($branch->id) : 0,
+            'giftLimit' => BranchRules::GIFT_LIMIT,
             // Sans paiement en ligne actif, le bouton « Renouveler » ne s'affiche pas : on le dit.
             'paymentsOn' => $paymentsOn,
             // Qui est prévenu, et quand : aperçu des e-mails avec le lien de renouvellement s'il existe.
@@ -168,11 +170,17 @@ final class EntitlementRulesSettings extends Component
     private function change(string $field, ?int $value, int $delta, BranchRules $rules, UpdateEntitlementRules $update, Branches $branches, BranchContext $context): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
-        abort_unless(in_array($field, ['min', 'max', 'medicalMax', 'presale'], true), 404);
+        abort_unless(in_array($field, ['min', 'max', 'medicalMax', 'presale', 'gift'], true), 404);
         $branch = $this->branch((int) $this->branchId, $branches, $context);
         $pause = $rules->pause($branch->id);
         $presale = $rules->presaleDays($branch->id);
 
+        if ($field === 'gift') {
+            $gift = max(0, min(BranchRules::GIFT_LIMIT, ($value ?? $rules->giftMax($branch->id)) + $delta));
+            $this->save($branch, $pause, $presale, $update, giftMax: $gift);
+
+            return;
+        }
         if ($field === 'presale') {
             $presale = max(1, min(BranchRules::LIMIT, ($value ?? $presale) + $delta));
         } else {
@@ -186,11 +194,11 @@ final class EntitlementRulesSettings extends Component
         $this->save($branch, $pause, $presale, $update);
     }
 
-    private function save(BranchCard $branch, PauseRules $pause, int $presale, UpdateEntitlementRules $update, ?bool $renewOnline = null): void
+    private function save(BranchCard $branch, PauseRules $pause, int $presale, UpdateEntitlementRules $update, ?bool $renewOnline = null, ?int $giftMax = null): void
     {
         $this->reset('notice', 'error');
         try {
-            $update->handle($branch->id, $pause, $presale, $this->actorId(), $renewOnline);
+            $update->handle($branch->id, $pause, $presale, $this->actorId(), $renewOnline, $giftMax);
         } catch (EntitlementRefused $e) {
             $this->error = $e->getMessage();
 

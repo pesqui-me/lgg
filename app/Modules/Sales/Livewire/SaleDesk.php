@@ -100,6 +100,9 @@ final class SaleDesk extends Component
     /** L'accueil ne compte pas les frais d'inscription (client déjà inscrit dans l'ancien système). */
     public bool $skipFee = false;
 
+    /** Offert en entier (direction) : vente à 0 F, avec un motif, sans paiement. */
+    public bool $gift = false;
+
     /** La vente enregistrée : le ticket passe en « Encaissé ». */
     public string $sold = '';
 
@@ -147,6 +150,18 @@ final class SaleDesk extends Component
     {
         abort_unless(Gate::allows('sales.discount'), 403);
         $this->skipFee = ! $this->skipFee;
+    }
+
+    /**
+     * « Offrir » : la direction donne la formule en entier, vente à 0 F (remplace l'ancien droit
+     * ajouté sans vente). Le motif est demandé ; la vente reste dans les ventes.
+     */
+    public function toggleGift(): void
+    {
+        abort_unless(Gate::allows('sales.give'), 403);
+        $this->gift = ! $this->gift;
+        $this->discountPercent = '';
+        $this->error = '';
     }
 
     /** Une tuile : ses durées s'ouvrent ; une offre à durée unique va directement au ticket. */
@@ -334,6 +349,7 @@ final class SaleDesk extends Component
         if ((trim($this->discountPercent) !== '' || $this->skipFee) && ! Gate::allows('sales.discount')) {
             abort(403);
         }
+        abort_if($this->gift && ! Gate::allows('sales.give'), 403);
         $this->error = '';
         $branchId = $context->id();
         if ($branchId === null || $this->sold !== '') {
@@ -370,7 +386,7 @@ final class SaleDesk extends Component
             }
             $currency = $totals['currency'];
             $payments = [];
-            foreach ($this->payments as $i => $payment) {
+            foreach ($this->gift ? [] : $this->payments as $i => $payment) {
                 $amount = trim($payment['amount']);
                 // Un seul moyen de paiement : sans montant saisi, il couvre tout le ticket.
                 if ($amount === '' && ! $this->splitPay && $i === 0) {
@@ -398,6 +414,7 @@ final class SaleDesk extends Component
                 $this->note,
                 $this->promoCode !== '' ? $this->promoCode : null,
                 $this->skipFee && $totals['fee'] !== null,
+                $this->gift,
             ), is_int($id) ? $id : null);
         } catch (SaleRefused $e) {
             $this->error = $e->getMessage();
@@ -415,7 +432,7 @@ final class SaleDesk extends Component
     /** Ticket suivant : on garde la succursale, on repart de zéro. */
     public function newSale(BranchContext $context, BranchClock $clock): void
     {
-        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee');
+        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift');
         $this->lines = [self::line('', $clock->today($context->id()))];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
@@ -455,6 +472,7 @@ final class SaleDesk extends Component
             'methods' => PaymentMethod::desk(),
             'totals' => $this->totals($offers, $context, $settings, $quotes),
             'canDiscount' => Gate::allows('sales.discount'),
+            'canGive' => Gate::allows('sales.give'),
             'sale' => $sale,
             'saleRef' => $sale !== null ? $sale->reference($codes->code($sale->branch_id)) : '',
             'locale' => $locale,
@@ -647,14 +665,15 @@ final class SaleDesk extends Component
             }
         }
         $max = (int) $settings->get('sales.max_discount_percent', $branchId);
-        $percent = (int) preg_replace('/\D/', '', $this->discountPercent);
-        $tooHigh = $percent > $max;
+        // Offert (direction) : toute la formule, hors plafond de l'accueil.
+        $percent = $this->gift ? 100 : (int) preg_replace('/\D/', '', $this->discountPercent);
+        $tooHigh = ! $this->gift && $percent > $max;
         // La remise se calcule sur les offres ; au-delà du plafond, la vente sera refusée.
         $discount = $percent > 0 ? min($subtotal, Money::of($subtotal, $currency)->percentage(min($percent, 100) * 100)->amountMinor) : 0;
         // Un nouveau client qui prend un abonnement ou un carnet paie les frais d'inscription, à part.
         $standing = $picked !== [] ? $this->standing(app(BranchClock::class)->today($branchId)) : null;
         $fee = $standing !== null && $standing->isNew ? $offers->registrationFee($branchId, $picked, app()->getLocale()) : null;
-        $feeDue = $fee !== null && ! $this->skipFee ? $fee->due()->amountMinor : 0;
+        $feeDue = $fee !== null && ! $this->skipFee && ! $this->gift ? $fee->due()->amountMinor : 0;
         $subtotal += $feeDue;
         $total = max(0, $subtotal - $discount);
         $paid = $this->splitPay || trim($this->payments[0]['amount'] ?? '') !== '' ? $this->paidMinor($currency) : $total;

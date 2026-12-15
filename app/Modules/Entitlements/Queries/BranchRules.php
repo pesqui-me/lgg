@@ -10,7 +10,8 @@ use App\Modules\Organization\Contracts\Settings;
 
 /**
  * Les règles des abonnements d'une succursale, fixées par la direction (Réglages › Abonnements) :
- * pauses (dont les demandes depuis le téléphone), renouvellement en ligne et préventes.
+ * pauses (dont les demandes depuis le téléphone), renouvellement en ligne, préventes et jours
+ * que le gérant offre seul.
  */
 final readonly class BranchRules
 {
@@ -33,8 +34,14 @@ final readonly class BranchRules
     /** Une prévente commence au plus tard dans tant de jours (sauf « à la suite »). */
     public const string PRESALE = 'entitlements.presale_max_days';
 
+    /** Jours qu'un gérant offre seul, par client et par mois civil ; au-delà, la direction décide. */
+    public const string GIFT_MAX = 'entitlements.gift_max_days';
+
     /** Bornes communes de toutes ces durées, en jours. */
     public const int LIMIT = 365;
+
+    /** Au plus, ce que la direction peut laisser offrir au gérant seul, par mois. */
+    public const int GIFT_LIMIT = 30;
 
     public function __construct(private Settings $settings) {}
 
@@ -80,5 +87,11 @@ final readonly class BranchRules
     public function presaleDays(int $branchId): int
     {
         return max(1, (int) $this->settings->get(self::PRESALE, $branchId));
+    }
+
+    /** Jours qu'un gérant offre seul à un client dans le mois (0 = tout passe par la direction). */
+    public function giftMax(int $branchId): int
+    {
+        return max(0, min(self::GIFT_LIMIT, (int) $this->settings->get(self::GIFT_MAX, $branchId)));
     }
 }

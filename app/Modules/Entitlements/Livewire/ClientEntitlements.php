@@ -4,28 +4,32 @@ declare(strict_types=1);
 
 namespace App\Modules\Entitlements\Livewire;
 
-use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Actions\BranchToday;
 use App\Modules\Entitlements\Actions\CancelEntitlement;
-use App\Modules\Entitlements\Actions\GrantEntitlement;
+use App\Modules\Entitlements\Actions\GiftDays;
 use App\Modules\Entitlements\Actions\PauseEntitlement;
+use App\Modules\Entitlements\Actions\RequestGiftDays;
 use App\Modules\Entitlements\Actions\ResumeEntitlement;
 use App\Modules\Entitlements\Actions\StartEntitlementToday;
-use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
+use App\Modules\Entitlements\Enums\GiftReason;
 use App\Modules\Entitlements\Enums\PauseReason;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
+use App\Modules\Entitlements\Models\EntitlementGift;
 use App\Modules\Entitlements\Queries\BranchRules;
 use App\Modules\Entitlements\Queries\ClientTimeline;
+use App\Modules\Entitlements\Queries\GiftAllowance;
 use App\Modules\Entitlements\Queries\PausePreview;
 use App\Modules\Organization\Contracts\Branches;
+use App\Modules\Organization\Contracts\Branding;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\ClientEntries;
 use App\Support\Clients\EntrySource;
+use App\Support\I18n\Translate;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Contracts\View\View;
@@ -38,20 +42,15 @@ use Livewire\Component;
 /**
  * Panneau « Abonnements » de la fiche client : la frise (avant, en cours, en pause, déjà payé,
  * venues), le détail de l'abonnement choisi et ses gestes (pause, reprise, commencer aujourd'hui,
- * annulation), les carnets et leurs séances, puis l'historique. Le bouton « Entrée » note une
- * venue sans carte, comme un scan. Les gestes ne portent que sur les droits de la succursale
- * choisie (scope de succursale).
+ * jours offerts, annulation), les carnets et leurs séances, puis l'historique. Le bouton
+ * « Entrée » note une venue sans carte, comme un scan. Les gestes ne portent que sur les droits
+ * de la succursale choisie (scope de succursale). Un abonnement offert en entier passe par la
+ * caisse (vente à 0 F, direction) : il n'y a plus de droit sans vente.
  */
 final class ClientEntitlements extends Component
 {
     #[Locked]
     public int $personId;
-
-    public string $offer = '';
-
-    public string $branchId = '';
-
-    public string $startsOn = '';
 
     /** L'abonnement ou le carnet montré sous la frise ; vide = celui en cours. */
     public string $selected = '';
@@ -72,37 +71,35 @@ final class ClientEntitlements extends Component
 
     public string $reason = '';
 
+    /** Tiroir « Offrir des jours » : combien, pourquoi, et une précision (obligatoire pour « Autre »). */
+    public string $giftDays = '3';
+
+    public string $giftWhy = 'breakdown';
+
+    public string $giftDetail = '';
+
+    /** Après des jours offerts : la phrase à montrer, et le lien WhatsApp pour prévenir le client. */
+    #[Locked]
+    public string $done = '';
+
+    #[Locked]
+    public ?string $doneLink = null;
+
     public string $error = '';
 
     /** L'entrée que le bouton « Entrée » vient de noter, pour l'annuler dans les 15 minutes. */
     public ?string $lastEntry = null;
 
-    public function mount(int $personId, BranchContext $context, Clients $clients): void
+    public function mount(int $personId): void
     {
         abort_unless(Gate::allows('entitlements.view'), 403);
         $this->personId = $personId;
-        // Hors succursale choisie, on propose la succursale d'inscription du client.
-        $this->branchId = (string) ($context->id() ?? $clients->findById($personId)->homeBranchId ?? '');
-        $this->startsOn = CarbonImmutable::now()->toDateString();
     }
 
-    /** Une pause demandée depuis le téléphone vient d'être acceptée (ou refusée) en tête de fiche. */
+    /** Une pause demandée depuis le téléphone (ou des jours demandés à la direction) a sa réponse. */
     #[On('pause-request-answered')]
+    #[On('gift-request-answered')]
     public function refreshAfterRequest(): void {}
-
-    public function grant(GrantEntitlement $grant): void
-    {
-        abort_unless(Gate::allows('entitlements.grant'), 403);
-        $this->validate([
-            'offer' => ['required', 'string'],
-            'branchId' => ['required', 'integer'],
-            'startsOn' => ['required', 'date'],
-        ]);
-        $this->attempt(fn () => $grant->handle(new GrantInput($this->personId, $this->offer, (int) $this->branchId, CarbonImmutable::parse($this->startsOn)), $this->actorId()));
-        if ($this->error === '') {
-            $this->offer = '';
-        }
-    }
 
     public function open(string $publicId, string $action, BranchToday $today, BranchRules $rules): void
     {
@@ -119,6 +116,11 @@ final class ClientEntitlements extends Component
         $this->pauseWhy = PauseReason::Travel->value;
         $lengths = $rules->pause($entitlement->branch_id)->lengths();
         $this->pauseDays = (string) (in_array(14, $lengths, true) ? 14 : $lengths[0]);
+        $this->giftDays = '3';
+        $this->giftWhy = GiftReason::Breakdown->value;
+        $this->giftDetail = '';
+        $this->done = '';
+        $this->doneLink = null;
     }
 
     public function select(string $publicId): void
@@ -224,6 +226,51 @@ final class ClientEntitlements extends Component
         $this->attempt(fn () => $resume->handle($entitlement, $this->actorId()));
     }
 
+    /**
+     * « Offrir des jours » : dans la limite du mois pour le gérant, sans limite pour la direction.
+     * Ensuite, la nouvelle fin s'affiche avec le message WhatsApp prêt pour prévenir le client.
+     */
+    public function gift(GiftDays $gift, Clients $clients, Branding $branding): void
+    {
+        abort_unless(Gate::allows('entitlements.gift'), 403);
+        $this->validateGift();
+        $right = $this->find((string) $this->openId);
+        $days = (int) $this->giftDays;
+        $this->attempt(fn () => $gift->handle($right, $days, GiftReason::from($this->giftWhy), $this->giftDetail, $this->actorId(), Gate::allows('entitlements.gift_any')));
+        if ($this->error !== '') {
+            return;
+        }
+        $right->refresh();
+        $end = $right->endsOn();
+        $day = fn (CarbonImmutable $d): string => $d->settings(['locale' => app()->getLocale()])->isoFormat('ddd D MMM');
+        // À l'écran, la date ne se coupe pas en fin de ligne ; dans le message WhatsApp, espaces simples.
+        $this->done = self::oneDot(trans_choice('entitlements::entitlements.gift.done', $days, ['count' => $days, 'offer' => $right->offer_name, 'date' => $end === null ? '' : str_replace(' ', "\u{00A0}", $day($end))]));
+        $first = $clients->findById($this->personId)->firstName ?? '';
+        $this->doneLink = $end === null ? null : $clients->whatsApp($this->personId, self::oneDot(trans_choice('entitlements::entitlements.gift.wa', $days, [
+            'count' => $days, 'name' => $first, 'offer' => $right->offer_name, 'date' => $day($end), 'club' => $branding->current()->name,
+        ])));
+    }
+
+    /** Au-delà de la limite du mois : la demande part à la direction, rien ne bouge encore. */
+    public function askDirection(RequestGiftDays $request): void
+    {
+        abort_unless(Gate::allows('entitlements.gift'), 403);
+        $this->validateGift();
+        $right = $this->find((string) $this->openId);
+        $by = $this->actorId();
+        abort_if($by === null, 403);
+        $this->attempt(fn () => $request->handle($right, (int) $this->giftDays, GiftReason::from($this->giftWhy), $this->giftDetail, $by));
+        if ($this->error === '') {
+            $this->dispatch('gift-requested');
+        }
+    }
+
+    public function dismissDone(): void
+    {
+        $this->done = '';
+        $this->doneLink = null;
+    }
+
     public function cancel(CancelEntitlement $cancel): void
     {
         abort_unless(Gate::allows('entitlements.cancel'), 403);
@@ -232,14 +279,13 @@ final class ClientEntitlements extends Component
         $this->attempt(fn () => $cancel->handle($entitlement, $this->reason, $this->actorId()));
     }
 
-    public function render(Branches $branches, Offers $offers, BranchContext $context, ClientTimeline $timeline, StartEntitlementToday $start, ClientEntries $entries, BranchRules $rules, PauseEntitlement $pause, PausePreview $preview, Clients $clients): View
+    public function render(Branches $branches, BranchContext $context, ClientTimeline $timeline, StartEntitlementToday $start, ClientEntries $entries, BranchRules $rules, PauseEntitlement $pause, PausePreview $preview, Clients $clients, GiftDays $gift, GiftAllowance $allowance): View
     {
         $list = Entitlement::withSessionsUsed(Entitlement::query()->withoutGlobalScope('branch'))
-            ->with(['pauses', 'entries' => fn ($q) => $q->orderByDesc('entered_at')->orderByDesc('id')])
+            ->with(['pauses', 'gifts', 'entries' => fn ($q) => $q->orderByDesc('entered_at')->orderByDesc('id')])
             ->where('person_id', $this->personId)
             ->orderByDesc('starts_on')->orderByDesc('id')
             ->get();
-        $branchId = $this->branchId === '' ? null : (int) $this->branchId;
         $today = app(BranchToday::class);
         $todayFor = fn (int $id): CarbonImmutable => $today->handle($id);
         $zones = [];
@@ -270,9 +316,8 @@ final class ClientEntitlements extends Component
             'lostIfStart' => $chosen !== null && $this->openAction === 'start' && $this->openId === $chosen->public_id ? $start->lostDays($chosen) : 0,
             'todayFor' => $todayFor,
             'branches' => $branches->names(),
-            'offers' => $branchId !== null ? $offers->forBranch($branchId, app()->getLocale()) : [],
             'currentBranch' => $context->id(),
-            'canGrant' => Gate::allows('entitlements.grant'),
+            'canGift' => Gate::allows('entitlements.gift'),
             'canPause' => Gate::allows('entitlements.pause'),
             'canCancel' => Gate::allows('entitlements.cancel'),
             'locale' => app()->getLocale(),
@@ -286,8 +331,63 @@ final class ClientEntitlements extends Component
             'local' => $local,
             'zone' => $here === null ? (string) config('app.timezone') : ($branches->timezone($here) ?? (string) config('app.timezone')),
             'drawer' => $this->drawer($list, $todayFor, $today, $rules, $pause, $preview, $clients),
+            'giftDrawer' => $this->giftDrawer($list, $todayFor, $gift, $allowance, $preview),
             'reasons' => PauseReason::cases(),
+            'giftReasons' => GiftReason::cases(),
         ]);
+    }
+
+    /**
+     * Le tiroir « Offrir des jours » : la limite du mois (ce qui est déjà offert), ce que les jours
+     * changeraient, ou pourquoi c'est impossible. Au-delà de la limite, le gérant demande à la
+     * direction ; la direction n'a pas de limite.
+     *
+     * @param  Collection<int, Entitlement>  $list
+     * @param  callable(int): CarbonImmutable  $todayFor
+     * @return array<string, mixed>|null
+     */
+    private function giftDrawer(Collection $list, callable $todayFor, GiftDays $gift, GiftAllowance $allowance, PausePreview $preview): ?array
+    {
+        $right = $this->openAction === 'gift' ? $list->firstWhere('public_id', $this->openId) : null;
+        if (! $right instanceof Entitlement) {
+            return null;
+        }
+        $days = (int) $this->giftDays;
+        $unlimited = Gate::allows('entitlements.gift_any');
+        $refusal = $gift->rightRefusal($right, $days);
+        $room = $allowance->for($right);
+        $over = ! $unlimited && $refusal === null && $room['max'] < $room['given'] + $days;
+
+        return [
+            'right' => $right,
+            'days' => $days,
+            'room' => $room,
+            'unlimited' => $unlimited,
+            'over' => $over,
+            'refusal' => $refusal?->getMessage(),
+            'needsDetail' => $this->giftWhy === GiftReason::Other->value,
+            'preview' => $refusal !== null || $days < 1 ? null : $preview->for($list, $right, $todayFor($right->branch_id), $days, $todayFor),
+            'branch' => $this->branchName($right->branch_id),
+            'pending' => EntitlementGift::query()->withoutGlobalScope('branch')->pending()->where('person_id', $this->personId)->exists(),
+        ];
+    }
+
+    private function validateGift(): void
+    {
+        $this->validate([
+            'giftDays' => ['required', 'integer', 'min:1', 'max:'.GiftDays::MAX_DAYS],
+            'giftWhy' => ['required', 'in:'.implode(',', array_column(GiftReason::cases(), 'value'))],
+            'giftDetail' => [$this->giftWhy === GiftReason::Other->value ? 'required' : 'nullable', 'string', 'min:3', 'max:255'],
+        ], attributes: [
+            'giftDays' => Translate::text('entitlements::entitlements.gift.days'),
+            'giftDetail' => Translate::text('entitlements::entitlements.gift.detail'),
+        ]);
+    }
+
+    /** Une date abrégée en fin de phrase (« 4 janv. ») garde un seul point. */
+    private static function oneDot(string $text): string
+    {
+        return preg_replace('/(?<=\p{L})\.\./u', '.', $text) ?? $text;
     }
 
     /**

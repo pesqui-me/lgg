@@ -43,7 +43,7 @@
                     </tr>
                 @endforeach
                 @if ($sale->discount_minor > 0)
-                    <tr><td class="py-1 pr-2">{{ __('sales::sales.desk.discount') }}</td><td class="py-1 text-right tabular-nums">− {{ $sale->discount()->format($locale) }}</td></tr>
+                    <tr><td class="py-1 pr-2">{{ $sale->total_minor === 0 ? __('sales::sales.desk.gift_line') : __('sales::sales.desk.discount') }}</td><td class="py-1 text-right tabular-nums">− {{ $sale->discount()->format($locale) }}</td></tr>
                 @endif
                 <tr class="font-bold"><td class="py-2 pr-2">{{ __('sales::sales.desk.total') }}</td><td class="py-2 text-right tabular-nums">{{ $sale->total()->format($locale) }}</td></tr>
             </tbody>

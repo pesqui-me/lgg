@@ -6,6 +6,7 @@ namespace App\Modules\Entitlements\Journal;
 
 use App\Modules\Entitlements\Enums\ReminderStatus;
 use App\Modules\Entitlements\Models\EntitlementEvent;
+use App\Modules\Entitlements\Models\EntitlementGift;
 use App\Modules\Entitlements\Models\EntitlementReminder;
 use App\Modules\Entitlements\Models\RenewalResponse;
 use App\Support\Clients\JournalEntry;
@@ -15,7 +16,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * La vie de l'abonnement dans le journal de la fiche : accordé, mis en pause (ou pause demandée
- * depuis le téléphone, refusée, retirée), repris, annulé, et les réponses du client aux relances.
+ * depuis le téléphone, refusée, retirée), repris, jours offerts (ou demandés à la direction),
+ * annulé, et les réponses du client aux relances.
  */
 final readonly class EntitlementJournal implements JournalSource
 {
@@ -92,9 +94,42 @@ final readonly class EntitlementJournal implements JournalSource
             ))
             ->all();
 
-        $all = [...$events, ...array_values($answers), ...array_values($reminders)];
+        $all = [...$events, ...array_values($answers), ...array_values($reminders), ...$this->gifts($personId, $limit)];
         usort($all, fn (JournalEntry $a, JournalEntry $b): int => $b->at <=> $a->at);
 
         return array_slice($all, 0, $limit);
+    }
+
+    /**
+     * Les jours offerts, avec leur motif et leur précision : accordés, demandés à la direction,
+     * refusés (avec son mot) ou retirés.
+     *
+     * @return list<JournalEntry>
+     */
+    private function gifts(int $personId, int $limit): array
+    {
+        $lines = [];
+        $gifts = EntitlementGift::query()->withoutGlobalScope('branch')
+            ->with('entitlement')
+            ->where('person_id', $personId)
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+        foreach ($gifts as $gift) {
+            $replace = ['count' => $gift->days, 'offer' => $gift->entitlement->offer_name, 'reason' => $gift->reason->label()];
+            $say = fn (string $key): string => trans_choice('entitlements::entitlements.journal.'.$key, $gift->days, $replace);
+            if ($gift->requested_by !== null) {
+                $lines[] = new JournalEntry($gift->created_at, 'rights', 'send', $say('gift_requested'), $gift->requested_by, detail: $gift->detail);
+            }
+            if ($gift->granted_on !== null) {
+                $lines[] = new JournalEntry($gift->decided_at ?? $gift->created_at, 'rights', 'gift', $say('gifted'), $gift->decided_by, detail: $gift->requested_by === null ? $gift->detail : null);
+            } elseif ($gift->withdrawn_at !== null) {
+                $lines[] = new JournalEntry($gift->withdrawn_at, 'rights', 'undo-2', $say('gift_withdrawn'), null);
+            } elseif ($gift->decided_at !== null) {
+                $lines[] = new JournalEntry($gift->decided_at, 'rights', 'circle-x', $say('gift_refused'), $gift->decided_by, detail: $gift->refusal);
+            }
+        }
+
+        return $lines;
     }
 }

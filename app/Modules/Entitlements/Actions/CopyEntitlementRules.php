@@ -31,9 +31,10 @@ final readonly class CopyEntitlementRules
         $pause = $this->rules->pause($fromBranchId);
         $presale = $this->rules->presaleDays($fromBranchId);
         $renewOnline = $this->rules->renewOnline($fromBranchId);
+        $giftMax = $this->rules->giftMax($fromBranchId);
         foreach (array_unique($toBranchIds) as $branchId) {
             if ($branchId !== $fromBranchId) {
-                $this->update->handle($branchId, $pause, $presale, $by, $renewOnline);
+                $this->update->handle($branchId, $pause, $presale, $by, $renewOnline, $giftMax);
                 $this->copyGrid($fromBranchId, $branchId, $by);
             }
         }

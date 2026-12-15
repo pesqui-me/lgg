@@ -35,5 +35,25 @@ return [
             'title' => 'Karte fast aufgebraucht: :count Kunde(n)',
             'body' => ':clients. Siehe Nachfassen.',
         ],
+        'days_gifted' => [
+            'label' => 'Von der Leitung geschenkte Tage',
+            'title' => 'Geschenkte Tage: :client',
+            'body' => ':days T auf :offer · :reason · von :by.',
+        ],
+        'gift_requested' => [
+            'label' => 'Bei der Geschäftsleitung angefragte Tage',
+            'title' => 'Geschenkte Tage zu entscheiden: :client',
+            'body' => ':days T auf :offer · :reason · angefragt von :by. In der Kundenakte schenken oder ablehnen.',
+        ],
+        'gift_accepted' => [
+            'label' => 'Von der Geschäftsleitung geschenkte Tage',
+            'title' => 'Geschenkte Tage bewilligt: :client',
+            'body' => 'Die Geschäftsleitung schenkt :days T auf :offer. Sie können den Kunden informieren.',
+        ],
+        'gift_refused' => [
+            'label' => 'Von der Geschäftsleitung abgelehnte Tage',
+            'title' => 'Geschenkte Tage abgelehnt: :client',
+            'body' => 'Die Geschäftsleitung schenkt die angefragten :days T auf :offer nicht. Ihre Nachricht steht im Verlauf des Kunden.',
+        ],
     ],
 ];

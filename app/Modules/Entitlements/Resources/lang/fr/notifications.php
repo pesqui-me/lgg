@@ -35,5 +35,25 @@ return [
             'title' => 'Carnet presque fini : :count client(s)',
             'body' => ':clients. À voir dans Relances.',
         ],
+        'days_gifted' => [
+            'label' => 'Jours offerts par le gérant',
+            'title' => 'Jours offerts : :client',
+            'body' => ':days j sur :offer · :reason · par :by.',
+        ],
+        'gift_requested' => [
+            'label' => 'Jours offerts demandés à la direction',
+            'title' => 'Jours offerts à décider : :client',
+            'body' => ':days j sur :offer · :reason · demandé par :by. À accorder ou refuser sur sa fiche.',
+        ],
+        'gift_accepted' => [
+            'label' => 'Jours offerts accordés par la direction',
+            'title' => 'Jours offerts accordés : :client',
+            'body' => 'La direction offre :days j sur :offer. Vous pouvez prévenir le client.',
+        ],
+        'gift_refused' => [
+            'label' => 'Jours offerts refusés par la direction',
+            'title' => 'Jours offerts refusés : :client',
+            'body' => 'La direction ne donne pas les :days j demandés sur :offer. Son mot est dans l\'historique du client.',
+        ],
     ],
 ];

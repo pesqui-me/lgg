@@ -42,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, EntitlementPause> $pauses
  * @property-read Collection<int, EntitlementEntry> $entries
+ * @property-read Collection<int, EntitlementGift> $gifts
  */
 final class Entitlement extends Model
 {
@@ -87,6 +88,22 @@ final class Entitlement extends Model
     public function entries(): HasMany
     {
         return $this->hasMany(EntitlementEntry::class)->withoutGlobalScope('branch');
+    }
+
+    /**
+     * Les jours offerts (accordés, demandés, refusés) sur ce droit.
+     *
+     * @return HasMany<EntitlementGift, $this>
+     */
+    public function gifts(): HasMany
+    {
+        return $this->hasMany(EntitlementGift::class)->withoutGlobalScope('branch')->orderBy('id');
+    }
+
+    /** Jours offerts déjà ajoutés à la fin (ils sont dans base_ends_on). */
+    public function giftedDays(): int
+    {
+        return (int) $this->gifts->filter(fn (EntitlementGift $g): bool => $g->granted_on !== null)->sum('days');
     }
 
     /** Un carnet ou une séance : chaque entrée compte une séance. */

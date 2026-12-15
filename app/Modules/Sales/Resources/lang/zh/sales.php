@@ -150,6 +150,12 @@ return [
             'presale_short' => '预售：:date 开始',
             'covered' => '已付费至 :date（:offer）',
         ],
+        'gift' => '赠送（0 F 销售）',
+        'gift_reason' => '赠送原因（必填）',
+        'gift_hint' => '仅限管理层。0 F 销售会连同原因保留在销售记录中，不收取任何费用。',
+        'gift_line' => '赠送',
+        'gift_save' => '保存 · 赠送',
+        'gift_done' => '已赠送：未收款',
     ],
     'units' => [
         'day' => ':count 天',
@@ -199,6 +205,7 @@ return [
         'reason_required' => '请填写原因（至少 5 个字符）。',
         'amount_unreadable' => '有金额无法识别。',
         'start_in_past' => '开始日期不能早于今天。',
+        'gift_reason_required' => '请填写赠送原因。',
     ],
     'home' => [
         'figure_cashed' => '收款',
