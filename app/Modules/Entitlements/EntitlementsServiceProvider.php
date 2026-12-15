@@ -14,10 +14,12 @@ use App\Modules\Entitlements\Journal\EntryJournal;
 use App\Modules\Entitlements\Listeners\ForgetPauseReasonsOnErase;
 use App\Modules\Entitlements\Listeners\MoveEntitlementsOnMerge;
 use App\Modules\Entitlements\Livewire\ClientEntitlements;
+use App\Modules\Entitlements\Livewire\EntitlementRulesSettings;
 use App\Modules\Entitlements\Livewire\HomeEntries;
 use App\Modules\Entitlements\Livewire\HomeRenewals;
 use App\Modules\Entitlements\Livewire\Renewals;
 use App\Modules\Entitlements\Queries\AccessChecks;
+use App\Modules\Entitlements\Queries\BranchRules;
 use App\Modules\Entitlements\Queries\EntitlementClientSegments;
 use App\Modules\Entitlements\Queries\EntitlementClientStatuses;
 use App\Modules\Entitlements\Queries\EntitlementFigures;
@@ -41,6 +43,9 @@ use App\Support\Home\HomeColumn;
 use App\Support\Home\HomeKind;
 use App\Support\Home\HomePanel;
 use App\Support\Home\HomeRegistry;
+use App\Support\Navigation\Navigation;
+use App\Support\Navigation\NavItem;
+use App\Support\Navigation\NavSection;
 use App\Support\Offers\OfferHolders;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -60,7 +65,7 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $this->app->bind(ClientEntries::class, EntitlementEntries::class);
     }
 
-    public function boot(SettingsRegistry $registry, ClientPanels $panels, ClientJournal $journal, ClientErasure $erasure, HomeRegistry $home, CommandRegistry $commands): void
+    public function boot(SettingsRegistry $registry, ClientPanels $panels, ClientJournal $journal, ClientErasure $erasure, HomeRegistry $home, CommandRegistry $commands, Navigation $navigation): void
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'entitlements');
@@ -85,11 +90,17 @@ final class EntitlementsServiceProvider extends ServiceProvider
             abilities: ['entitlements.view'], keywords: 'entitlements::entitlements.command.keywords', order: 30, suggested: true,
         ));
 
-        // Règles de pause, propres à chaque succursale si besoin.
-        $registry->declare(new SettingDefinition('entitlements.pause_min_days', SettingType::Integer, 7, SettingScope::Branch, 1, 365));
-        $registry->declare(new SettingDefinition('entitlements.pause_max_days', SettingType::Integer, 30, SettingScope::Branch, 0, 365));
+        Livewire::addComponent(name: 'entitlements.rules', class: EntitlementRulesSettings::class);
+        $navigation->add(new NavItem('entitlements-rules', 'entitlements::entitlements.rules.nav', 'settings.entitlements', 'calendar-clock', ['entitlements.manage_rules'], NavSection::Settings, 28, description: 'entitlements::entitlements.rules.nav_description'));
+
+        // Règles des abonnements, par succursale (Réglages › Abonnements, direction seule).
+        $registry->declare(new SettingDefinition(BranchRules::MIN, SettingType::Integer, 7, SettingScope::Branch, 1, BranchRules::LIMIT));
+        $registry->declare(new SettingDefinition(BranchRules::MAX, SettingType::Integer, 30, SettingScope::Branch, 1, BranchRules::LIMIT));
+        $registry->declare(new SettingDefinition(BranchRules::ONE_PER_MONTH, SettingType::Boolean, true, SettingScope::Branch));
+        $registry->declare(new SettingDefinition(BranchRules::MEDICAL, SettingType::Boolean, true, SettingScope::Branch));
+        $registry->declare(new SettingDefinition(BranchRules::MEDICAL_MAX, SettingType::Integer, 90, SettingScope::Branch, 1, BranchRules::LIMIT));
         // Préventes : un début choisi jusqu'à tant de jours ; au-delà, seul « à la suite » est possible.
-        $registry->declare(new SettingDefinition('entitlements.presale_max_days', SettingType::Integer, 30, SettingScope::Branch, 1, 365));
+        $registry->declare(new SettingDefinition(BranchRules::PRESALE, SettingType::Integer, 30, SettingScope::Branch, 1, BranchRules::LIMIT));
 
         Event::listen(ClientsMerged::class, MoveEntitlementsOnMerge::class);
         // Effacement d'un client : refusé tant qu'un abonnement court ; ses motifs de pause partent.

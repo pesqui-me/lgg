@@ -46,6 +46,10 @@ enum Permission: string
     case EntitlementsEnter = 'entitlements.enter';
     /** Rendre une séance après les 15 minutes, avec un motif. */
     case EntitlementsUndoEntry = 'entitlements.undo_entry';
+    /** Pause médicale au-delà des règles (certificat sur la fiche) : gérant et au-dessus. */
+    case EntitlementsPauseException = 'entitlements.pause_exception';
+    /** Règles des abonnements (pauses…) : direction seule. */
+    case EntitlementsManageRules = 'entitlements.manage_rules';
     case SalesView = 'sales.view';
     case SalesSell = 'sales.sell';
     case SalesDiscount = 'sales.discount';

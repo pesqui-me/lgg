@@ -10,10 +10,13 @@ use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Data\ConventionBadge;
 use App\Modules\Clients\Data\PreRegistrationCard;
+use App\Modules\Clients\Enums\DocumentKind;
+use App\Modules\Clients\Models\ClientDocument;
 use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Models\PreRegistration;
 use App\Modules\Clients\Support\ClientPhoto;
 use App\Modules\Clients\Support\Phone;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 
@@ -39,6 +42,17 @@ final class ClientDirectory implements Clients
         }
 
         return array_column($this->documents->warnings($personId), 'text');
+    }
+
+    public function medicalCertificate(int $personId, CarbonImmutable $on): ?CarbonImmutable
+    {
+        $document = ClientDocument::query()->where('person_id', $personId)
+            ->where('kind', DocumentKind::MedicalCertificate->value)
+            ->where(fn (Builder $q) => $q->whereNull('expires_on')->orWhereDate('expires_on', '>=', $on->toDateString()))
+            ->latest('created_at')->latest('id')
+            ->first();
+
+        return $document?->created_at;
     }
 
     public function lookalikes(?string $phone, ?string $email): array

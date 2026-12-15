@@ -247,7 +247,7 @@ it('montre la frise sur la fiche et laisse l\'accueil faire commencer une préve
         ->assertSee('Trimestriel · 3 mois, du 18 déc. 2026 au 17 mars 2027, déjà payé, à venir')
         ->assertSee(['3 jours restants, aujourd\'hui compris', 'ensuite Trimestriel · 3 mois, déjà payé'])
         ->call('open', $month->public_id, 'pause')
-        ->assertSee('Trimestriel · 3 mois, déjà payé, se décalera d\'autant.')
+        ->assertSee(['Ce qui change', "Reprise le mar.\u{00A0}29\u{00A0}déc.", "Mensuel · 1 mois finit le jeu.\u{00A0}31\u{00A0}déc. au lieu du 17\u{00A0}déc.", "Trimestriel · 3 mois, déjà payé, est décalé d'autant : 1\u{00A0}janv. → 31\u{00A0}mars"])
         ->call('select', $quarter->public_id)
         ->assertSee('Commence le ven. 18 déc., dans 3 jours')
         ->call('startToday', $quarter->public_id)

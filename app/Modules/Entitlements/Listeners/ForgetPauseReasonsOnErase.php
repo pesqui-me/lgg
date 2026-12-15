@@ -9,8 +9,8 @@ use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementPause;
 
 /**
- * Données d'un client effacées : les motifs de pause écrits à la main (« blessure au genou »…)
- * partent aussi. Les abonnements eux-mêmes restent, pour la comptabilité.
+ * Données d'un client effacées : les motifs de pause (« blessure au genou »…, la catégorie et
+ * l'exception médicale) partent aussi. Les abonnements eux-mêmes restent, pour la comptabilité.
  */
 final class ForgetPauseReasonsOnErase
 {
@@ -18,7 +18,7 @@ final class ForgetPauseReasonsOnErase
     {
         $ids = Entitlement::query()->withoutGlobalScope('branch')->where('person_id', $event->personId)->pluck('id');
         if ($ids->isNotEmpty()) {
-            EntitlementPause::query()->whereIn('entitlement_id', $ids)->update(['reason' => null]);
+            EntitlementPause::query()->whereIn('entitlement_id', $ids)->update(['reason' => null, 'reason_code' => null, 'medical' => false]);
         }
     }
 }

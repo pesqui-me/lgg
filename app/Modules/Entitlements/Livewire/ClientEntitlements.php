@@ -15,12 +15,14 @@ use App\Modules\Entitlements\Actions\ResumeEntitlement;
 use App\Modules\Entitlements\Actions\StartEntitlementToday;
 use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
+use App\Modules\Entitlements\Enums\PauseReason;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
+use App\Modules\Entitlements\Queries\BranchRules;
 use App\Modules\Entitlements\Queries\ClientTimeline;
+use App\Modules\Entitlements\Queries\PausePreview;
 use App\Modules\Organization\Contracts\Branches;
-use App\Modules\Organization\Contracts\Settings;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\ClientEntries;
 use App\Support\Clients\EntrySource;
@@ -58,7 +60,12 @@ final class ClientEntitlements extends Component
 
     public string $openAction = '';
 
+    /** Tiroir « Mettre en pause » : à partir de quand (today, tomorrow, date), motif, durée. */
+    public string $pauseFrom = 'today';
+
     public string $pauseStart = '';
+
+    public string $pauseWhy = 'travel';
 
     public string $pauseDays = '';
 
@@ -92,16 +99,21 @@ final class ClientEntitlements extends Component
         }
     }
 
-    public function open(string $publicId, string $action, BranchToday $today): void
+    public function open(string $publicId, string $action, BranchToday $today, BranchRules $rules): void
     {
         $this->resetErrorBag();
         $this->error = '';
         $this->openId = $publicId;
         $this->openAction = $action;
         $this->reason = '';
-        $this->pauseDays = '';
         $entitlement = $this->find($publicId);
-        $this->pauseStart = $today->handle($entitlement->branch_id)->toDateString();
+        $day = $today->handle($entitlement->branch_id);
+        // Un abonnement déjà payé, pas encore commencé : la pause part au plus tôt de son début.
+        $this->pauseFrom = $entitlement->starts_on->gt($day) ? 'date' : 'today';
+        $this->pauseStart = ($entitlement->starts_on->gt($day) ? $entitlement->starts_on : $day)->toDateString();
+        $this->pauseWhy = PauseReason::Travel->value;
+        $lengths = $rules->pause($entitlement->branch_id)->lengths();
+        $this->pauseDays = (string) (in_array(14, $lengths, true) ? 14 : $lengths[0]);
     }
 
     public function select(string $publicId): void
@@ -184,12 +196,20 @@ final class ClientEntitlements extends Component
         $this->openAction = '';
     }
 
-    public function pause(PauseEntitlement $pause): void
+    public function pause(PauseEntitlement $pause, BranchToday $today, BranchRules $rules, Clients $clients): void
     {
         abort_unless(Gate::allows('entitlements.pause'), 403);
-        $this->validate(['pauseStart' => ['required', 'date'], 'pauseDays' => ['required', 'integer', 'min:1', 'max:366']]);
+        $this->validate([
+            'pauseFrom' => ['required', 'in:today,tomorrow,date'],
+            'pauseStart' => ['required_if:pauseFrom,date', 'nullable', 'date'],
+            'pauseWhy' => ['required', 'in:'.implode(',', array_column(PauseReason::cases(), 'value'))],
+            'pauseDays' => ['required', 'integer', 'min:1', 'max:365'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
         $entitlement = $this->find((string) $this->openId);
-        $this->attempt(fn () => $pause->handle($entitlement, CarbonImmutable::parse($this->pauseStart), (int) $this->pauseDays, $this->reason, $this->actorId()));
+        $start = $this->pauseStartFor($entitlement, $today);
+        $medical = $this->medicalFor($entitlement, $start, $rules, $clients) !== null;
+        $this->attempt(fn () => $pause->handle($entitlement, $start, (int) $this->pauseDays, $this->reason, $this->actorId(), PauseReason::from($this->pauseWhy), $medical));
     }
 
     public function resume(string $publicId, ResumeEntitlement $resume): void
@@ -207,7 +227,7 @@ final class ClientEntitlements extends Component
         $this->attempt(fn () => $cancel->handle($entitlement, $this->reason, $this->actorId()));
     }
 
-    public function render(Branches $branches, Offers $offers, BranchContext $context, Settings $settings, ClientTimeline $timeline, StartEntitlementToday $start, ClientEntries $entries): View
+    public function render(Branches $branches, Offers $offers, BranchContext $context, ClientTimeline $timeline, StartEntitlementToday $start, ClientEntries $entries, BranchRules $rules, PauseEntitlement $pause, PausePreview $preview, Clients $clients): View
     {
         $list = Entitlement::withSessionsUsed(Entitlement::query()->withoutGlobalScope('branch'))
             ->with(['pauses', 'entries' => fn ($q) => $q->orderByDesc('entered_at')->orderByDesc('id')])
@@ -250,7 +270,6 @@ final class ClientEntitlements extends Component
             'canGrant' => Gate::allows('entitlements.grant'),
             'canPause' => Gate::allows('entitlements.pause'),
             'canCancel' => Gate::allows('entitlements.cancel'),
-            'pauseMax' => fn (int $id): int => (int) $settings->get('entitlements.pause_max_days', $id),
             'locale' => app()->getLocale(),
             'canEnter' => $canEnter,
             'enterable' => $canEnter && $list->contains(fn (Entitlement $e): bool => $e->cancelled_at === null
@@ -261,7 +280,52 @@ final class ClientEntitlements extends Component
             'last' => $this->lastEntry === null ? null : $entries->find($this->lastEntry),
             'local' => $local,
             'zone' => $here === null ? (string) config('app.timezone') : ($branches->timezone($here) ?? (string) config('app.timezone')),
+            'drawer' => $this->drawer($list, $todayFor, $today, $rules, $pause, $preview, $clients),
+            'reasons' => PauseReason::cases(),
         ]);
+    }
+
+    /**
+     * Le tiroir « Mettre en pause » : règles de la succursale, durées proposées, exception
+     * médicale, et ce que la pause changerait, ou pourquoi elle n'est pas possible.
+     *
+     * @param  Collection<int, Entitlement>  $list
+     * @param  callable(int): CarbonImmutable  $todayFor
+     * @return array<string, mixed>|null
+     */
+    private function drawer(Collection $list, callable $todayFor, BranchToday $today, BranchRules $rules, PauseEntitlement $pause, PausePreview $preview, Clients $clients): ?array
+    {
+        $right = $this->openAction === 'pause' ? $list->firstWhere('public_id', $this->openId) : null;
+        if (! $right instanceof Entitlement) {
+            return null;
+        }
+        $branchRules = $rules->pause($right->branch_id);
+        $start = $this->pauseStartFor($right, $today);
+        $certificate = $this->pauseWhy === PauseReason::Health->value && $branchRules->medical
+            ? $clients->medicalCertificate($this->personId, $start) : null;
+        $medical = $this->medicalFor($right, $start, $rules, $clients) !== null;
+        $days = (int) $this->pauseDays;
+        $refusal = $days < 1 ? null : $pause->refusal($right, $start, $days, $medical);
+
+        return [
+            'right' => $right,
+            'rules' => $branchRules,
+            'lengths' => $branchRules->lengths($medical),
+            'start' => $start,
+            'today' => $today->handle($right->branch_id),
+            'medical' => $medical,
+            'certificate' => $certificate,
+            'canException' => Gate::allows('entitlements.pause_exception'),
+            'days' => $days,
+            'refusal' => $refusal?->getMessage(),
+            'preview' => $days < 1 || $refusal !== null ? null : $preview->for($list, $right, $start, $days, $todayFor),
+            'branch' => $this->branchName($right->branch_id),
+        ];
+    }
+
+    private function branchName(int $branchId): string
+    {
+        return app(Branches::class)->names([$branchId])[$branchId] ?? '';
     }
 
     /**
@@ -278,6 +342,37 @@ final class ClientEntitlements extends Component
 
         return $list->first(fn (Entitlement $e): bool => $e->kind === OfferKind::Membership && $e->cancelled_at === null
             && $e->id !== $right->id && $e->starts_on->equalTo($ends->addDay()));
+    }
+
+    /** Le premier jour de la pause choisi dans le tiroir. */
+    private function pauseStartFor(Entitlement $entitlement, BranchToday $today): CarbonImmutable
+    {
+        $day = $today->handle($entitlement->branch_id);
+
+        if ($this->pauseFrom === 'tomorrow') {
+            return $day->addDay();
+        }
+        if ($this->pauseFrom !== 'date') {
+            return $day;
+        }
+        // Un champ date vide ou mal formé (saisie en cours) vaut « aujourd'hui », sans erreur.
+        $picked = preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->pauseStart) === 1 ? CarbonImmutable::createFromFormat('!Y-m-d', $this->pauseStart) : false;
+
+        return $picked instanceof CarbonImmutable && $picked->format('Y-m-d') === $this->pauseStart ? $picked : $day;
+    }
+
+    /**
+     * Pause pour maladie ou blessure, accordée comme exception médicale : il faut le réglage de la
+     * succursale, un gérant (ou plus) et un certificat valable sur la fiche. Rend le jour d'ajout
+     * du certificat, ou null si l'exception ne s'applique pas.
+     */
+    private function medicalFor(Entitlement $entitlement, CarbonImmutable $start, BranchRules $rules, Clients $clients): ?CarbonImmutable
+    {
+        if ($this->pauseWhy !== PauseReason::Health->value || ! $rules->pause($entitlement->branch_id)->medical || ! Gate::allows('entitlements.pause_exception')) {
+            return null;
+        }
+
+        return $clients->medicalCertificate($this->personId, $start);
     }
 
     private function find(string $publicId): Entitlement

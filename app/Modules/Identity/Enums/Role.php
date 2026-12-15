@@ -54,6 +54,7 @@ enum Role: string
                 Permission::EntitlementsCancel,
                 Permission::EntitlementsEnter,
                 Permission::EntitlementsUndoEntry,
+                Permission::EntitlementsPauseException,
                 Permission::SalesView,
                 Permission::SalesSell,
                 Permission::SalesDiscount,

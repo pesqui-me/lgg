@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Entitlements\Actions;
+
+use App\Modules\Entitlements\Data\PauseRules;
+use App\Modules\Entitlements\Exceptions\EntitlementRefused;
+use App\Modules\Entitlements\Queries\BranchRules;
+use App\Modules\Organization\Actions\UpdateSetting;
+use App\Modules\Organization\Enums\SettingScope;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Enregistre les règles des abonnements d'une succursale (Réglages › Abonnements, direction) :
+ * durée d'une pause, une pause par mois, exception médicale, préventes. Seuls les réglages qui
+ * changent sont écrits, chacun avec son historique. Elles valent pour les pauses et ventes à
+ * venir : rien de ce qui est déjà enregistré ne bouge.
+ */
+final readonly class UpdateEntitlementRules
+{
+    public function __construct(
+        private UpdateSetting $update,
+        private BranchRules $rules,
+    ) {}
+
+    /**
+     * @throws EntitlementRefused
+     */
+    public function handle(int $branchId, PauseRules $pause, int $presaleDays, ?int $by = null): void
+    {
+        $limit = BranchRules::LIMIT;
+        if ($pause->min < 1 || $pause->min > $pause->max || $pause->max > $limit) {
+            throw EntitlementRefused::because('rules_pause_range', ['limit' => $limit]);
+        }
+        if ($pause->medicalMax < $pause->max || $pause->medicalMax > $limit) {
+            throw EntitlementRefused::because('rules_medical_max', ['max' => $pause->max, 'limit' => $limit]);
+        }
+        if ($presaleDays < 1 || $presaleDays > $limit) {
+            throw EntitlementRefused::because('rules_presale', ['limit' => $limit]);
+        }
+
+        $now = $this->rules->pause($branchId);
+        $changes = array_filter([
+            BranchRules::MIN => [$now->min, $pause->min],
+            BranchRules::MAX => [$now->max, $pause->max],
+            BranchRules::ONE_PER_MONTH => [$now->onePerMonth, $pause->onePerMonth],
+            BranchRules::MEDICAL => [$now->medical, $pause->medical],
+            BranchRules::MEDICAL_MAX => [$now->medicalMax, $pause->medicalMax],
+            BranchRules::PRESALE => [$this->rules->presaleDays($branchId), $presaleDays],
+        ], fn (array $pair): bool => $pair[0] !== $pair[1]);
+
+        DB::transaction(function () use ($changes, $branchId, $by): void {
+            foreach ($changes as $key => [, $value]) {
+                $this->update->handle($key, $value, SettingScope::Branch, $branchId, $by);
+            }
+        });
+    }
+}

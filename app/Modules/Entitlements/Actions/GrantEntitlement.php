@@ -13,7 +13,7 @@ use App\Modules\Entitlements\Events\EntitlementGranted;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEvent;
-use App\Modules\Organization\Contracts\Settings;
+use App\Modules\Entitlements\Queries\BranchRules;
 use App\Support\Offers\OfferHolders;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +35,7 @@ final readonly class GrantEntitlement
         private Offers $offers,
         private Clients $clients,
         private ComputeBaseEnd $baseEnd,
-        private Settings $settings,
+        private BranchRules $rules,
         private BranchToday $today,
         private OfferHolders $holders,
     ) {}
@@ -89,8 +89,8 @@ final readonly class GrantEntitlement
     private function checkWindow(GrantInput $input): void
     {
         $today = $this->today->handle($input->branchId);
-        $days = (int) $this->settings->get('entitlements.presale_max_days', $input->branchId);
-        $last = $today->addDays(max(1, $days));
+        $days = $this->rules->presaleDays($input->branchId);
+        $last = $today->addDays($days);
         $after = $this->holders->standing($input->personId, $today->toDateString())->nextStart($today->toDateString());
         if ($after !== null && CarbonImmutable::parse($after)->gt($last)) {
             $last = CarbonImmutable::parse($after);
