@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Vente au comptoir. Montants en unités mineures ; statut calculé à partir des paiements.
@@ -35,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, SaleLine> $lines
  * @property-read Collection<int, SalePayment> $payments
+ * @property-read SalePlanChange|null $planChange
  */
 final class Sale extends Model
 {
@@ -65,6 +67,16 @@ final class Sale extends Model
     }
 
     /**
+     * Changement de formule : l'avoir pris sur l'abonnement remplacé.
+     *
+     * @return HasOne<SalePlanChange, $this>
+     */
+    public function planChange(): HasOne
+    {
+        return $this->hasOne(SalePlanChange::class);
+    }
+
+    /**
      * @return HasMany<SalePayment, $this>
      */
     public function payments(): HasMany
@@ -80,6 +92,12 @@ final class Sale extends Model
     public function discount(): Money
     {
         return Money::of($this->discount_minor, $this->currency);
+    }
+
+    /** L'avoir d'un changement de formule (déjà déduit du total). */
+    public function credit(): Money
+    {
+        return Money::of($this->planChange->credit_minor ?? 0, $this->currency);
     }
 
     public function total(): Money

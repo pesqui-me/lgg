@@ -130,6 +130,11 @@ return [
         'closure_overlap' => 'A closure is already recorded :dates.',
         'closure_cancelled' => 'This closure is already cancelled.',
         'closure_started' => 'The closure has started: it can no longer be cancelled.',
+        'change_unavailable' => 'This membership can no longer be replaced (ended, cancelled or not started yet).',
+        'change_started_today' => ':offer started today: refund its sale instead, then sell the new plan.',
+        'change_paused' => ':offer is paused or has a planned pause: change the plan after the pause.',
+        'change_pending' => 'A pause or free-days request is waiting on :offer: handle it first.',
+        'change_scheduled' => 'A membership is already paid after :offer: a plan change would overlap it.',
     ],
     'home' => [
         'figure_members' => 'Members',
@@ -309,6 +314,8 @@ return [
         'unblocked' => 'Access unblocked',
         'closure' => '{1} Gym closed :dates (:reason): :offer extended by 1 day|[2,*] Gym closed :dates (:reason): :offer extended by :count days',
         'closure_cancelled' => '{1} Closure :dates cancelled: 1 day taken back on :offer|[2,*] Closure :dates cancelled: :count days taken back on :offer',
+        'plan_changed' => '{0} Plan change: :offer ends on :date, no credit|{1} Plan change: :offer ends on :date, 1 day credited|[2,*] Plan change: :offer ends on :date, :count days credited',
+        'plan_change_undone' => 'Plan change refunded: :offer resumes until :date',
     ],
     'erase' => [
         'running' => 'Membership :offer is running or upcoming: stop or refund it first.',

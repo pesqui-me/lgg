@@ -7,21 +7,28 @@ namespace App\Modules\Sales\Actions;
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\PriceQuote;
 use App\Modules\Catalog\Data\RegistrationFee;
+use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementSource;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
+use App\Modules\Identity\Contracts\StaffApprovals;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Sales\Data\NewSale;
 use App\Modules\Sales\Data\PaymentInput;
+use App\Modules\Sales\Data\PlanChangeQuote;
 use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Events\SaleRecorded;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\SalePayment;
+use App\Modules\Sales\Models\SalePlanChange;
+use App\Modules\Sales\Queries\BranchClock;
+use App\Modules\Sales\Queries\PlanChanges;
+use App\Support\Money\Money;
 use App\Support\Offers\OfferHolders;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +39,8 @@ use Illuminate\Support\Facades\DB;
  * abonnement ou un carnet paie les frais d'inscription de la succursale, sur une ligne à part.
  * Une formule offerte en entier (direction) est une vente à 0 F : 100 % de remise avec un motif,
  * sans frais ni paiement ; le plafond de remise de l'accueil ne s'y applique pas.
+ * Un changement de formule (gérant, ou accueil avec son code) arrête l'abonnement en cours et
+ * déduit du total ses jours payés restants : l'avoir.
  */
 final readonly class RecordSale
 {
@@ -40,6 +49,9 @@ final readonly class RecordSale
         private Offers $offers,
         private Entitlements $entitlements,
         private Settings $settings,
+        private PlanChanges $planChanges,
+        private StaffApprovals $approvals,
+        private BranchClock $clock,
     ) {}
 
     public function handle(NewSale $input, ?int $by = null): Sale
@@ -96,7 +108,12 @@ final readonly class RecordSale
             }
         }
         $subtotal += $feeDue;
-        $total = $subtotal - $discount;
+        [$change, $approver] = $this->planChange($input, $quotes, $by);
+        $credit = $change !== null ? $change->credit->amountMinor : 0;
+        $total = $subtotal - $discount - $credit;
+        if ($total < 0) {
+            throw SaleRefused::because('change_credit_too_high');
+        }
 
         $payments = $input->gift ? [] : $this->withoutChange($input->payments, $total);
         $paid = array_sum(array_map(fn (PaymentInput $p): int => $p->amountMinor, $payments));
@@ -104,7 +121,7 @@ final readonly class RecordSale
             throw SaleRefused::because('must_pay_in_full');
         }
 
-        return DB::transaction(function () use ($input, $by, $quotes, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue): Sale {
+        return DB::transaction(function () use ($input, $by, $quotes, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue, $change, $approver): Sale {
             $number = (int) Sale::query()->withoutGlobalScope('branch')
                 ->where('branch_id', $input->branchId)->lockForUpdate()->max('number') + 1;
 
@@ -120,6 +137,11 @@ final readonly class RecordSale
                 'note' => $input->note !== null && trim($input->note) !== '' ? trim($input->note) : null,
                 'created_by' => $by,
             ]);
+
+            // L'abonnement remplacé s'arrête hier, avant que la nouvelle formule ne commence aujourd'hui.
+            if ($change !== null) {
+                $this->endCurrent($change, $sale, $approver, $by);
+            }
 
             foreach ($input->lines as $i => $line) {
                 $quote = $quotes[$i];
@@ -202,8 +224,83 @@ final readonly class RecordSale
 
             SaleRecorded::dispatch($sale->id, $input->branchId);
 
-            return $sale->load(['lines', 'payments']);
+            return $sale->load(['lines', 'payments', 'planChange']);
         });
+    }
+
+    /**
+     * Le changement de formule demandé par une ligne, vérifié : un seul, sur un abonnement qui
+     * commence aujourd'hui, pas avec une formule offerte, confirmé par quelqu'un qui en a le droit.
+     *
+     * @param  list<PriceQuote>  $quotes
+     * @return array{0: PlanChangeQuote|null, 1: int|null} le changement et qui l'a confirmé
+     */
+    private function planChange(NewSale $input, array $quotes, ?int $by): array
+    {
+        $index = null;
+        foreach ($input->lines as $i => $line) {
+            if ($line->changesPlan) {
+                if ($index !== null) {
+                    throw SaleRefused::because('change_one_line');
+                }
+                $index = $i;
+            }
+        }
+        if ($index === null) {
+            return [null, null];
+        }
+        if ($input->gift) {
+            throw SaleRefused::because('change_not_with_gift');
+        }
+        $quote = $quotes[$index];
+        if ($quote->offer->kind !== OfferKind::Membership) {
+            throw SaleRefused::because('change_membership_only');
+        }
+        if ($input->lines[$index]->startsOn->toDateString() !== $this->clock->today($input->branchId)) {
+            throw SaleRefused::because('change_starts_today');
+        }
+        $change = $this->planChanges->quote($input->personId, $input->branchId, $quote->price);
+        if ($change === null) {
+            throw SaleRefused::because('change_nothing');
+        }
+        if ($change->refusal !== null) {
+            throw SaleRefused::because('change_'.$change->refusal, [
+                'offer' => $change->right->offerName,
+                'price' => $change->paid?->format((string) config('app.locale')) ?? '',
+            ]);
+        }
+        $approver = $input->approvedBy ?? $by;
+        if ($approver === null || ! $this->approvals->allows($approver, $input->branchId, 'sales.change_plan')) {
+            throw SaleRefused::because('change_needs_manager');
+        }
+
+        return [$change, $approver];
+    }
+
+    /** Arrête l'abonnement remplacé (vérifié de nouveau sous verrou) et garde l'avoir avec la vente. */
+    private function endCurrent(PlanChangeQuote $change, Sale $sale, ?int $approver, ?int $by): void
+    {
+        try {
+            $applied = $this->entitlements->endForChange($change->right->id, $sale->public_id, $by);
+        } catch (EntitlementRefused $e) {
+            throw new SaleRefused($e->getMessage(), previous: $e);
+        }
+        // Une pause ou un jour offert a pu passer entre l'écran et l'encaissement : l'avoir affiché ne vaut plus.
+        if ($applied->creditDays !== $change->right->creditDays || $applied->paidDays !== $change->right->paidDays) {
+            throw SaleRefused::because('change_stale');
+        }
+        /** @var Money $paid */
+        $paid = $change->paid;
+        SalePlanChange::query()->create([
+            'sale_id' => $sale->id,
+            'entitlement_id' => $change->right->id,
+            'offer_name' => mb_substr($change->right->offerName, 0, 190),
+            'paid_minor' => $paid->amountMinor,
+            'paid_days' => $change->right->paidDays,
+            'credit_days' => $change->right->creditDays,
+            'credit_minor' => $change->credit->amountMinor,
+            'approved_by' => $approver,
+        ]);
     }
 
     /**

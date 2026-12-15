@@ -260,7 +260,7 @@ it('passe le ticket en « Encaissé » puis repart de zéro', function (): void 
         ->call('newSale')
         ->assertSet('sold', '')
         ->assertSet('personId', null)
-        ->assertSet('lines', [['offer' => '', 'startsOn' => '2026-12-10', 'follow' => true]]);
+        ->assertSet('lines', [['offer' => '', 'startsOn' => '2026-12-10', 'follow' => true, 'change' => false]]);
 
     expect(Sale::query()->count())->toBe(1)
         ->and(Sale::query()->firstOrFail()->payments()->value('method'))->toBe(PaymentMethod::MobileMoney);

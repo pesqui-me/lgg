@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Offers;
 
+use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 
 /**
@@ -19,4 +20,10 @@ interface OfferSalesSource
      * @return array<string, OfferSalesFigure>
      */
     public function sales(array $groups, CarbonImmutable $since, array $branchIds = []): array;
+
+    /**
+     * Ce que le client a payé pour ce droit d'accès, remise déduite, si ce module l'a vendu
+     * (et pas remboursé) ; null sinon.
+     */
+    public function paidFor(int $entitlementId): ?Money;
 }

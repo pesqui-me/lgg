@@ -14,6 +14,8 @@ return [
         'locked' => '错误代码过多：此账号在该工作台被锁定 :minutes 分钟。店长可以解锁。',
         'wrong_pin' => '代码错误。剩余尝试次数：:count。',
         'mismatch' => '两次输入的代码不一致。',
+        'approval_not_allowed' => '此人无权在此确认该操作。',
+        'approval_locked' => '代码错误次数过多：此人的确认功能已锁定 :minutes 分钟。',
     ],
     'lock' => [
         'badge' => '前台工作台 · :branch',

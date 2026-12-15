@@ -30,5 +30,10 @@ final readonly class NewSale
          * ni paiement ; le motif est obligatoire. La vente à 0 F reste dans les ventes.
          */
         public bool $gift = false,
+        /**
+         * Changement de formule fait à l'accueil : le gérant (ou la direction) qui l'a confirmé avec
+         * son code de poste. Sans lui, seul un vendeur qui en a le droit peut changer de formule.
+         */
+        public ?int $approvedBy = null,
     ) {}
 }

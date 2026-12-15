@@ -130,6 +130,11 @@ return [
         'closure_overlap' => '已有闭馆记录（:dates）。',
         'closure_cancelled' => '此次闭馆已取消。',
         'closure_started' => '闭馆已开始，无法取消。',
+        'change_unavailable' => '该会员资格已无法替换（已结束、已取消或尚未开始）。',
+        'change_started_today' => ':offer 今天才开始：请先退款该笔销售，再出售新套餐。',
+        'change_paused' => ':offer 正在暂停或已安排暂停：请在暂停结束后更换套餐。',
+        'change_pending' => ':offer 有一项暂停或赠送天数的申请待处理：请先处理。',
+        'change_scheduled' => ':offer 之后已有已付费的会员资格：更换套餐会与其重叠。',
     ],
     'home' => [
         'figure_members' => '会员',
@@ -309,6 +314,8 @@ return [
         'unblocked' => '恢复入场',
         'closure' => '闭馆 :dates（:reason）：:offer 顺延 :count 天',
         'closure_cancelled' => '闭馆（:dates）已取消：:offer 收回 :count 天',
+        'plan_changed' => '更换套餐：:offer 于 :date 结束，抵扣 :count 天',
+        'plan_change_undone' => '更换套餐已退款：:offer 恢复至 :date',
     ],
     'erase' => [
         'running' => '会员资格 :offer 正在进行或即将开始：请先终止或退款。',

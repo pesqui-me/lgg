@@ -14,6 +14,8 @@ return [
         'locked' => 'Trop de codes faux : ce profil est bloqué :minutes min sur ce poste. Le gérant peut le débloquer.',
         'wrong_pin' => 'Code incorrect. Essais restants : :count.',
         'mismatch' => 'Les deux codes ne sont pas identiques.',
+        'approval_not_allowed' => 'Cette personne ne peut pas confirmer ce geste ici.',
+        'approval_locked' => 'Trop de codes faux : les confirmations de cette personne sont bloquées :minutes min.',
     ],
     'lock' => [
         'badge' => 'Poste d\'accueil · :branch',

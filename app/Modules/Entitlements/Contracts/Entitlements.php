@@ -6,6 +6,7 @@ namespace App\Modules\Entitlements\Contracts;
 
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
+use App\Modules\Entitlements\Data\ChangeableRight;
 use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use Carbon\CarbonImmutable;
@@ -36,4 +37,22 @@ interface Entitlements
      * seul le début « à la suite » de ce que le client a déjà payé est accepté).
      */
     public function presaleDays(int $branchId): int;
+
+    /**
+     * L'abonnement que ce client a en cours aujourd'hui dans cette succursale, vu pour un
+     * changement de formule (jours payés, restants, rendus en avoir, et ce qui l'empêche) ;
+     * null s'il n'en a pas.
+     */
+    public function changeable(int $personId, int $branchId): ?ChangeableRight;
+
+    /**
+     * Changement de formule : arrête cet abonnement hier (la nouvelle formule commence aujourd'hui)
+     * et renvoie ce qui a été retiré, vérifié sous verrou.
+     *
+     * @throws EntitlementRefused
+     */
+    public function endForChange(int $entitlementId, string $saleRef, ?int $by = null): ChangeableRight;
+
+    /** La vente du changement est remboursée : l'abonnement retrouve ses jours. */
+    public function undoChange(int $entitlementId, string $saleRef, ?int $by = null): void;
 }
