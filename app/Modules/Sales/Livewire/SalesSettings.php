@@ -8,6 +8,7 @@ use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Organization\Data\BranchCard;
 use App\Modules\Sales\Actions\ChangeOutCategories;
+use App\Modules\Sales\Actions\SaveAcceptedMethod;
 use App\Modules\Sales\Actions\SaveCashRule;
 use App\Modules\Sales\Actions\SaveDiscountLimit;
 use App\Modules\Sales\Actions\SaveReceiptSetting;
@@ -16,9 +17,11 @@ use App\Modules\Sales\Data\OutCategory;
 use App\Modules\Sales\Data\Receipt;
 use App\Modules\Sales\Data\ReceiptLayout;
 use App\Modules\Sales\Enums\CashOutCategory;
+use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Enums\ReceiptFormat;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Presenters\AmountInWords;
+use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\CashRules;
 use App\Modules\Sales\Queries\Denominations;
 use App\Modules\Sales\Queries\DiscountLimits;
@@ -198,6 +201,24 @@ final class SalesSettings extends Component
         }
     }
 
+    /** Moyens de paiement acceptés : une salle prend ou ne prend plus un moyen au comptoir. */
+    public function switchMethod(int $branchId, string $method, SaveAcceptedMethod $save, AcceptedMethods $methods, Branches $branches): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $picked = PaymentMethod::tryFrom($method);
+        abort_if($picked === null || ! $branches->exists($branchId), 404);
+        $this->reset('notice', 'error', 'errorField');
+        try {
+            $save->handle($branchId, $picked, ! in_array($picked, $methods->forBranch($branchId), true), $this->actorId());
+        } catch (SaleRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'method';
+
+            return;
+        }
+        $this->notice = Translate::text('sales::sales.receipt_settings.saved');
+    }
+
     /** Toute la salle reprend les réglages communs : le reçu, les remises, la journée de caisse et l'ardoise. */
     public function forget(SaveReceiptSetting $save, SaveDiscountLimit $discounts, SaveTabRule $tabs, SaveCashRule $cash, ChangeOutCategories $categories, ReceiptSettings $receipts): void
     {
@@ -215,7 +236,7 @@ final class SalesSettings extends Component
         $this->notice = Translate::text('sales::sales.receipt_settings.forgotten');
     }
 
-    public function render(Branches $branches, ReceiptSettings $receipts, Settings $settings, DiscountLimits $limits, TabRules $tabRules, CashRules $cashRules, OutCategories $outCategories): View
+    public function render(Branches $branches, ReceiptSettings $receipts, Settings $settings, DiscountLimits $limits, TabRules $tabRules, CashRules $cashRules, OutCategories $outCategories, AcceptedMethods $accepted): View
     {
         $discountOwn = $limits->own($this->branchId);
         $cashOwn = $cashRules->own($this->branchId);
@@ -255,6 +276,8 @@ final class SalesSettings extends Component
             'categoriesFull' => count($categories) >= OutCategories::MAX,
             'removedCategories' => array_map(fn (CashOutCategory $c): array => ['key' => $c->value, 'label' => $c->label($locale)], OutCategories::removed($categories)),
             'categoryMax' => OutCategories::NAME_MAX,
+            'deskMethods' => PaymentMethod::desk(),
+            'methodRows' => array_map(fn (BranchCard $b): array => ['id' => $b->id, 'name' => $b->name, 'accepted' => array_map(fn (PaymentMethod $m): string => $m->value, $accepted->forBranch($b->id))], $list),
             'coinSeries' => Denominations::for($currency) !== [] && in_array($currency, ['XOF', 'XAF', 'EUR'], true)
                 ? Translate::text('sales::sales.receipt_settings.coins_series.'.$currency)
                 : '',

@@ -13,6 +13,7 @@ use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SalePayment;
 use App\Modules\Sales\Models\SaleTab;
 use App\Modules\Sales\Models\SaleTabPayment;
+use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\CashDrawers;
 use App\Modules\Sales\Queries\Tabs;
 use Illuminate\Support\Facades\DB;
@@ -25,12 +26,18 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class PayTab
 {
-    public function __construct(private CashDrawers $drawers) {}
+    public function __construct(
+        private CashDrawers $drawers,
+        private AcceptedMethods $methods,
+    ) {}
 
     public function handle(SaleTab $tab, PaymentInput $payment, ?int $by = null): SaleTabPayment
     {
         if ($payment->amountMinor <= 0 || $payment->method === PaymentMethod::Online) {
             throw SaleRefused::because('payment_invalid');
+        }
+        if (! $this->methods->accepts($tab->branch_id, $payment->method)) {
+            throw SaleRefused::because('method_not_accepted', ['method' => $payment->method->label()]);
         }
 
         $row = DB::transaction(function () use ($tab, $payment, $by): SaleTabPayment {

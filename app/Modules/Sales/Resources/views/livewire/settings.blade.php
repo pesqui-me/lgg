@@ -1,4 +1,4 @@
-{{-- Réglages › Caisse (direction) : le reçu, les remises, la journée de caisse et l'ardoise, pour toutes les salles ou pour une salle. Les champs s'enregistrent en quittant la case ;
+{{-- Réglages › Caisse (direction) : le reçu, les remises, la journée de caisse, l'ardoise et les moyens de paiement, pour toutes les salles ou pour une salle. Les champs s'enregistrent en quittant la case ;
      à droite, le reçu tel qu'il sortira de l'imprimante. --}}
 @php
     $t = fn (string $key, array $replace = []): string => __('sales::sales.receipt_settings.'.$key, $replace);
@@ -242,6 +242,40 @@
                 @endforeach
                 <p class="text-[13px] text-ink-muted">{{ $t('tab_rules_note') }}</p>
             @endif
+        </section>
+
+        {{-- Moyens de paiement acceptés : salle par salle, ce que l'accueil encaisse au comptoir. Un tableau sur grand
+             écran, une carte par salle au téléphone. --}}
+        <section aria-labelledby="methods-title" class="grid grid-cols-1 content-start gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
+            <div class="grid gap-1">
+                <h2 id="methods-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="wallet" :size="19" />{{ $t('methods') }}</h2>
+                <p class="text-[14px] text-ink-muted">{{ $t('methods_intro') }}</p>
+            </div>
+            <div class="@container">
+                <div role="table" aria-labelledby="methods-title" class="grid">
+                    <div role="row" class="hidden grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] gap-2 pb-2 text-[13px] font-bold text-ink-muted @min-[34rem]:grid">
+                        <span role="columnheader">{{ $t('methods_branch') }}</span>
+                        @foreach ($deskMethods as $m)<span role="columnheader" class="text-center">{{ $m->label() }}</span>@endforeach
+                    </div>
+                    @foreach ($methodRows as $row)
+                        <div role="row" wire:key="mr-{{ $row['id'] }}" class="grid grid-cols-2 gap-x-3 gap-y-2.5 border-t border-line py-3 @min-[34rem]:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))] @min-[34rem]:items-center">
+                            <span role="rowheader" class="col-span-2 font-bold @min-[34rem]:col-span-1">{{ $row['name'] }}</span>
+                            @foreach ($deskMethods as $m)
+                                @php $accepted = in_array($m->value, $row['accepted'], true); @endphp
+                                <div role="cell" class="flex items-center gap-2.5 @min-[34rem]:justify-center">
+                                    <button type="button" role="switch" wire:key="ms-{{ $row['id'] }}-{{ $m->value }}" wire:click="switchMethod({{ $row['id'] }}, '{{ $m->value }}')" aria-checked="{{ $accepted ? 'true' : 'false' }}"
+                                            aria-label="{{ $t('method_at', ['method' => $m->label(), 'branch' => $row['name']]) }}" class="{{ $switch }}"><span class="{{ $knob }}"></span></button>
+                                    <span aria-hidden="true" class="text-[14px] font-semibold @min-[34rem]:hidden">{{ $m->label() }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            @if ($errorField === 'method')
+                <p role="alert" class="flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>
+            @endif
+            <p class="text-[13px] text-ink-muted">{{ $t('methods_note') }}</p>
         </section>
         </div>
 

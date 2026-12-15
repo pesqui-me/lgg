@@ -22,6 +22,7 @@ use App\Modules\Sales\Enums\RefundReason;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Jobs\SendTabMail;
 use App\Modules\Sales\Models\SaleTab;
+use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\CashDrawers;
 use App\Modules\Sales\Queries\ReceiptSettings;
@@ -116,11 +117,15 @@ final class TabBoard extends Component
         $this->mode = 'add';
     }
 
-    public function toPay(): void
+    public function toPay(AcceptedMethods $methods, BranchContext $context): void
     {
         $this->toIdle();
         $this->done = '';
         $this->reset('part', 'other', 'reference');
+        // Le moyen proposé d'abord : les espèces si la salle les prend.
+        if (! in_array(PaymentMethod::tryFrom($this->method), $methods->forBranch($context->id()), true)) {
+            $this->method = $methods->first($context->id())->value;
+        }
         $this->mode = 'pay';
     }
 
@@ -202,10 +207,10 @@ final class TabBoard extends Component
         $this->part = $part === 'all' || $part === 'other' || ctype_digit($part) ? $part : 'all';
     }
 
-    public function pickMethod(string $method): void
+    public function pickMethod(string $method, AcceptedMethods $methods, BranchContext $context): void
     {
         $picked = PaymentMethod::tryFrom($method);
-        if ($picked !== null && in_array($picked, PaymentMethod::desk(), true)) {
+        if ($picked !== null && in_array($picked, $methods->forBranch($context->id()), true)) {
             $this->method = $picked->value;
         }
     }
@@ -407,7 +412,7 @@ final class TabBoard extends Component
             'parts' => $this->parts($due),
             'amount' => $amount,
             'change' => $given !== null && $given->greaterThan($amount) ? $given->minus($amount) : null,
-            'methods' => PaymentMethod::desk(),
+            'methods' => app(AcceptedMethods::class)->forBranch($tab->branch_id),
             'products' => $this->mode === 'add' ? $this->tiles($stock, $tab->branch_id, $locale) : [],
             'pendingRows' => $this->mode === 'add' ? $this->pendingRows($stock, $tab->branch_id, $locale) : [],
             'pendingTotal' => $this->mode === 'add' ? $this->pending($stock, $tab->branch_id) : null,

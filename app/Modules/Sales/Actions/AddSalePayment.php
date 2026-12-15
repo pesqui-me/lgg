@@ -10,6 +10,7 @@ use App\Modules\Sales\Events\SalePaymentRecorded;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SalePayment;
+use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\CashDrawers;
 use Illuminate\Support\Facades\DB;
 
@@ -18,7 +19,10 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class AddSalePayment
 {
-    public function __construct(private CashDrawers $drawers) {}
+    public function __construct(
+        private CashDrawers $drawers,
+        private AcceptedMethods $methods,
+    ) {}
 
     public function handle(Sale $sale, PaymentInput $payment, ?int $by = null): SalePayment
     {
@@ -31,6 +35,9 @@ final readonly class AddSalePayment
         }
         if ($payment->amountMinor <= 0 || $payment->method === PaymentMethod::Online) {
             throw SaleRefused::because('payment_invalid');
+        }
+        if (! $this->methods->accepts($sale->branch_id, $payment->method)) {
+            throw SaleRefused::because('method_not_accepted', ['method' => $payment->method->label()]);
         }
         $sale->load('payments');
         if ($payment->amountMinor > $sale->balance()->amountMinor) {
