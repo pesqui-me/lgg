@@ -412,10 +412,12 @@ describe('à la caisse', function (): void {
         Livewire::actingAs($this->reception)->test(SaleDesk::class, ['clientRef' => $this->awa->code])
             ->assertSee('Forfait Justice')
             ->set('lines.0.offer', $monthly)
+            // Le ticket montre le prix public, puis le tarif appliqué et ce qu'il fait gagner.
+            ->assertSee('Prix public')
+            ->assertSee(rateMoney(15000))
             ->assertSee('Tarif réservé · Ministère de la Justice')
-            ->assertSee('au lieu de '.rateMoney(15000))
-            ->assertSee('Prix réduits')
-            ->assertSee('− '.rateMoney(3000))
+            ->assertSee('−'.rateMoney(3000))
+            ->assertSee('Encaisser '.rateMoney(12000))
             ->set('lines.0.offer', $forfait->durations()->value('public_id'))
             // Un autre client : l'offre réservée quitte la ligne.
             ->call('clearClient')

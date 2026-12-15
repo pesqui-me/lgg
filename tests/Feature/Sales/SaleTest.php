@@ -146,7 +146,10 @@ it('vend depuis la caisse et cache la vente aux autres succursales', function ()
         ->assertSee('Monnaie à rendre')
         ->call('save')
         ->assertHasNoErrors()
-        ->assertRedirect();
+        ->assertSet('error', '')
+        // Le ticket passe en « Encaissé » sur place : reçu, vente, ticket suivant.
+        ->assertSee('Encaissé')
+        ->assertSee('Vente CAL-000001 enregistrée.');
 
     $sale = Sale::query()->firstOrFail();
     expect($sale->paid()->amountMinor)->toBe(15000)->and($sale->created_by)->toBe($cashier->id);
@@ -167,7 +170,7 @@ it('réserve la remise et le remboursement aux bons rôles', function (): void {
 
     Livewire::actingAs($reception)->test(SaleDesk::class)
         ->set('lines.0.offer', $this->monthly->public_id)
-        ->set('discount', '1000')
+        ->set('discountPercent', '5')
         ->call('save')
         ->assertForbidden();
     Livewire::actingAs($coach)->test(SaleDesk::class)->assertForbidden();

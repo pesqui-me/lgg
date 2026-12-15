@@ -6,7 +6,9 @@ namespace App\Modules\Sales\Livewire;
 
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\PriceQuote;
+use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Sales\Actions\RecordSale;
 use App\Modules\Sales\Data\NewSale;
@@ -14,9 +16,15 @@ use App\Modules\Sales\Data\PaymentInput;
 use App\Modules\Sales\Data\SaleLineInput;
 use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Exceptions\SaleRefused;
+use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Queries\BranchClock;
+use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\DeskCatalog;
 use App\Support\Branches\BranchContext;
+use App\Support\Clients\ClientStatuses;
 use App\Support\Money\Money;
+use App\Support\Offers\HolderStanding;
+use App\Support\Offers\OfferHolders;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -26,7 +34,8 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Caisse : choisir le client, les offres, la remise éventuelle et les encaissements.
+ * Caisse : le client, ses offres en tuiles (chacune à son meilleur prix et avec la raison), puis
+ * le ticket : début, remise accueil, code promo, moyen de paiement, « Encaisser ».
  * La vente se fait toujours dans la succursale choisie dans l'en-tête.
  */
 #[Layout('layouts::admin')]
@@ -46,9 +55,24 @@ final class SaleDesk extends Component
     /** @var list<array{offer: string, startsOn: string}> */
     public array $lines = [];
 
-    public string $discount = '';
+    /** La ligne du ticket que les tuiles remplissent. */
+    public int $active = 0;
+
+    /** L'offre (tuile) ouverte pour la ligne en cours : ses durées s'affichent. */
+    public string $picked = '';
+
+    /** Recherche ou code scanné (« CARNET-10 »). */
+    public string $offerSearch = '';
+
+    public string $scanMessage = '';
+
+    /** Remise accueil, en pour cent du sous-total. */
+    public string $discountPercent = '';
 
     public string $discountReason = '';
+
+    /** Plusieurs moyens de paiement ou un paiement partiel. */
+    public bool $splitPay = false;
 
     /** @var list<array{method: string, amount: string, reference: string}> */
     public array $payments = [];
@@ -67,6 +91,9 @@ final class SaleDesk extends Component
 
     public string $error = '';
 
+    /** La vente enregistrée : le ticket passe en « Encaissé ». */
+    public string $sold = '';
+
     public function mount(Clients $clients, Offers $offers, BranchContext $context, BranchClock $clock): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
@@ -76,10 +103,12 @@ final class SaleDesk extends Component
         $offer = '';
         $branchId = $context->id();
         if ($this->offerCode !== '' && $branchId !== null) {
-            $offer = $offers->findByCode($this->offerCode, $branchId)->publicId ?? '';
+            $found = $offers->findByCode($this->offerCode, $branchId)->publicId ?? '';
             // Une offre réservée à une convention ne se propose qu'à ses membres.
-            if ($offer !== '' && ! array_key_exists($offer, $this->quotes($offers, $branchId))) {
-                $offer = '';
+            $quote = $this->quotes($offers, $branchId)[$found] ?? null;
+            if ($quote !== null) {
+                $offer = $found;
+                $this->picked = $quote->offer->offerPublicId;
             }
         }
         $this->lines = [['offer' => $offer, 'startsOn' => $clock->today($branchId)]];
@@ -100,6 +129,89 @@ final class SaleDesk extends Component
         $this->personId = null;
         $this->clientRef = '';
         $this->dropUnavailable($offers, $context);
+    }
+
+    /** Une tuile : ses durées s'ouvrent ; une offre à durée unique va directement au ticket. */
+    public function pickOffer(string $offerPublicId, Offers $offers, BranchContext $context): void
+    {
+        $branchId = $context->id();
+        if ($branchId === null) {
+            return;
+        }
+        $tile = $this->tile($offerPublicId, $offers, $branchId);
+        if ($tile === null || $tile['off']) {
+            return;
+        }
+        $this->picked = $offerPublicId;
+        $this->scanMessage = '';
+        $current = $this->lines[$this->active]['offer'] ?? '';
+        $mine = array_column($tile['durations'], 'publicId');
+        if (count($mine) === 1) {
+            $this->setLineOffer($mine[0]);
+        } elseif (! in_array($current, $mine, true)) {
+            $this->setLineOffer('');
+        }
+    }
+
+    public function pickDuration(string $publicId, Offers $offers, BranchContext $context): void
+    {
+        $branchId = $context->id();
+        if ($branchId !== null && isset($this->quotes($offers, $branchId)[$publicId])) {
+            $this->setLineOffer($publicId);
+        }
+    }
+
+    /** Entrée dans la recherche : un code d'offre scanné ou tapé va directement au ticket. */
+    public function scan(Offers $offers, BranchContext $context): void
+    {
+        $branchId = $context->id();
+        $code = trim($this->offerSearch);
+        if ($branchId === null || $code === '') {
+            return;
+        }
+        $found = $offers->findByCode($code, $branchId);
+        $quote = $found !== null ? ($this->quotes($offers, $branchId)[$found->publicId] ?? null) : null;
+        if ($quote === null) {
+            $this->scanMessage = __('sales::sales.desk.scan_unknown', ['code' => mb_strtoupper($code)]);
+
+            return;
+        }
+        // Une offre fermée à ce client (découverte déjà faite) ne passe pas non plus par le scan.
+        $tile = $this->tile($quote->offer->offerPublicId, $offers, $branchId);
+        if ($tile !== null && $tile['off']) {
+            $this->scanMessage = $quote->offer->name.' : '.($tile['badge']['text'] ?? '');
+
+            return;
+        }
+        $this->picked = $quote->offer->offerPublicId;
+        $this->setLineOffer($quote->offer->publicId);
+        $this->offerSearch = '';
+        $this->scanMessage = '';
+    }
+
+    public function editLine(int $index, Offers $offers, BranchContext $context): void
+    {
+        if (! isset($this->lines[$index])) {
+            return;
+        }
+        $this->active = $index;
+        $branchId = $context->id();
+        $quote = $branchId !== null ? ($this->quotes($offers, $branchId)[$this->lines[$index]['offer']] ?? null) : null;
+        $this->picked = $quote !== null ? $quote->offer->offerPublicId : '';
+    }
+
+    /** Le client a encore une date de début à choisir pour sa ligne. */
+    public function startOn(int $index, string $day): void
+    {
+        if (isset($this->lines[$index]) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) === 1) {
+            $this->lines[$index]['startsOn'] = $day;
+        }
+    }
+
+    /** « Aujourd'hui » : la ligne commence le jour de la succursale. */
+    public function startToday(int $index, BranchContext $context, BranchClock $clock): void
+    {
+        $this->startOn($index, $clock->today($context->id()));
     }
 
     /** Le client donne un code promo : il vaut si la promotion est en cours ici, au comptoir. */
@@ -129,11 +241,33 @@ final class SaleDesk extends Component
     public function addLine(BranchContext $context, BranchClock $clock): void
     {
         $this->lines[] = ['offer' => '', 'startsOn' => $clock->today($context->id())];
+        $this->active = count($this->lines) - 1;
+        $this->picked = '';
     }
 
-    public function removeLine(int $index): void
+    public function removeLine(int $index, BranchContext $context, BranchClock $clock): void
     {
         $this->lines = array_values(array_filter($this->lines, fn (int $k): bool => $k !== $index, ARRAY_FILTER_USE_KEY));
+        if ($this->lines === []) {
+            $this->lines = [['offer' => '', 'startsOn' => $clock->today($context->id())]];
+        }
+        $this->active = min($this->active, count($this->lines) - 1);
+        $this->picked = '';
+    }
+
+    public function pickMethod(string $method): void
+    {
+        if (PaymentMethod::tryFrom($method) !== null && in_array(PaymentMethod::from($method), PaymentMethod::desk(), true)) {
+            $this->payments[0]['method'] = $method;
+        }
+    }
+
+    public function toggleSplit(): void
+    {
+        $this->splitPay = ! $this->splitPay;
+        if (! $this->splitPay) {
+            $this->payments = [[...$this->payments[0], 'amount' => '']];
+        }
     }
 
     public function addPayment(): void
@@ -159,20 +293,25 @@ final class SaleDesk extends Component
         $this->payments[$index]['amount'] = Money::of($rest, $totals['currency'])->toDecimalString();
     }
 
-    public function save(RecordSale $record, BranchContext $context): void
+    public function save(RecordSale $record, Offers $offers, BranchContext $context, Settings $settings): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
-        if (trim($this->discount) !== '' && ! Gate::allows('sales.discount')) {
+        if (trim($this->discountPercent) !== '' && ! Gate::allows('sales.discount')) {
             abort(403);
         }
         $this->error = '';
         $branchId = $context->id();
-        if ($branchId === null) {
+        if ($branchId === null || $this->sold !== '') {
             return;
         }
-        if ($this->personId === null) {
+        $personId = $this->personId;
+        if ($personId === null) {
             $this->error = __('sales::sales.errors.unknown_client');
 
+            return;
+        }
+        $totals = $this->totals($offers, $context, $settings);
+        if ($totals === null) {
             return;
         }
 
@@ -184,26 +323,32 @@ final class SaleDesk extends Component
                 }
                 $lines[] = new SaleLineInput($line['offer'], CarbonImmutable::parse($line['startsOn']));
             }
-            $currency = $this->currency(app(Offers::class), $branchId);
+            $currency = $totals['currency'];
             $payments = [];
-            foreach ($this->payments as $payment) {
-                if (trim($payment['amount']) === '') {
+            foreach ($this->payments as $i => $payment) {
+                $amount = trim($payment['amount']);
+                // Un seul moyen de paiement : sans montant saisi, il couvre tout le ticket.
+                if ($amount === '' && ! $this->splitPay && $i === 0) {
+                    $payments[] = new PaymentInput(PaymentMethod::from($payment['method']), $totals['total']->amountMinor, $payment['reference']);
+
+                    continue;
+                }
+                if ($amount === '' || (! $this->splitPay && $i > 0)) {
                     continue;
                 }
                 $payments[] = new PaymentInput(
                     PaymentMethod::from($payment['method']),
-                    Money::fromDecimal($payment['amount'], $currency)->amountMinor,
+                    Money::fromDecimal($amount, $currency)->amountMinor,
                     $payment['reference'],
                 );
             }
-            $discount = trim($this->discount) === '' ? 0 : Money::fromDecimal($this->discount, $currency)->amountMinor;
             $id = auth()->id();
             $sale = $record->handle(new NewSale(
-                $this->personId,
+                $personId,
                 $branchId,
                 $lines,
                 $payments,
-                $discount,
+                $totals['discount']->amountMinor,
                 $this->discountReason,
                 $this->note,
                 $this->promoCode !== '' ? $this->promoCode : null,
@@ -218,38 +363,143 @@ final class SaleDesk extends Component
             return;
         }
 
-        $this->redirect(route('sales.show', $sale->public_id), navigate: true);
+        $this->sold = $sale->public_id;
     }
 
-    public function render(Clients $clients, Offers $offers, BranchContext $context, Settings $settings): View
+    /** Ticket suivant : on garde la succursale, on repart de zéro. */
+    public function newSale(BranchContext $context, BranchClock $clock): void
+    {
+        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active');
+        $this->lines = [['offer' => '', 'startsOn' => $clock->today($context->id())]];
+        $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
+    }
+
+    public function render(Clients $clients, Offers $offers, BranchContext $context, Settings $settings, DeskCatalog $catalog, BranchClock $clock, BranchCodes $codes): View
     {
         $branchId = $context->id();
+        $locale = app()->getLocale();
         $term = trim($this->clientSearch);
         $quotes = $branchId !== null ? $this->quotes($offers, $branchId) : [];
         $client = $this->personId !== null ? $clients->findById($this->personId) : null;
+        $today = $clock->today($branchId);
+        $standing = $this->standing($today);
+        $tiles = $catalog->tiles(array_values($quotes), $standing, $this->offerSearch, $locale);
+        $nextStart = $catalog->nextStart($standing, $today);
+        $status = $this->personId !== null && app()->bound(ClientStatuses::class)
+            ? (app(ClientStatuses::class)->for([$this->personId], $branchId)[$this->personId] ?? null)
+            : null;
+        $sale = $this->sold !== '' ? Sale::query()->where('public_id', $this->sold)->first() : null;
 
         return view('sales::livewire.desk', [
             'branchId' => $branchId,
             'client' => $client,
+            'status' => $status,
+            'isNew' => $standing !== null && $standing->isNew,
             // Les notes « à savoir » du client (« reste 5 000 F à régler ») se lisent avant d'encaisser.
             'toKnow' => $this->personId !== null ? $clients->toKnow($this->personId) : [],
             // Une carte étudiant expirée se voit avant de vendre un tarif étudiant.
             'warnings' => $this->personId !== null ? $clients->documentWarnings($this->personId) : [],
             'matches' => $this->personId === null && mb_strlen($term) >= 2 ? $clients->search($term, 6) : [],
-            'offers' => array_values($quotes),
-            // Ce qui explique le prix de chaque ligne : tarif appliqué, tarif plus cher, pièce à mettre à jour.
-            'picked' => array_map(fn (array $line): ?PriceQuote => $quotes[$line['offer']] ?? null, $this->lines),
+            'hasOffers' => $quotes !== [],
+            'tiles' => $tiles,
+            'pickedTile' => collect($tiles)->firstWhere('offer', $this->picked),
+            'ticket' => $this->ticket($quotes, $today, $nextStart, $locale),
             'clientUrl' => $client !== null ? route('clients.show', $client->publicId) : null,
             'methods' => PaymentMethod::desk(),
             'totals' => $this->totals($offers, $context, $settings, $quotes),
             'canDiscount' => Gate::allows('sales.discount'),
-            'locale' => app()->getLocale(),
+            'sale' => $sale,
+            'saleRef' => $sale !== null ? $sale->reference($codes->code($sale->branch_id)) : '',
+            'locale' => $locale,
         ]);
     }
 
     /**
+     * Les lignes du ticket : ce qui est vendu, sur quelle période, et pourquoi ce prix.
+     *
+     * @param  array<string, PriceQuote>  $quotes
+     * @return list<array{index: int, quote: PriceQuote|null, active: bool, period: string, startsOn: string, today: bool, after: string|null, afterOn: bool, custom: bool, dated: bool}>
+     */
+    private function ticket(array $quotes, string $today, ?string $nextStart, string $locale): array
+    {
+        $rows = [];
+        foreach ($this->lines as $i => $line) {
+            $quote = $quotes[$line['offer']] ?? null;
+            $after = $quote !== null && $quote->offer->kind === OfferKind::Membership ? $nextStart : null;
+            $rows[] = [
+                'index' => $i,
+                'quote' => $quote,
+                'active' => $i === $this->active,
+                'period' => $quote !== null ? $this->period($quote, $line['startsOn'], $today, $locale) : '',
+                'startsOn' => $line['startsOn'],
+                'today' => $line['startsOn'] === $today,
+                'after' => $after,
+                'afterOn' => $after !== null && $line['startsOn'] === $after,
+                'custom' => $line['startsOn'] !== $today && ($after === null || $line['startsOn'] !== $after),
+                'dated' => $quote !== null && $quote->offer->kind !== OfferKind::Single,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** « Du 15 déc. au 14 janv. », « Du 15 déc. au 14 mars · 10 séances », « Entrée aujourd'hui ». */
+    private function period(PriceQuote $quote, string $startsOn, string $today, string $locale): string
+    {
+        $offer = $quote->offer;
+        $start = CarbonImmutable::parse($startsOn);
+        $year = CarbonImmutable::parse($today)->year;
+        $day = fn (CarbonImmutable $d, bool $withYear): string => $d->settings(['locale' => $locale])->isoFormat($withYear ? 'D MMM YYYY' : 'D MMM');
+        if ($offer->kind === OfferKind::Single) {
+            return $startsOn === $today ? __('sales::sales.desk.entry_today') : __('sales::sales.desk.entry_on', ['day' => $day($start, $start->year !== $year)]);
+        }
+        $end = app(Entitlements::class)->lastDay($start, $offer->kind, $offer->durationValue, $offer->durationUnit);
+        // L'année se dit une fois, à la fin : « du 10 déc. au 9 janv. 2027 », « du 10 janv. au 9 févr. 2027 ».
+        $text = $end === null
+            ? __('sales::sales.desk.period_open', ['from' => $day($start, $start->year !== $year)])
+            : __('sales::sales.desk.period', [
+                'from' => $day($start, $start->year !== $year && $start->year !== $end->year),
+                'to' => $day($end, $end->year !== $year),
+            ]);
+
+        return $offer->kind === OfferKind::Pass && $offer->durationLabel !== '' ? $text.' · '.$offer->durationLabel : $text;
+    }
+
+    private function standing(string $today): ?HolderStanding
+    {
+        if ($this->personId === null || ! app()->bound(OfferHolders::class)) {
+            return null;
+        }
+
+        return app(OfferHolders::class)->standing($this->personId, $today);
+    }
+
+    private function setLineOffer(string $publicId): void
+    {
+        if (! isset($this->lines[$this->active])) {
+            return;
+        }
+        $this->lines[$this->active]['offer'] = $publicId;
+    }
+
+    /**
+     * @return array{off: bool, badge: array{text: string, tone: string}|null, durations: list<array{publicId: string}>}|null
+     */
+    private function tile(string $offerPublicId, Offers $offers, int $branchId): ?array
+    {
+        $tiles = app(DeskCatalog::class)->tiles(array_values($this->quotes($offers, $branchId)), $this->standing(app(BranchClock::class)->today($branchId)), '', app()->getLocale());
+        foreach ($tiles as $tile) {
+            if ($tile['offer'] === $offerPublicId) {
+                return $tile;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param  array<string, PriceQuote>|null  $quotes
-     * @return array{currency: string, list: Money, reduced: Money, subtotal: Money, discount: Money, total: Money, paid: Money, rest: Money, maxDiscount: int, credit: bool}|null
+     * @return array{currency: string, list: Money, reduced: Money, subtotal: Money, discount: Money, percent: int, total: Money, paid: Money, rest: Money, maxDiscount: int, credit: bool, tooHigh: bool}|null
      */
     private function totals(Offers $offers, BranchContext $context, Settings $settings, ?array $quotes = null): ?array
     {
@@ -266,9 +516,13 @@ final class SaleDesk extends Component
             $list += $quote !== null ? $quote->offer->price->amountMinor : 0;
             $subtotal += $quote !== null ? $quote->price->amountMinor : 0;
         }
-        $discount = $this->minor($this->discount, $currency);
+        $max = (int) $settings->get('sales.max_discount_percent', $branchId);
+        $percent = (int) preg_replace('/\D/', '', $this->discountPercent);
+        $tooHigh = $percent > $max;
+        // La remise se calcule sur le sous-total ; au-delà du plafond, la vente sera refusée.
+        $discount = $percent > 0 ? min($subtotal, Money::of($subtotal, $currency)->percentage(min($percent, 100) * 100)->amountMinor) : 0;
         $total = max(0, $subtotal - $discount);
-        $paid = $this->paidMinor($currency);
+        $paid = $this->splitPay || trim($this->payments[0]['amount'] ?? '') !== '' ? $this->paidMinor($currency) : $total;
 
         return [
             'currency' => $currency,
@@ -276,11 +530,13 @@ final class SaleDesk extends Component
             'reduced' => Money::of($list - $subtotal, $currency),
             'subtotal' => Money::of($subtotal, $currency),
             'discount' => Money::of($discount, $currency),
+            'percent' => $percent,
             'total' => Money::of($total, $currency),
             'paid' => Money::of($paid, $currency),
             'rest' => Money::of($total - $paid, $currency),
-            'maxDiscount' => (int) $settings->get('sales.max_discount_percent', $branchId),
+            'maxDiscount' => $max,
             'credit' => (bool) $settings->get('sales.allow_credit', $branchId),
+            'tooHigh' => $tooHigh,
         ];
     }
 
@@ -312,6 +568,9 @@ final class SaleDesk extends Component
                 $this->lines[$i]['offer'] = '';
             }
         }
+        if ($this->picked !== '' && ! in_array($this->picked, array_map(fn (PriceQuote $q): string => $q->offer->offerPublicId, $quotes), true)) {
+            $this->picked = '';
+        }
     }
 
     private function currency(Offers $offers, int $branchId): string
@@ -324,7 +583,10 @@ final class SaleDesk extends Component
     private function paidMinor(string $currency): int
     {
         $sum = 0;
-        foreach ($this->payments as $payment) {
+        foreach ($this->payments as $i => $payment) {
+            if (! $this->splitPay && $i > 0) {
+                continue;
+            }
             $sum += $this->minor($payment['amount'], $currency);
         }
 

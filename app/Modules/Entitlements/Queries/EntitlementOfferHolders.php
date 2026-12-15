@@ -8,6 +8,7 @@ use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Organization\Contracts\Branches;
+use App\Support\Offers\HolderStanding;
 use App\Support\Offers\OfferHolders;
 use App\Support\Offers\OfferUsage;
 use Carbon\CarbonImmutable;
@@ -88,6 +89,32 @@ final readonly class EntitlementOfferHolders implements OfferHolders
             ->whereNull('cancelled_at')
             ->whereIn('kind', [OfferKind::Membership->value, OfferKind::Pass->value])
             ->exists();
+    }
+
+    public function standing(int $personId, string $today): HolderStanding
+    {
+        $rights = Entitlement::query()
+            ->withoutGlobalScope('branch')
+            ->where('person_id', $personId)
+            ->whereNull('cancelled_at')
+            ->whereIn('kind', [OfferKind::Trial->value, OfferKind::Membership->value, OfferKind::Pass->value])
+            ->with('pauses')
+            ->orderBy('starts_on')
+            ->get();
+        $trial = $rights->firstWhere('kind', OfferKind::Trial);
+        $until = null;
+        foreach ($rights->where('kind', OfferKind::Membership) as $right) {
+            $ends = $right->endsOn()?->toDateString();
+            if ($ends !== null && $ends >= $today && ($until === null || $ends > $until)) {
+                $until = $ends;
+            }
+        }
+
+        return new HolderStanding(
+            isNew: $rights->whereIn('kind', [OfferKind::Membership, OfferKind::Pass])->isEmpty(),
+            trialOn: $trial?->starts_on->toDateString(),
+            coveredUntil: $until,
+        );
     }
 
     public function endingBetween(array $codes, string $from, string $to, array $branchIds = []): int
