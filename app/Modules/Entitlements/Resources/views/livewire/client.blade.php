@@ -204,6 +204,9 @@
                         @if ($e->giftedDays() > 0)
                             · {{ trans_choice('entitlements::entitlements.gift.included', $e->giftedDays(), ['count' => $e->giftedDays()]) }}
                         @endif
+                        @if ($e->closureDays() > 0)
+                            · {{ trans_choice('entitlements::entitlements.closures.included', $e->closureDays(), ['count' => $e->closureDays()]) }}
+                        @endif
                     </p>
                     <p class="mt-0.5 text-sm">
                         @if ($e->cancelled_at)

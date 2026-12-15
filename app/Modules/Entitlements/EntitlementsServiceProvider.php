@@ -13,6 +13,7 @@ use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Enums\ReminderKind;
 use App\Modules\Entitlements\Events\AccessBlocked;
 use App\Modules\Entitlements\Events\BlockedAtDesk;
+use App\Modules\Entitlements\Events\BranchClosed;
 use App\Modules\Entitlements\Events\DaysGifted;
 use App\Modules\Entitlements\Events\GiftRequestAnswered;
 use App\Modules\Entitlements\Events\GiftRequested;
@@ -23,6 +24,7 @@ use App\Modules\Entitlements\Journal\EntitlementJournal;
 use App\Modules\Entitlements\Journal\EntryJournal;
 use App\Modules\Entitlements\Listeners\ForgetPauseReasonsOnErase;
 use App\Modules\Entitlements\Listeners\MoveEntitlementsOnMerge;
+use App\Modules\Entitlements\Livewire\BranchClosures;
 use App\Modules\Entitlements\Livewire\ClientEntitlements;
 use App\Modules\Entitlements\Livewire\ClientGiftRequests;
 use App\Modules\Entitlements\Livewire\ClientPauseRequests;
@@ -140,6 +142,10 @@ final class EntitlementsServiceProvider extends ServiceProvider
             new EventDefinition(BlockedAtDesk::KEY, BlockedAtDesk::class, 'entitlements', ['client', 'reason', 'by'], [], defaultRules: [
                 new Rule('entitlements.blocked_at_desk.manager', BlockedAtDesk::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Urgent),
             ]),
+            // Fermeture exceptionnelle notée par la direction : l'accueil et le gérant répondent aux clients.
+            new EventDefinition(BranchClosed::KEY, BranchClosed::class, 'entitlements', ['dates', 'reason', 'effect', 'by'], [], defaultRules: [
+                new Rule('entitlements.branch_closed.team', BranchClosed::KEY, [Recipient::role('reception'), Recipient::role('manager')], [Channel::InApp]),
+            ]),
             // Moments de relance (passage des rappels automatiques) : une liste par moment.
             ...array_map(fn (ReminderKind $kind): EventDefinition => new EventDefinition(
                 $kind->eventKey(), RemindersReached::class, 'entitlements', ['count', 'clients'], ['count'], defaultRules: [
@@ -171,6 +177,7 @@ final class EntitlementsServiceProvider extends ServiceProvider
         ));
 
         Livewire::addComponent(name: 'entitlements.rules', class: EntitlementRulesSettings::class);
+        Livewire::addComponent(name: 'entitlements.closures', class: BranchClosures::class);
         $navigation->add(new NavItem('entitlements-rules', 'entitlements::entitlements.rules.nav', 'settings.entitlements', 'calendar-clock', ['entitlements.manage_rules'], NavSection::Settings, 28, description: 'entitlements::entitlements.rules.nav_description'));
 
         // Règles des abonnements, par succursale (Réglages › Abonnements, direction seule).

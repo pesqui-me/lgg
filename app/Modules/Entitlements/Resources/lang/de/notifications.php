@@ -65,5 +65,10 @@ return [
             'title' => 'Am Empfang: :client (Zutritt gesperrt)',
             'body' => ':reason. :by wartet am Empfang. Bei Klärung in der Akte freigeben.',
         ],
+        'branch_closed' => [
+            'label' => 'Außerplanmäßige Schließung',
+            'title' => 'Studio geschlossen :dates',
+            'body' => ':reason · eingetragen von :by. :effect',
+        ],
     ],
 ];

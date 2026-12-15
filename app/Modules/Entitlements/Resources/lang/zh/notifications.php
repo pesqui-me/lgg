@@ -65,5 +65,10 @@ return [
             'title' => '前台：:client（已禁止入场）',
             'body' => ':reason。:by 在前台等您。如已解决，请在客户页面解除限制。',
         ],
+        'branch_closed' => [
+            'label' => '临时闭馆',
+            'title' => '闭馆 :dates',
+            'body' => ':reason · 由 :by 记录。:effect',
+        ],
     ],
 ];

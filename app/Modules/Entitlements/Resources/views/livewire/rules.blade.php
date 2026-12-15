@@ -256,5 +256,8 @@
                 </div>
             </div>
         </section>
+
+        {{-- Fermeture exceptionnelle : les jours rendus à tous les abonnés de la succursale choisie. --}}
+        <livewire:entitlements.closures :branch-id="$branch->id" :key="'closures-'.$branch->id" />
     @endif
 </div>

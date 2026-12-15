@@ -321,7 +321,7 @@ final class ClientEntitlements extends Component
     {
         $blocked = AccessBlock::activeFor($this->personId);
         $list = Entitlement::withSessionsUsed(Entitlement::query()->withoutGlobalScope('branch'))
-            ->with(['pauses', 'gifts', 'entries' => fn ($q) => $q->orderByDesc('entered_at')->orderByDesc('id')])
+            ->with(['pauses', 'gifts', 'closureRights', 'entries' => fn ($q) => $q->orderByDesc('entered_at')->orderByDesc('id')])
             ->where('person_id', $this->personId)
             ->orderByDesc('starts_on')->orderByDesc('id')
             ->get();

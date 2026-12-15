@@ -100,6 +100,24 @@ final class Entitlement extends Model
         return $this->hasMany(EntitlementGift::class)->withoutGlobalScope('branch')->orderBy('id');
     }
 
+    /**
+     * Les jours rendus par les fermetures exceptionnelles de la salle.
+     *
+     * @return HasMany<BranchClosureRight, $this>
+     */
+    public function closureRights(): HasMany
+    {
+        return $this->hasMany(BranchClosureRight::class)->withoutGlobalScope('branch')
+            ->whereHas('closure', fn (Builder $q) => $q->whereNull('cancelled_at'))
+            ->orderBy('id');
+    }
+
+    /** Jours de fermeture rendus (ils sont dans base_ends_on). */
+    public function closureDays(): int
+    {
+        return (int) $this->closureRights->sum('days');
+    }
+
     /** Jours offerts déjà ajoutés à la fin (ils sont dans base_ends_on). */
     public function giftedDays(): int
     {

@@ -65,5 +65,10 @@ return [
             'title' => 'En recepción: :client (acceso bloqueado)',
             'body' => ':reason. :by le espera en recepción. Desbloquee desde su ficha si está resuelto.',
         ],
+        'branch_closed' => [
+            'label' => 'Cierre excepcional',
+            'title' => 'Gimnasio cerrado :dates',
+            'body' => ':reason · registrado por :by. :effect',
+        ],
     ],
 ];

@@ -108,6 +108,13 @@
                 <p class="flex items-start gap-2 text-[14px]"><x-ui.icon name="pause" :size="18" class="mt-0.5 shrink-0 text-ink-muted" /><span>{{ $m('pause_planned', ['from' => $d($pause->starts_on), 'to' => $d($pause->ends_on)]) }}</span></p>
             @endif
 
+            {{-- Fermeture exceptionnelle de la salle : les jours rendus (à cet abonnement ou à ceux déjà payés ensuite), tant qu'elle est récente ou à venir. --}}
+            @if ($state !== 'ended')
+                @foreach (collect([$right, ...$membership['next']])->flatMap(fn ($e) => $e->closureRights)->filter(fn ($given) => $given->closure->ends_on->gte($membership['today']->subDays(30))) as $given)
+                    <p class="flex items-start gap-2 text-[14px]"><x-ui.icon name="calendar-x" :size="18" class="mt-0.5 shrink-0 text-ink-muted" /><span>{{ trans_choice('entitlements::entitlements.member.closure', $given->days, ['count' => $given->days, 'dates' => \App\Modules\Entitlements\Actions\CloseBranch::dates($given->closure)]) }}</span></p>
+                @endforeach
+            @endif
+
             @foreach ($membership['next'] as $next)
                 <p class="text-[14px]"><b>{{ $m('next', ['offer' => $next->offer_name]) }}</b> {{ $m('next_dates', ['from' => $d($next->starts_on, 'D MMM'), 'to' => $d($next->endsOn(), 'D MMM')]) }}</p>
             @endforeach
