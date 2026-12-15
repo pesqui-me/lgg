@@ -16,10 +16,12 @@ use App\Modules\Identity\Exceptions\StationRefused;
 use App\Modules\Inventory\Contracts\Stock;
 use App\Modules\Inventory\Data\SellableProduct;
 use App\Modules\Organization\Contracts\Settings;
+use App\Modules\Sales\Actions\EmailSaleReceipt;
 use App\Modules\Sales\Actions\RecordSale;
 use App\Modules\Sales\Data\NewSale;
 use App\Modules\Sales\Data\PaymentInput;
 use App\Modules\Sales\Data\PlanChangeQuote;
+use App\Modules\Sales\Data\Receipt;
 use App\Modules\Sales\Data\SaleLineInput;
 use App\Modules\Sales\Data\SaleProductInput;
 use App\Modules\Sales\Enums\PaymentMethod;
@@ -29,6 +31,8 @@ use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\DeskCatalog;
 use App\Modules\Sales\Queries\PlanChanges;
+use App\Modules\Sales\Queries\ReceiptSettings;
+use App\Modules\Sales\Queries\ReceiptSheet;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\ClientStatuses;
 use App\Support\Money\Money;
@@ -130,6 +134,9 @@ final class SaleDesk extends Component
 
     /** La vente enregistrée : le ticket passe en « Encaissé ». */
     public string $sold = '';
+
+    /** Le reçu envoyé à la demande par e-mail, à cette adresse. */
+    public string $emailedTo = '';
 
     /** Changement de formule à l'accueil : le gérant choisi pour le confirmer, et son code. */
     public string $approverId = '';
@@ -640,7 +647,7 @@ final class SaleDesk extends Component
     /** Ticket suivant : on garde la succursale, on repart de zéro. */
     public function newSale(BranchContext $context, BranchClock $clock): void
     {
-        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'walkIn', 'basket', 'shelf', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor');
+        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'walkIn', 'basket', 'shelf', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor', 'emailedTo');
         $this->lines = [self::line('', $clock->today($context->id()))];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
@@ -711,7 +718,41 @@ final class SaleDesk extends Component
             'approvers' => $needsApproval && ! $approved ? $approvals->approvers($branchId, 'sales.change_plan') : [],
             'approvedName' => $approved ? $this->staffName($this->approvedBy) : '',
             'soldApprover' => $sale?->planChange?->approved_by !== null ? $this->staffName($sale->planChange->approved_by) : '',
+            ...$this->receiptActions($sale, $locale),
         ]);
+    }
+
+    /** Le reçu de la vente encaissée : l'envoyer par e-mail à la demande (salle sans envoi automatique). */
+    public function emailReceipt(EmailSaleReceipt $email): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $sale = $this->sold !== '' ? Sale::query()->where('public_id', $this->sold)->first() : null;
+        if ($sale === null) {
+            return;
+        }
+        $to = $email->handle($sale, asked: true);
+        $this->emailedTo = $to ?? '';
+    }
+
+    /**
+     * Ce qu'on fait du reçu une fois encaissé : l'aperçu du papier, l'impression, WhatsApp, l'e-mail.
+     *
+     * @return array{receipt: Receipt|null, printUrl: string, whatsApp: string, emailTo: string|null, emailAuto: bool}
+     */
+    private function receiptActions(?Sale $sale, string $locale): array
+    {
+        if ($sale === null) {
+            return ['receipt' => null, 'printUrl' => '', 'whatsApp' => '', 'emailTo' => null, 'emailAuto' => false];
+        }
+        $sheet = app(ReceiptSheet::class);
+
+        return [
+            'receipt' => $sheet->for($sale, $locale),
+            'printUrl' => route('sales.receipt', ['sale' => $sale->public_id, 'imprimer' => 1]),
+            'whatsApp' => $sheet->whatsApp($sale, $locale),
+            'emailTo' => app(EmailSaleReceipt::class)->address($sale),
+            'emailAuto' => app(ReceiptSettings::class)->emailAuto($sale->branch_id),
+        ];
     }
 
     /**

@@ -8,17 +8,21 @@ use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Modules\Sales\Events\SaleRecorded;
 use App\Modules\Sales\Events\SaleRefunded;
 use App\Modules\Sales\Journal\SalesAlerts;
 use App\Modules\Sales\Journal\SalesErasureCheck;
 use App\Modules\Sales\Journal\SalesJournal;
+use App\Modules\Sales\Listeners\EmailReceiptOnSale;
 use App\Modules\Sales\Livewire\HomeHourly;
 use App\Modules\Sales\Livewire\HomeMyDay;
 use App\Modules\Sales\Livewire\HomeRecent;
 use App\Modules\Sales\Livewire\SaleDesk;
 use App\Modules\Sales\Livewire\SaleList;
 use App\Modules\Sales\Livewire\SaleShow;
+use App\Modules\Sales\Livewire\SalesSettings;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\SaleCommands;
 use App\Modules\Sales\Queries\SalesFigures;
 use App\Modules\Sales\Queries\SalesOfferSales;
@@ -34,12 +38,14 @@ use App\Support\Home\HomePanel;
 use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
+use App\Support\Navigation\NavSection;
 use App\Support\Notifications\Channel;
 use App\Support\Notifications\EventDefinition;
 use App\Support\Notifications\NotificationCatalog;
 use App\Support\Notifications\Recipient;
 use App\Support\Notifications\Rule;
 use App\Support\Offers\OfferSales;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -53,7 +59,10 @@ final class SalesServiceProvider extends ServiceProvider
     public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientJournal $journal, ClientAlerts $alerts, ClientErasure $erasure, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands, OfferSales $offerSales): void
     {
         $offerSales->add(SalesOfferSales::class);
+        // Le reçu part par e-mail au client une fois la vente enregistrée.
+        Event::listen(SaleRecorded::class, EmailReceiptOnSale::class);
         $navigation->add(new NavItem('sales', 'sales::sales.nav', 'sales.index', 'shopping-bag', ['sales.view'], order: 20, activeRoutes: 'sales.*'));
+        $navigation->add(new NavItem('sales-settings', 'sales::sales.receipt_settings.nav', 'settings.sales', 'receipt', ['sales.configure'], NavSection::Settings, 31, description: 'sales::sales.receipt_settings.nav_description'));
 
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'sales');
@@ -63,6 +72,7 @@ final class SalesServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'sales.list', class: SaleList::class);
         Livewire::addComponent(name: 'sales.desk', class: SaleDesk::class);
         Livewire::addComponent(name: 'sales.show', class: SaleShow::class);
+        Livewire::addComponent(name: 'sales.settings', class: SalesSettings::class);
         // Sur la fiche, les ventes vivent dans le journal ; « Vendre » est dans l'en-tête.
         $journal->add('sales', SalesJournal::class, 'sales.view', 'shopping-bag');
         // En tête de fiche : ce qui reste à payer.
@@ -93,6 +103,13 @@ final class SalesServiceProvider extends ServiceProvider
             new SettingDefinition('sales.max_discount_percent', SettingType::Integer, 20, SettingScope::Branch, 0, 100),
             // Autoriser une vente dont tout n'est pas encaissé tout de suite (reste à payer).
             new SettingDefinition('sales.allow_credit', SettingType::Boolean, false, SettingScope::Branch),
+            // Le reçu (Réglages › Caisse) : papier, en-tête, message du bas, envoi par e-mail.
+            new SettingDefinition(ReceiptSettings::FORMAT, SettingType::String, ReceiptSettings::DEFAULT_FORMAT, SettingScope::Branch),
+            new SettingDefinition(ReceiptSettings::NAME, SettingType::String, '', SettingScope::Branch),
+            new SettingDefinition(ReceiptSettings::TAX_ID, SettingType::String, '', SettingScope::Branch),
+            new SettingDefinition(ReceiptSettings::PHONE, SettingType::String, '', SettingScope::Branch),
+            new SettingDefinition(ReceiptSettings::FOOTER, SettingType::String, '', SettingScope::Branch),
+            new SettingDefinition(ReceiptSettings::EMAIL, SettingType::Boolean, ReceiptSettings::DEFAULT_EMAIL, SettingScope::Branch),
         );
 
         $catalog->declare(

@@ -75,6 +75,8 @@ enum Permission: string
      * direction ; à l'accueil, un gérant le confirme avec son code de poste.
      */
     case SalesChangePlan = 'sales.change_plan';
+    /** Réglages › Caisse (reçu, et la suite du module Caisse) : direction seule. */
+    case SalesConfigure = 'sales.configure';
     /** Voir les produits et le stock de la salle (prix, coût moyen, alertes) : gérant et direction. */
     case InventoryView = 'inventory.view';
     /** Entrer une livraison en stock, avec son coût : gérant et direction. */

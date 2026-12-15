@@ -108,7 +108,44 @@
 
                 {{-- Les offres, chacune à son meilleur prix pour ce client --}}
                 @if ($sale)
-                    {{-- Vente encaissée : la suite se passe dans le ticket (reçu, vente suivante). --}}
+                    {{-- Vente encaissée : la monnaie à rendre, puis le reçu (imprimer, WhatsApp, e-mail) et la vente suivante. --}}
+                    <section aria-labelledby="sold-title" class="grid grid-cols-1 justify-items-start gap-4 rounded-md border border-line bg-surface p-5 sm:p-7"
+                             x-data="{ printed: {{ $receipt?->isCopy() ? 'true' : 'false' }}, print(url) { let f = document.getElementById('ng-print-frame'); if (! f) { f = document.createElement('iframe'); f.id = 'ng-print-frame'; f.title = 'print'; f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0'; document.body.appendChild(f); } f.src = url; this.printed = true; } }">
+                        <span class="flex size-16 items-center justify-center rounded-full bg-success-soft text-success"><x-ui.icon name="check" :size="32" :stroke="2" /></span>
+                        <h2 id="sold-title" class="text-[30px] font-extrabold leading-none ng-condensed">{{ $gift ? __('sales::sales.desk.gift_done') : __('sales::sales.desk.collected', ['total' => $sale->total()->format($locale)]) }}</h2>
+                        @if ($sale->change_minor > 0)
+                            <p class="w-full rounded-sm bg-warning-soft px-4 py-3.5 text-[20px] font-extrabold">{{ __('sales::sales.desk.give_back', ['amount' => $sale->change()->format($locale)]) }}</p>
+                        @endif
+                        <p class="text-[16px]">{{ __('sales::sales.desk.collected_text', ['reference' => $saleRef]) }}</p>
+                        <p class="flex items-start gap-2 text-[14px] {{ $emailTo !== null && ($emailAuto || $emailedTo !== '') ? 'text-success' : 'text-ink-muted' }}">
+                            <x-ui.icon name="mail" :size="18" class="mt-px shrink-0" />
+                            <span>{{ match (true) {
+                                $emailTo !== null && ($emailAuto || $emailedTo !== '') => __('sales::sales.desk.receipt_mailed', ['email' => $emailTo]),
+                                $emailTo !== null => __('sales::sales.desk.receipt_mail_off'),
+                                $sale->person_id === null => __('sales::sales.desk.receipt_no_mail_walk_in'),
+                                default => __('sales::sales.desk.receipt_no_mail'),
+                            } }}</span>
+                        </p>
+                        @if ($soldApprover !== '')
+                            <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.change.confirmed_by', ['name' => $soldApprover]) }}</p>
+                        @endif
+                        <div class="flex flex-wrap gap-2.5">
+                            <button type="button" x-on:click="print('{{ $printUrl }}')" class="ng-press inline-flex h-12 items-center gap-2 rounded-sm bg-ink px-4.5 text-[15px] font-extrabold text-ink-inverse">
+                                <x-ui.icon name="printer" :size="18" /><span x-text="printed ? @js(__('sales::sales.receipt.reprint')) : @js(__('sales::sales.receipt.print'))">{{ $receipt?->isCopy() ? __('sales::sales.receipt.reprint') : __('sales::sales.receipt.print') }}</span>
+                            </button>
+                            <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="ng-press inline-flex h-12 items-center gap-2 rounded-sm border border-line-control bg-surface px-4.5 text-[15px] font-bold hover:border-ink">
+                                <x-ui.icon name="message-circle" :size="18" />{{ __('sales::sales.receipt.whatsapp_button') }}
+                            </a>
+                            @if ($emailTo !== null && ! $emailAuto && $emailedTo === '')
+                                <button type="button" wire:click="emailReceipt" class="ng-press inline-flex h-12 items-center gap-2 rounded-sm border border-line-control bg-surface px-4.5 text-[15px] font-bold hover:border-ink">
+                                    <x-ui.icon name="mail" :size="18" />{{ __('sales::sales.receipt.email_button') }}
+                                </button>
+                            @endif
+                            <button type="button" wire:click="newSale" class="ng-press inline-flex h-12 items-center rounded-sm border border-line-control bg-surface px-4.5 text-[15px] font-bold hover:border-ink">{{ __('sales::sales.desk.new_sale') }}</button>
+                        </div>
+                        <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.whatsapp_hint') }}</p>
+                        <a href="{{ route('sales.show', $sale->public_id) }}" wire:navigate class="text-[14px] font-bold text-brand-ink hover:underline">{{ __('sales::sales.desk.see_sale_ref', ['reference' => $saleRef]) }}</a>
+                    </section>
                 @elseif (! $hasOffers && ! $hasProducts)
                     <p class="rounded-md border border-line bg-surface p-4 text-ink-muted">{{ __('sales::sales.desk.no_offers') }}</p>
                 @else
@@ -401,31 +438,11 @@
             {{-- Le ticket --}}
             <aside id="ticket" x-ref="ticket" x-intersect:enter="ticketSeen = true" x-intersect:leave="ticketSeen = false" aria-label="{{ __('sales::sales.desk.ticket') }}" class="grid scroll-mt-20 grid-cols-1 overflow-hidden rounded-md border border-line bg-surface lg:sticky lg:top-20">
                 @if ($sale)
-                    <div class="grid grid-cols-1 justify-items-start gap-2.5 p-5">
-                        <span class="flex size-12 items-center justify-center rounded-full bg-success text-white"><x-ui.icon name="check" :size="26" :stroke="2.5" /></span>
-                        <p class="text-[22px] font-extrabold leading-tight">{{ $gift ? __('sales::sales.desk.gift_done') : __('sales::sales.desk.collected', ['total' => $sale->total()->format($locale)]) }}</p>
-                        <p class="text-[14px] text-ink-muted">{{ __('sales::sales.desk.collected_text', ['reference' => $saleRef]) }}</p>
-                        <ul class="grid w-full grid-cols-1 gap-1.5 border-y border-line py-2.5 text-[14px]">
-                            @foreach ($sale->lines as $line)
-                                <li wire:key="sold-{{ $line->id }}" class="flex items-baseline justify-between gap-3">
-                                    <span class="min-w-0 font-semibold">{{ $line->label }}@if ($line->isRegistrationFee() && $line->price_label)<span class="block text-[13px] font-normal text-ink-muted">{{ $line->price_label }}</span>@endif@if ($line->isProduct())<span class="block text-[13px] font-normal text-ink-muted">{{ __('sales::sales.show.qty_unit', ['qty' => $line->quantity, 'price' => $line->unitPrice($sale->currency)->format($locale)]) }}</span>@endif</span>
-                                    <span class="shrink-0 tabular-nums">{{ \App\Support\Money\Money::of($line->total_minor, $sale->currency)->format($locale) }}</span>
-                                </li>
-                            @endforeach
-                            @if ($sale->planChange)
-                                <li class="flex items-baseline justify-between gap-3 text-success">
-                                    <span class="min-w-0 font-semibold">{{ trans_choice('sales::sales.desk.change.ticket_line', $sale->planChange->credit_days, ['count' => $sale->planChange->credit_days, 'old' => $sale->planChange->offer_name]) }}</span>
-                                    <span class="shrink-0 font-bold tabular-nums">−{{ $sale->credit()->format($locale) }}</span>
-                                </li>
-                            @endif
-                        </ul>
-                        @if ($soldApprover !== '')
-                            <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.change.confirmed_by', ['name' => $soldApprover]) }}</p>
-                        @endif
-                        <div class="mt-1 flex flex-wrap gap-2">
-                            <a href="{{ route('sales.receipt', $sale->public_id) }}" target="_blank" class="ng-press inline-flex h-11 items-center gap-1.5 rounded-sm border border-line-control px-3 text-[14px] font-bold hover:bg-surface-sunken"><x-ui.icon name="printer" :size="16" />{{ __('sales::sales.desk.receipt') }}</a>
-                            <a href="{{ route('sales.show', $sale->public_id) }}" wire:navigate class="ng-press inline-flex h-11 items-center rounded-sm px-3 text-[14px] font-bold text-brand-ink hover:bg-surface-sunken">{{ __('sales::sales.desk.see_sale') }}</a>
-                            <button type="button" wire:click="newSale" class="ng-press inline-flex h-11 items-center rounded-sm bg-ink px-4 text-[14px] font-bold text-ink-inverse">{{ __('sales::sales.desk.new_sale') }}</button>
+                    {{-- Le reçu tel qu'il s'imprime (aperçu), avec son QR code. --}}
+                    <p class="px-4 pt-3.5 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ __('sales::sales.desk.receipt_preview') }}</p>
+                    <div class="flex justify-center overflow-hidden bg-surface-sunken px-3 py-5">
+                        <div @class(['shadow-[0_18px_30px_-22px_rgb(29_29_27/0.55)]', 'origin-top scale-[0.45] -mb-[60%] w-[190mm]' => ! $receipt->layout->format->isThermal()])>
+                            @include('sales::partials.receipt-paper', ['r' => $receipt])
                         </div>
                     </div>
                 @else

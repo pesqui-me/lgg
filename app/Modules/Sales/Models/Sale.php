@@ -26,17 +26,20 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int $subtotal_minor
  * @property int $discount_minor
  * @property int $total_minor
+ * @property int $change_minor
  * @property string|null $discount_reason
  * @property string|null $note
  * @property CarbonImmutable|null $refunded_at
  * @property string|null $refund_reason
  * @property int|null $refunded_by
+ * @property CarbonImmutable|null $receipt_emailed_at
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, SaleLine> $lines
  * @property-read Collection<int, SalePayment> $payments
  * @property-read SalePlanChange|null $planChange
+ * @property-read Collection<int, SaleReceiptPrint> $prints
  */
 final class Sale extends Model
 {
@@ -47,7 +50,7 @@ final class Sale extends Model
 
     protected $fillable = [
         'branch_id', 'number', 'person_id', 'currency', 'subtotal_minor', 'discount_minor', 'total_minor',
-        'discount_reason', 'note', 'created_by',
+        'change_minor', 'discount_reason', 'note', 'created_by',
     ];
 
     /**
@@ -82,6 +85,22 @@ final class Sale extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(SalePayment::class)->orderBy('id');
+    }
+
+    /**
+     * Les impressions du reçu : la première est l'original, les suivantes des duplicatas.
+     *
+     * @return HasMany<SaleReceiptPrint, $this>
+     */
+    public function prints(): HasMany
+    {
+        return $this->hasMany(SaleReceiptPrint::class)->orderBy('id');
+    }
+
+    /** La monnaie rendue en espèces au moment de la vente. */
+    public function change(): Money
+    {
+        return Money::of($this->change_minor, $this->currency);
     }
 
     public function subtotal(): Money
@@ -148,7 +167,9 @@ final class Sale extends Model
             'subtotal_minor' => 'integer',
             'discount_minor' => 'integer',
             'total_minor' => 'integer',
+            'change_minor' => 'integer',
             'refunded_at' => 'immutable_datetime',
+            'receipt_emailed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

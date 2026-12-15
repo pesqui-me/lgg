@@ -7,6 +7,7 @@ namespace App\Modules\Sales\Livewire;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Sales\Actions\AddSalePayment;
+use App\Modules\Sales\Actions\EmailSaleReceipt;
 use App\Modules\Sales\Actions\RefundSale;
 use App\Modules\Sales\Data\PaymentInput;
 use App\Modules\Sales\Enums\PaymentMethod;
@@ -14,6 +15,7 @@ use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\ReceiptSheet;
 use App\Support\Money\Money;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -44,6 +46,9 @@ final class SaleShow extends Component
     public string $refundReason = '';
 
     public string $error = '';
+
+    /** Le reçu vient de partir par e-mail, à cette adresse. */
+    public string $emailedTo = '';
 
     public function mount(string $sale): void
     {
@@ -83,9 +88,16 @@ final class SaleShow extends Component
         }
     }
 
-    public function render(Clients $clients, BranchCodes $codes, BranchClock $clock, StaffDirectory $directory): View
+    /** Envoie (ou renvoie) le reçu au client par e-mail. */
+    public function emailReceipt(EmailSaleReceipt $email): void
     {
-        $sale = $this->sale($this->publicId)->load(['lines', 'payments', 'planChange']);
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->emailedTo = $email->handle($this->sale($this->publicId), asked: true) ?? '';
+    }
+
+    public function render(Clients $clients, BranchCodes $codes, BranchClock $clock, StaffDirectory $directory, ReceiptSheet $sheet, EmailSaleReceipt $email): View
+    {
+        $sale = $this->sale($this->publicId)->load(['lines', 'payments', 'planChange', 'prints']);
         $tz = $clock->timezone($sale->branch_id);
 
         return view('sales::livewire.show', [
@@ -101,6 +113,9 @@ final class SaleShow extends Component
             'canRefund' => Gate::allows('sales.refund'),
             'locale' => app()->getLocale(),
             // Changement de formule : qui l'a confirmé (gérant ou direction).
+            'printUrl' => route('sales.receipt', ['sale' => $sale->public_id, 'imprimer' => 1]),
+            'whatsApp' => $sheet->whatsApp($sale, app()->getLocale()),
+            'emailTo' => $email->address($sale),
             'approver' => $sale->planChange?->approved_by !== null ? ($directory->names([$sale->planChange->approved_by])[$sale->planChange->approved_by] ?? '') : '',
         ]);
     }
