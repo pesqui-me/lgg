@@ -15,6 +15,7 @@ use App\Modules\Notifications\Livewire\HomeDecide;
 use App\Modules\Notifications\Livewire\Inbox;
 use App\Modules\Notifications\Livewire\Preferences;
 use App\Modules\Notifications\Livewire\Rules;
+use App\Modules\Notifications\Queries\BranchRuleSwitches;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
@@ -31,6 +32,7 @@ use App\Support\Navigation\NavSection;
 use App\Support\Notifications\NotifiableEvent;
 use App\Support\Notifications\NotificationCatalog;
 use App\Support\Notifications\ResolvesActionItem;
+use App\Support\Notifications\RuleSwitches;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -40,6 +42,8 @@ final class NotificationsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(NotificationCatalog::class);
+        // Grilles « Qui est prévenu » des modules : un rôle par règle et par succursale.
+        $this->app->bind(RuleSwitches::class, BranchRuleSwitches::class);
         $this->app->singleton(ChannelRegistry::class, function (): ChannelRegistry {
             $registry = new ChannelRegistry;
             $registry->register(new MailChannel);

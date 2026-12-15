@@ -11,14 +11,17 @@ use App\Modules\Entitlements\Actions\ClearRenewalAnswer;
 use App\Modules\Entitlements\Actions\RecordRenewalAnswer;
 use App\Modules\Entitlements\Actions\ResumeEntitlement;
 use App\Modules\Entitlements\Data\FollowUp;
+use App\Modules\Entitlements\Enums\ReminderStatus;
 use App\Modules\Entitlements\Enums\RenewalAnswer;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementPause;
+use App\Modules\Entitlements\Models\EntitlementReminder;
 use App\Modules\Entitlements\Models\RenewalResponse;
 use App\Modules\Entitlements\Queries\FollowUpMessage;
 use App\Modules\Entitlements\Queries\FollowUps;
 use App\Modules\Entitlements\Queries\RecentVisits;
+use App\Modules\Entitlements\Queries\ReminderLog;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
@@ -192,11 +195,11 @@ final class Renewals extends Component
     #[On('pause-request-answered')]
     public function pauseAnswered(): void {}
 
-    public function render(FollowUps $followUps, Clients $clients, BranchContext $context, Branches $branches, RecentVisits $visits, StaffDirectory $staff): View
+    public function render(FollowUps $followUps, Clients $clients, BranchContext $context, Branches $branches, RecentVisits $visits, StaffDirectory $staff, ReminderLog $log): View
     {
         $branchId = $context->id();
         $locale = app()->getLocale();
-        $data = ['tabs' => [], 'rows' => [], 'requests' => [], 'paused' => [], 'answered' => [], 'month' => null, 'callDays' => [], 'callMax' => ''];
+        $data = ['tabs' => [], 'rows' => [], 'requests' => [], 'paused' => [], 'answered' => [], 'month' => null, 'auto' => null, 'callDays' => [], 'callMax' => ''];
 
         if ($branchId !== null) {
             $today = $followUps->today($branchId);
@@ -216,14 +219,16 @@ final class Renewals extends Component
                 // Une demande traitée reste affichée, avec le lien WhatsApp pour prévenir le client.
                 $this->shownRequests = array_values(array_unique([...$this->shownRequests, ...$requests]));
                 $data['requests'] = $this->shownRequests;
-                $data['paused'] = $this->pausedRows($followUps->paused($branchId), $clients, $today, $locale);
+                $data['paused'] = $this->pausedRows($followUps->paused($branchId), $clients, $log, $today, $locale);
             } elseif ($this->tab === 'notees') {
                 $data['answered'] = $this->answeredRows($answered, $followUps, $clients, $staff, $today, $locale);
             } else {
-                $data['rows'] = $this->followUpRows($this->tab === 'carnets' ? $passes : $ending, $clients, $visits, $branchId, $today, $locale);
+                $data['rows'] = $this->followUpRows($this->tab === 'carnets' ? $passes : $ending, $clients, $visits, $log, $branchId, $today, $locale);
             }
 
             $data['month'] = $this->month($followUps->month($branchId), $branches->names([$branchId])[$branchId] ?? '', $locale);
+            // Ce que les rappels automatiques ont fait seuls cette semaine.
+            $data['auto'] = $log->week($branchId);
             $data['callDays'] = self::callDays($today, $locale);
             $data['callMax'] = $today->addDays(RecordRenewalAnswer::CALL_BACK_MAX_DAYS)->toDateString();
         }
@@ -231,6 +236,7 @@ final class Renewals extends Component
         return view('entitlements::livewire.renewals', $data + [
             'canAnswer' => Gate::allows('entitlements.follow_up'),
             'canResume' => Gate::allows('entitlements.pause'),
+            'canRules' => Gate::allows('entitlements.manage_rules'),
             'answers' => RenewalAnswer::cases(),
         ])->title(Translate::text('entitlements::entitlements.renewals.title'));
     }
@@ -239,10 +245,11 @@ final class Renewals extends Component
      * @param  list<FollowUp>  $followUps
      * @return list<array<string, mixed>>
      */
-    private function followUpRows(array $followUps, Clients $clients, RecentVisits $visits, int $branchId, CarbonImmutable $today, string $locale): array
+    private function followUpRows(array $followUps, Clients $clients, RecentVisits $visits, ReminderLog $log, int $branchId, CarbonImmutable $today, string $locale): array
     {
         $personIds = array_values(array_unique(array_map(fn (FollowUp $f): int => $f->personId, $followUps)));
         $cards = $clients->findMany($personIds);
+        $sent = $log->latest(array_map(fn (FollowUp $f): int => $f->entitlementId, $followUps));
         $came = $visits->for($personIds, $branchId);
         $canSell = Gate::allows('sales.sell') && Route::has('sales.create');
         $t = fn (string $key, array $replace = []): string => Translate::text('entitlements::entitlements.renewals.'.$key, $replace);
@@ -275,6 +282,7 @@ final class Renewals extends Component
                 },
                 'less' => RecentVisits::comesLess($v['recent'], $v['before']),
                 'due' => $f->due === null ? null : $this->dueLine($f->due, $today, $locale),
+                'auto' => $this->autoLine($sent->get($f->entitlementId), $today, $locale),
                 'phone' => $card->phone,
                 'tel' => $card->phone === null ? null : 'tel:'.preg_replace('/[^\d+]/', '', $card->phone),
                 'renew' => $canSell ? route('sales.create', ['client' => $card->code, 'offre' => $f->offerCode]) : null,
@@ -326,6 +334,32 @@ final class Renewals extends Component
     }
 
     /** « À rappeler aujourd'hui », ou la réponse notée qui revient ce jour. */
+    /**
+     * Le dernier rappel automatique : « E-mail de rappel parti hier », ou ce qui reste à faire à
+     * la main (pas d'e-mail, envoi raté).
+     *
+     * @return array{text: string, warn: bool}|null
+     */
+    private function autoLine(?EntitlementReminder $reminder, CarbonImmutable $today, string $locale): ?array
+    {
+        if ($reminder === null) {
+            return null;
+        }
+        $t = fn (string $key, array $replace = []): string => Translate::text('entitlements::entitlements.renewals.auto.'.$key, $replace);
+        $day = ($reminder->sent_at ?? $reminder->created_at)->setTimezone($today->getTimezone())->startOfDay();
+
+        return match ($reminder->status) {
+            ReminderStatus::NoEmail => ['text' => $t('no_email'), 'warn' => true],
+            ReminderStatus::Failed => ['text' => $t('failed'), 'warn' => true],
+            ReminderStatus::Queued => ['text' => $t('queued'), 'warn' => false],
+            default => ['text' => match ((int) $day->diffInDays($today)) {
+                0 => $t('sent_today'),
+                1 => $t('sent_yesterday'),
+                default => $t('sent_on', ['date' => self::day($day, $locale, 'ddd D MMM')]),
+            }, 'warn' => false],
+        };
+    }
+
     private function dueLine(RenewalResponse $due, CarbonImmutable $today, string $locale): string
     {
         if ($due->answer === RenewalAnswer::CallBack) {
@@ -344,9 +378,10 @@ final class Renewals extends Component
      * @param  list<array{right: Entitlement, pause: EntitlementPause}>  $paused
      * @return list<array<string, mixed>>
      */
-    private function pausedRows(array $paused, Clients $clients, CarbonImmutable $today, string $locale): array
+    private function pausedRows(array $paused, Clients $clients, ReminderLog $log, CarbonImmutable $today, string $locale): array
     {
         $cards = $clients->findMany(array_values(array_unique(array_map(fn (array $p): int => $p['right']->person_id, $paused))));
+        $sent = $log->latest(array_map(fn (array $p): int => $p['right']->id, $paused));
         $t = fn (string $key, array $replace = []): string => Translate::text('entitlements::entitlements.renewals.'.$key, $replace);
 
         $rows = [];
@@ -372,6 +407,7 @@ final class Renewals extends Component
                     $reason === null ? null : $reason.', '.trans_choice('entitlements::entitlements.renewals.pause_days', $pause->days(), ['count' => $pause->days()]),
                     $ends === null ? $right->offer_name : $t('pause_offer', ['offer' => $right->offer_name, 'date' => self::day($ends, $locale, 'D MMM YYYY')]),
                 ])),
+                'auto' => $this->autoLine($sent->get($right->id), $today, $locale),
             ];
         }
 

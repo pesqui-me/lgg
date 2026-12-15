@@ -9,6 +9,7 @@ use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Modules\Entitlements\Models\EntitlementEvent;
 use App\Modules\Entitlements\Models\EntitlementPauseRequest;
+use App\Modules\Entitlements\Models\EntitlementReminder;
 use App\Modules\Entitlements\Models\RenewalResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -37,6 +38,8 @@ final class MoveEntitlementsOnMerge
             EntitlementPauseRequest::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
                 ->update(['person_id' => $event->keptId]);
             RenewalResponse::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
+                ->update(['person_id' => $event->keptId]);
+            EntitlementReminder::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
                 ->update(['person_id' => $event->keptId]);
         });
     }

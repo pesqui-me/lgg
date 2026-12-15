@@ -16,5 +16,8 @@ Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
 Schedule::command('notifications:send-digests')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('notifications:escalate')->everyFifteenMinutes()->withoutOverlapping();
 
+// Rappels automatiques aux clients (fins d'abonnement, de pause, carnets), entre 8 h et 20 h.
+Schedule::command('entitlements:send-reminders')->everyFifteenMinutes()->withoutOverlapping();
+
 // Données personnelles laissées sans suite (pré-inscriptions de plus de 7 jours, selfies compris).
 Schedule::command('clients:purge-pre-registrations')->hourly()->withoutOverlapping();
