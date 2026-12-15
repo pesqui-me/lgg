@@ -47,8 +47,12 @@
                     @else
                         <x-ui.button variant="ghost" class="h-12" :href="route('catalog.offers.create', ['depuis' => $offer['publicId']])" wire:navigate><x-ui.icon name="copy" :size="18" />{{ $p('duplicate') }}</x-ui.button>
                         <x-ui.button variant="ghost" class="h-12" x-on:click="ask = ! ask" x-bind:aria-expanded="ask"><x-ui.icon name="archive" :size="18" />{{ $p('archive') }}</x-ui.button>
-                        <x-ui.button variant="secondary" class="h-12" :href="route('catalog.offers.edit', $offer['publicId'])" wire:navigate><x-ui.icon name="pencil" :size="18" />{{ $p('edit') }}</x-ui.button>
-                        @if ($offer['draft'])
+                        @unless ($offer['draft'] && ! $offer['priced'])
+                            <x-ui.button variant="secondary" class="h-12" :href="route('catalog.offers.edit', $offer['publicId'])" wire:navigate><x-ui.icon name="pencil" :size="18" />{{ $p('edit') }}</x-ui.button>
+                        @endunless
+                        @if ($offer['draft'] && ! $offer['priced'])
+                            <x-ui.button class="h-12" :href="route('catalog.offers.edit', $offer['publicId'])" wire:navigate><x-ui.icon name="tag" :size="18" />{{ __('catalog::catalog.list.set_prices') }}</x-ui.button>
+                        @elseif ($offer['draft'])
                             <x-ui.button class="h-12" wire:click="publish" wire:loading.attr="disabled" wire:target="publish"><x-ui.icon name="check" :size="18" :stroke="2.25" />{{ $p('publish') }}</x-ui.button>
                         @else
                             <x-ui.button class="h-12" wire:click="openChange" wire:loading.attr="disabled" wire:target="openChange"><x-ui.icon name="tag" :size="18" />{{ $p('change_price') }}</x-ui.button>

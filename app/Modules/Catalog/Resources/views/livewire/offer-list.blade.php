@@ -61,7 +61,37 @@
         </section>
     @endif
 
-    @if ($total === 0 && $filter !== 'archived')
+    @if ($total === 0 && $filter !== 'archived' && $canManage)
+        {{-- Installation neuve : le catalogue de départ, en brouillon. --}}
+        @php($picked = count(array_filter($starter)))
+        <section aria-labelledby="starter-title" class="flex max-w-[55rem] flex-col gap-5 rounded-md border border-line bg-surface p-5 sm:p-7">
+            <div class="flex items-start gap-4">
+                <span class="flex size-12 shrink-0 items-center justify-center rounded-sm bg-brand-soft text-brand-ink"><x-ui.icon name="sparkles" :size="24" /></span>
+                <div>
+                    <h2 id="starter-title" class="text-2xl font-extrabold tracking-tight ng-condensed">{{ __('catalog::catalog.starter.title') }}</h2>
+                    <p class="mt-1 max-w-[60ch] text-[15px] text-ink-muted">{{ __('catalog::catalog.starter.text') }}</p>
+                </div>
+            </div>
+            <div role="group" aria-label="{{ __('catalog::catalog.starter.label') }}" class="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
+                @foreach ($starter as $template => $on)
+                    <button type="button" wire:key="starter-{{ $template }}" wire:click="pickStarter('{{ $template }}')" aria-pressed="{{ $on ? 'true' : 'false' }}"
+                            @class(['ng-press flex items-start gap-3 rounded-md border-2 p-3.5 text-left', 'border-ink bg-surface' => $on, 'border-line bg-ground/60 hover:border-line-control' => ! $on])>
+                        <span @class(['mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-xs border-2 border-ink', 'bg-ink text-ink-inverse' => $on, 'bg-surface text-transparent' => ! $on])><x-ui.icon name="check" :size="14" :stroke="3" /></span>
+                        <span class="min-w-0">
+                            <span class="block text-[16px] font-extrabold">{{ __('catalog::catalog.starter.templates.'.$template.'.name') }}</span>
+                            <span class="mt-0.5 block text-[13px] text-ink-muted">{{ __('catalog::catalog.starter.templates.'.$template.'.what') }}</span>
+                        </span>
+                    </button>
+                @endforeach
+            </div>
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+                <x-ui.button class="h-12" wire:click="createStarter" wire:loading.attr="disabled" wire:target="createStarter" :disabled="$picked === 0">
+                    {{ $picked > 0 ? trans_choice('catalog::catalog.starter.create', $picked, ['count' => $picked]) : __('catalog::catalog.starter.none') }}
+                </x-ui.button>
+                <a href="{{ route('catalog.offers.create') }}" wire:navigate class="text-[15px] font-bold text-brand-ink hover:underline">{{ __('catalog::catalog.starter.scratch') }}</a>
+            </div>
+        </section>
+    @elseif ($total === 0 && $filter !== 'archived')
         <section class="flex max-w-[52rem] flex-col gap-4 rounded-md border border-line bg-surface p-6 sm:p-7">
             <div class="flex items-start gap-4">
                 <span class="flex size-12 shrink-0 items-center justify-center rounded-sm bg-brand-soft text-brand-ink"><x-ui.icon name="sparkles" :size="24" /></span>
@@ -205,7 +235,7 @@
                                     </div>
                                     <div class="shrink-0 text-right">
                                         @if ($row['was'])<p class="text-[12px] text-ink-muted line-through tabular-nums">{{ $row['was'] }}</p>@endif
-                                        <p @class(['text-[16px] font-extrabold tabular-nums whitespace-nowrap', 'text-brand-ink' => $row['was'], 'text-ink-muted font-semibold text-[14px]' => $row['price'] === null])>{{ $row['price'] ?? $l('not_priced') }}</p>
+                                        <p @class(['text-[16px] font-extrabold tabular-nums whitespace-nowrap', 'text-brand-ink' => $row['was'], 'text-ink-muted font-semibold text-[14px]' => $row['price'] === null])>{{ $row['price'] ?? ($card['priced'] ? $l('not_priced') : $l('to_price')) }}</p>
                                     </div>
                                 </li>
                             @endforeach
@@ -226,6 +256,10 @@
                                     <button type="button" wire:click="restore('{{ $card['publicId'] }}')" class="ng-press inline-flex h-10 items-center gap-2 rounded-sm border border-line-control bg-surface px-3.5 text-[14px] font-semibold hover:bg-surface-sunken">
                                         <x-ui.icon name="refresh-cw" :size="16" />{{ $l('restore') }}
                                     </button>
+                                @elseif (! $card['priced'])
+                                    <a href="{{ route('catalog.offers.edit', $card['publicId']) }}" wire:navigate class="ng-press inline-flex h-10 items-center gap-2 rounded-sm bg-brand px-3.5 text-[14px] font-bold text-on-brand hover:bg-brand-strong">
+                                        <x-ui.icon name="tag" :size="16" />{{ $l('set_prices') }}
+                                    </a>
                                 @else
                                     <button type="button" wire:click="publish('{{ $card['publicId'] }}')" class="ng-press inline-flex h-10 items-center gap-2 rounded-sm bg-brand px-3.5 text-[14px] font-bold text-on-brand hover:bg-brand-strong">
                                         <x-ui.icon name="check" :size="16" />{{ $l('publish') }}

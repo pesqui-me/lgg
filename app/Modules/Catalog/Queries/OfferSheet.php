@@ -222,6 +222,8 @@ final readonly class OfferSheet
             },
             'archived' => $offer->trashed(),
             'draft' => $offer->status === OfferStatus::Draft,
+            // Un brouillon sans aucun prix (catalogue de départ) : « Mettre les prix » avant « Mettre en vente ».
+            'priced' => OfferPrice::query()->withoutGlobalScope('branch')->where('offer_id', $offer->id)->where('is_available', true)->exists(),
         ];
     }
 

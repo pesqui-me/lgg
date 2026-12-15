@@ -86,6 +86,8 @@ return [
         'order_done' => 'Terminé',
         'order_up' => 'Monter « :name »',
         'order_saved' => 'Ordre enregistré.',
+        'to_price' => 'Prix à mettre',
+        'set_prices' => 'Mettre les prix',
     ],
     'wizard' => [
         'title_new' => 'Nouvelle offre',
@@ -267,6 +269,8 @@ return [
         'showcase_archived' => 'Cette offre est archivée : sa vitrine ne se modifie plus.',
         'highlights_many' => 'Pas plus de :max points forts.',
         'highlight_long' => 'Un point fort tient en :max caractères au plus.',
+        'starter_empty' => 'Choisissez au moins une offre.',
+        'starter_not_empty' => 'Le catalogue a déjà des offres : créez les suivantes avec « Nouvelle offre ».',
     ],
     'page' => [
         'back' => 'Toutes les offres',
@@ -596,5 +600,36 @@ return [
             'de' => 'Allemand',
             'es' => 'Espagnol',
         ],
+    ],
+    'starter' => [
+        'title' => 'Votre catalogue est vide',
+        'text' => 'Partez des offres que la plupart des salles proposent. Elles sont créées en brouillon : vous mettez vos prix, puis vous les mettez en vente.',
+        'label' => 'Offres à créer',
+        'templates' => [
+            'membership' => [
+                'name' => 'Tout accès',
+                'what' => 'Abonnement de 1, 3, 6 ou 12 mois',
+            ],
+            'pass' => [
+                'name' => 'Carnet',
+                'what' => '5, 10 ou 20 séances, valables 2 mois',
+            ],
+            'single' => [
+                'name' => 'Séance',
+                'what' => 'Une entrée, payée sur place',
+            ],
+            'trial' => [
+                'name' => 'Découverte',
+                'what' => '7 jours, une fois par personne',
+            ],
+            'coaching' => [
+                'name' => 'Coaching privé',
+                'what' => 'Une séance avec un coach, payée sur place',
+            ],
+        ],
+        'create' => 'Créer cette offre en brouillon|Créer ces :count offres en brouillon',
+        'none' => 'Choisissez au moins une offre',
+        'scratch' => 'Ou créer une offre de zéro',
+        'done' => ':count offre créée en brouillon. Mettez son prix, puis « Mettre en vente ».|:count offres créées en brouillon. Mettez leurs prix, puis « Mettre en vente ».',
     ],
 ];

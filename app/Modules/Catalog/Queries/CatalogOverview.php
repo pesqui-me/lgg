@@ -203,6 +203,8 @@ final readonly class CatalogOverview
             'badges' => $badges,
             'archived' => $offer->deleted_at !== null,
             'draft' => $offer->status === OfferStatus::Draft,
+            // Un brouillon sans aucun prix (catalogue de départ) : on met les prix avant de vendre.
+            'priced' => $offer->prices->contains(fn (OfferPrice $price): bool => $price->is_available),
         ];
     }
 

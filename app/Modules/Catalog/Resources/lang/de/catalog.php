@@ -86,6 +86,8 @@ return [
         'order_done' => 'Fertig',
         'order_up' => '„:name“ nach oben',
         'order_saved' => 'Reihenfolge gespeichert.',
+        'to_price' => 'Preis fehlt',
+        'set_prices' => 'Preise festlegen',
     ],
     'wizard' => [
         'title_new' => 'Neues Angebot',
@@ -267,6 +269,8 @@ return [
         'showcase_archived' => 'Dieses Angebot ist archiviert: Sein Schaufenster lässt sich nicht mehr ändern.',
         'highlights_many' => 'Höchstens :max Vorteile.',
         'highlight_long' => 'Ein Vorteil hat höchstens :max Zeichen.',
+        'starter_empty' => 'Wählen Sie mindestens ein Angebot.',
+        'starter_not_empty' => 'Der Katalog hat schon Angebote: Legen Sie weitere mit „Neues Angebot“ an.',
     ],
     'page' => [
         'back' => 'Alle Angebote',
@@ -596,5 +600,36 @@ return [
             'de' => 'Deutsch',
             'es' => 'Spanisch',
         ],
+    ],
+    'starter' => [
+        'title' => 'Ihr Katalog ist leer',
+        'text' => 'Starten Sie mit den Angeboten, die die meisten Studios haben. Sie werden als Entwurf angelegt: Sie setzen Ihre Preise und stellen sie dann in den Verkauf.',
+        'label' => 'Anzulegende Angebote',
+        'templates' => [
+            'membership' => [
+                'name' => 'All-inclusive',
+                'what' => 'Abo für 1, 3, 6 oder 12 Monate',
+            ],
+            'pass' => [
+                'name' => 'Mehrfachkarte',
+                'what' => '5, 10 oder 20 Einheiten, 2 Monate gültig',
+            ],
+            'single' => [
+                'name' => 'Einzeleintritt',
+                'what' => 'Ein Eintritt, vor Ort bezahlt',
+            ],
+            'trial' => [
+                'name' => 'Probewoche',
+                'what' => '7 Tage, einmal pro Person',
+            ],
+            'coaching' => [
+                'name' => 'Personal Training',
+                'what' => 'Eine Einheit mit Coach, vor Ort bezahlt',
+            ],
+        ],
+        'create' => 'Dieses Angebot als Entwurf anlegen|Diese :count Angebote als Entwurf anlegen',
+        'none' => 'Wählen Sie mindestens ein Angebot',
+        'scratch' => 'Oder ein Angebot neu anlegen',
+        'done' => ':count Angebot als Entwurf angelegt. Setzen Sie den Preis, dann „In den Verkauf“.|:count Angebote als Entwurf angelegt. Setzen Sie die Preise, dann „In den Verkauf“.',
     ],
 ];
