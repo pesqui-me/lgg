@@ -39,5 +39,12 @@ final readonly class NewSale
         public ?int $approvedBy = null,
         /** Les produits du panier, vendus au prix du jour et sortis du stock de la salle. */
         public array $products = [],
+        /**
+         * Remise au-delà de ce que l'accueil accorde sans code (10 % par défaut) : le gérant (ou la
+         * direction) qui l'a accordée avec son code de poste.
+         */
+        public ?int $discountApprovedBy = null,
+        /** « Amené par » : le coach de la salle qui a fait venir le client. */
+        public ?int $broughtBy = null,
     ) {}
 }

@@ -15,6 +15,8 @@ use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementSource;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Identity\Contracts\StaffApprovals;
+use App\Modules\Identity\Contracts\StaffDirectory;
+use App\Modules\Identity\Enums\Role;
 use App\Modules\Inventory\Contracts\Stock;
 use App\Modules\Inventory\Data\SellableProduct;
 use App\Modules\Inventory\Exceptions\StockRefused;
@@ -31,6 +33,7 @@ use App\Modules\Sales\Models\SalePayment;
 use App\Modules\Sales\Models\SalePlanChange;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\DiscountLimits;
 use App\Modules\Sales\Queries\PlanChanges;
 use App\Support\Money\Money;
 use App\Support\Offers\OfferHolders;
@@ -64,6 +67,8 @@ final readonly class RecordSale
         private BranchClock $clock,
         private Stock $stock,
         private BranchCodes $codes,
+        private DiscountLimits $limits,
+        private StaffDirectory $staff,
     ) {}
 
     public function handle(NewSale $input, ?int $by = null): Sale
@@ -127,14 +132,27 @@ final readonly class RecordSale
         if ($input->gift && mb_strlen($reason) < 3) {
             throw SaleRefused::because('gift_reason_required');
         }
+        $granter = null;
         if ($discount > 0 && ! $input->gift) {
-            $max = (int) $this->settings->get('sales.max_discount_percent', $input->branchId);
+            $max = $this->limits->max($input->branchId);
             if ($discount * 100 > $subtotal * $max) {
                 throw SaleRefused::because('discount_too_high', ['max' => $max]);
             }
             if (mb_strlen($reason) < 3) {
                 throw SaleRefused::because('discount_reason_required');
             }
+            // Au-delà de ce que l'accueil accorde seule : le gérant (code de poste) ou un vendeur qui en a le droit.
+            $free = $this->limits->free($input->branchId);
+            if ($by !== null && $discount * 100 > $subtotal * $free) {
+                $granter = $input->discountApprovedBy ?? $by;
+                if (! $this->approvals->allows($granter, $input->branchId, 'sales.discount')) {
+                    throw SaleRefused::because('discount_needs_manager', ['free' => $free]);
+                }
+            }
+        }
+        $broughtBy = $input->broughtBy;
+        if ($broughtBy !== null && ! in_array($broughtBy, $this->staff->activeIdsWithRole(Role::Coach, $input->branchId), true)) {
+            throw SaleRefused::because('brought_by_unknown');
         }
         $subtotal += $feeDue;
         [$change, $approver] = $this->planChange($input, $quotes, $by);
@@ -157,7 +175,7 @@ final readonly class RecordSale
             throw SaleRefused::because('must_pay_in_full');
         }
 
-        return DB::transaction(function () use ($input, $personId, $by, $quotes, $items, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue, $change, $approver, $changeGiven): Sale {
+        return DB::transaction(function () use ($input, $personId, $by, $quotes, $items, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue, $change, $approver, $changeGiven, $granter, $broughtBy): Sale {
             $number = (int) Sale::query()->withoutGlobalScope('branch')
                 ->where('branch_id', $input->branchId)->lockForUpdate()->max('number') + 1;
 
@@ -171,8 +189,10 @@ final readonly class RecordSale
                 'total_minor' => $total,
                 'change_minor' => $changeGiven,
                 'discount_reason' => $discount > 0 ? $reason : null,
+                'discount_approved_by' => $granter,
                 'note' => $input->note !== null && trim($input->note) !== '' ? trim($input->note) : null,
                 'created_by' => $by,
+                'brought_by' => $broughtBy,
             ]);
 
             // L'abonnement remplacé s'arrête hier, avant que la nouvelle formule ne commence aujourd'hui.

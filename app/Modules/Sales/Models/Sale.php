@@ -28,12 +28,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int $total_minor
  * @property int $change_minor
  * @property string|null $discount_reason
+ * @property int|null $discount_approved_by
  * @property string|null $note
  * @property CarbonImmutable|null $refunded_at
  * @property string|null $refund_reason
  * @property int|null $refunded_by
  * @property CarbonImmutable|null $receipt_emailed_at
  * @property int|null $created_by
+ * @property int|null $brought_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, SaleLine> $lines
@@ -50,7 +52,7 @@ final class Sale extends Model
 
     protected $fillable = [
         'branch_id', 'number', 'person_id', 'currency', 'subtotal_minor', 'discount_minor', 'total_minor',
-        'change_minor', 'discount_reason', 'note', 'created_by',
+        'change_minor', 'discount_reason', 'discount_approved_by', 'note', 'created_by', 'brought_by',
     ];
 
     /**

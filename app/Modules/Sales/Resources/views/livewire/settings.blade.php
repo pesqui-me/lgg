@@ -1,4 +1,4 @@
-{{-- Réglages › Caisse (direction) : le reçu, pour toutes les salles ou pour une salle. Les champs s'enregistrent en quittant la case ;
+{{-- Réglages › Caisse (direction) : le reçu et les remises, pour toutes les salles ou pour une salle. Les champs s'enregistrent en quittant la case ;
      à droite, le reçu tel qu'il sortira de l'imprimante. --}}
 @php
     $t = fn (string $key, array $replace = []): string => __('sales::sales.receipt_settings.'.$key, $replace);
@@ -8,6 +8,8 @@
     $label = 'mb-1 flex items-baseline justify-between gap-2 text-[13px] font-semibold';
     $atBranch = $branch !== null;
     $inherit = fn (string $key): string => $atBranch ? $t('same_as_all', ['value' => $inherited[$key]]) : '';
+    // L'accueil n'accorde jamais plus que le plafond : ces choix sont grisés.
+    $discOff = fn (string $f, int $c): bool => ($f === 'free' && $c > $discounts['max']) || ($f === 'max' && $c < $discounts['free']);
 @endphp
 <div class="grid grid-cols-1 gap-6">
     <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -26,6 +28,11 @@
                                 @class(['ng-press min-h-10 rounded-[5px] px-3.5 text-sm font-bold', 'bg-ink text-ink-inverse' => $branch?->id === $b->id, 'hover:bg-surface-sunken' => $branch?->id !== $b->id])>{{ $b->name }}</button>
                     @endforeach
                 </div>
+                @if ($overridden)
+                    <button type="button" wire:click="forget" class="ng-press inline-flex min-h-9 items-center gap-1.5 rounded-sm px-2 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken">
+                        <x-ui.icon name="undo-2" :size="15" />{{ $t('forget') }}
+                    </button>
+                @endif
             </div>
         @endif
     </header>
@@ -40,20 +47,16 @@
     @endif
 
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+        <div class="grid grid-cols-1 content-start gap-6">
         <section aria-labelledby="receipt-title" class="grid grid-cols-1 content-start gap-5 rounded-md border border-line bg-surface p-4 sm:p-5">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="grid gap-1">
                     <h2 id="receipt-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="receipt" :size="19" />{{ $t('receipt') }}</h2>
                     <p class="text-[14px] text-ink-muted">{{ $atBranch ? $t('branch_scope', ['branch' => $branch->name]) : (count($branches) > 1 ? $t('all_scope') : $t('one_scope')) }}</p>
                 </div>
-                @if ($overridden)
-                    <button type="button" wire:click="forget" class="ng-press inline-flex min-h-9 items-center gap-1.5 rounded-sm px-2 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken">
-                        <x-ui.icon name="undo-2" :size="15" />{{ $t('forget') }}
-                    </button>
-                @endif
             </div>
 
-            @if ($error !== '' && ! in_array($errorField, ['name', 'taxId', 'phone', 'footer'], true))
+            @if ($error !== '' && ! in_array($errorField, ['name', 'taxId', 'phone', 'footer', 'free', 'max'], true))
                 <p role="alert" class="flex items-center gap-2 rounded-sm border border-danger/40 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger">
                     <x-ui.icon name="circle-alert" :size="18" class="shrink-0" />{{ $error }}
                 </p>
@@ -106,6 +109,31 @@
                 </div>
             </div>
         </section>
+
+        {{-- Remises : la part de l'accueil sans code, le plafond avec le code du gérant. --}}
+        <section aria-labelledby="discounts-title" class="grid grid-cols-1 content-start gap-5 rounded-md border border-line bg-surface p-4 sm:p-5">
+            <div class="grid gap-1">
+                <h2 id="discounts-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="percent" :size="19" />{{ $t('discounts') }}</h2>
+                <p class="text-[14px] text-ink-muted">{{ $t('discounts_hint') }}</p>
+            </div>
+            @foreach (['free', 'max'] as $f)
+                <div class="grid gap-2">
+                    <p class="{{ $label }}"><span id="disc-{{ $f }}">{{ $t('discounts_'.$f) }}</span>
+                        @if ($atBranch && $discountOwn[$f] !== null)<button type="button" wire:click="inheritDiscount('{{ $f }}')" class="font-bold text-brand-ink hover:underline">{{ $t('use_common') }}</button>@endif
+                    </p>
+                    <div role="group" aria-labelledby="disc-{{ $f }}" class="flex flex-wrap rounded-sm border border-line-control bg-surface p-0.5">
+                        @foreach ($discountChoices[$f] as $c)
+                            <button type="button" wire:key="d-{{ $f }}-{{ $c }}" wire:click="pickDiscountLimit('{{ $f }}', {{ $c }})" aria-pressed="{{ $discounts[$f] === $c ? 'true' : 'false' }}" @disabled($discOff($f, $c))
+                                    @class(['ng-press min-h-11 flex-1 rounded-[5px] px-3 text-[14px] font-bold tabular-nums disabled:cursor-not-allowed disabled:opacity-35', 'bg-ink text-ink-inverse' => $discounts[$f] === $c, 'hover:bg-surface-sunken' => $discounts[$f] !== $c])>{{ $t('pct', ['pct' => $c]) }}</button>
+                        @endforeach
+                    </div>
+                    @if ($errorField === $f)
+                        <p role="alert" class="flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>
+                    @endif
+                </div>
+            @endforeach
+        </section>
+        </div>
 
         <aside aria-label="{{ $t('preview') }}" class="grid grid-cols-1 gap-3 lg:sticky lg:top-20">
             <p class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ $t('preview') }}</p>

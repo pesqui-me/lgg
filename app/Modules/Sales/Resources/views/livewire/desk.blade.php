@@ -604,17 +604,75 @@
                         @if ($gift && $totals && $hasOffer)
                             <input wire:model="discountReason" aria-label="{{ __('sales::sales.desk.gift_reason') }}" placeholder="{{ __('sales::sales.desk.gift_reason') }}" required class="h-10 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[14px] focus:border-ink focus:outline-none">
                             <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.gift_hint') }}</p>
-                        @elseif ($canDiscount && $totals && $hasLine)
-                            <div class="flex flex-wrap items-center gap-2 text-[13px]">
-                                <label for="f-discount" class="whitespace-nowrap text-ink-muted">{{ __('sales::sales.desk.desk_discount') }}</label>
-                                <input id="f-discount" inputmode="numeric" maxlength="3" wire:model.live.debounce.400ms="discountPercent" autocomplete="off"
-                                       @class(['h-9 w-16 rounded-sm border bg-surface px-2 text-right text-[14px] tabular-nums focus:border-ink focus:outline-none', 'border-danger' => $totals['tooHigh'], 'border-line-control' => ! $totals['tooHigh']])>
-                                <span class="whitespace-nowrap text-ink-muted">{{ __('sales::sales.desk.discount_max_short', ['max' => $totals['maxDiscount']]) }}</span>
-                            </div>
-                            @if ($totals['tooHigh'])
-                                <p class="text-[13px] font-bold text-danger">{{ __('sales::sales.desk.discount_ask', ['max' => $totals['maxDiscount']]) }}</p>
-                            @elseif ($totals['percent'] > 0)
-                                <input wire:model="discountReason" aria-label="{{ __('sales::sales.desk.discount_reason') }}" placeholder="{{ __('sales::sales.desk.discount_reason') }}" class="h-10 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[14px] focus:border-ink focus:outline-none">
+                        @elseif ($totals && $hasLine && $discountSteps !== [])
+                            {{-- Remise : un pourcentage et un motif d'un geste ; au-delà de la part de l'accueil, le code du gérant. --}}
+                            @php
+                                $discPct = $totals['percent'];
+                                $chip = 'ng-press inline-flex min-h-9 items-center rounded-sm border px-2.5 text-[13px] font-bold';
+                            @endphp
+                            <button type="button" wire:click="toggleDiscount" aria-expanded="{{ $discountOpen ? 'true' : 'false' }}" aria-controls="discount-panel"
+                                    @class(['ng-press inline-flex min-h-9 items-center gap-1.5 justify-self-start rounded-sm border border-dashed px-3 text-[13px] font-bold', 'border-ink' => $discPct > 0, 'border-line-control text-ink-muted hover:border-ink hover:text-ink' => $discPct === 0])>
+                                <x-ui.icon name="percent" :size="15" />
+                                {{ $discPct > 0 ? __('sales::sales.desk.disc.button_on', ['pct' => $discPct]).($discountReason !== '' ? ' · '.mb_strtolower($discountReason) : '') : __('sales::sales.desk.disc.button') }}
+                                <x-ui.icon name="chevron-down" :size="15" @class(['transition-transform', 'rotate-180' => $discountOpen]) />
+                            </button>
+                            @if ($discountOpen || $totals['tooHigh'])
+                                <div id="discount-panel" class="grid gap-3 rounded-sm border border-line bg-surface-sunken/60 p-3">
+                                    <div role="group" aria-label="{{ __('sales::sales.desk.disc.percent') }}" class="flex flex-wrap gap-1.5">
+                                        <button type="button" wire:click="pickDiscount(0)" aria-pressed="{{ $discPct === 0 ? 'true' : 'false' }}" @class([$chip, 'border-ink bg-ink text-ink-inverse' => $discPct === 0, 'border-line-control bg-surface hover:border-ink' => $discPct !== 0])>{{ __('sales::sales.desk.disc.none') }}</button>
+                                        @foreach ($discountSteps as $step)
+                                            <button type="button" wire:key="disc-{{ $step }}" wire:click="pickDiscount({{ $step }})" aria-pressed="{{ $discPct === $step ? 'true' : 'false' }}"
+                                                    @class([$chip, 'tabular-nums', 'border-ink bg-ink text-ink-inverse' => $discPct === $step, 'border-line-control bg-surface hover:border-ink' => $discPct !== $step])>
+                                                {{ __('sales::sales.desk.disc.pct', ['pct' => $step]) }}@if (! $canDiscount && $step > $discountFree)<x-ui.icon name="key-round" :size="13" class="ml-1 opacity-70" />@endif
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                    @if ($totals['tooHigh'])
+                                        <p class="text-[13px] font-bold text-danger">{{ __('sales::sales.desk.disc.too_high', ['max' => $discountMax]) }}</p>
+                                    @endif
+                                    @if ($discPct > 0)
+                                        <div role="group" aria-label="{{ __('sales::sales.desk.discount_reason') }}" class="flex flex-wrap gap-1.5">
+                                            @foreach ($discountReasons as $key => $label)
+                                                <button type="button" wire:key="reason-{{ $key }}" wire:click="pickReason('{{ $key }}')" aria-pressed="{{ $discountReasonKey === $key ? 'true' : 'false' }}"
+                                                        @class([$chip, 'border-ink bg-ink text-ink-inverse' => $discountReasonKey === $key, 'border-line-control bg-surface hover:border-ink' => $discountReasonKey !== $key])>{{ $label }}</button>
+                                            @endforeach
+                                            <button type="button" wire:click="pickReason('other')" aria-pressed="{{ $discountReasonKey === 'other' ? 'true' : 'false' }}"
+                                                    @class([$chip, 'border-ink bg-ink text-ink-inverse' => $discountReasonKey === 'other', 'border-line-control bg-surface hover:border-ink' => $discountReasonKey !== 'other'])>{{ __('sales::sales.desk.disc.other') }}</button>
+                                        </div>
+                                        @if ($discountReasonKey === 'other' || ($discountReasonKey === '' && $discountReason !== ''))
+                                            <input wire:model.live.blur="discountReason" aria-label="{{ __('sales::sales.desk.discount_reason') }}" placeholder="{{ __('sales::sales.desk.discount_reason') }}" maxlength="120" class="h-10 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[14px] focus:border-ink focus:outline-none">
+                                        @endif
+                                    @endif
+                                    <p class="text-[13px] text-ink-muted">{{ $canDiscount ? __('sales::sales.desk.disc.hint_manager', ['max' => $discountMax]) : ($discountFree > 0 ? __('sales::sales.desk.disc.hint', ['free' => $discountFree, 'max' => $discountMax]) : __('sales::sales.desk.disc.hint_none', ['max' => $discountMax])) }}</p>
+                                    @if ($discountApprovedName !== '')
+                                        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-bold text-success"><x-ui.icon name="circle-check" :size="17" />{{ __('sales::sales.desk.disc.approved', ['name' => $discountApprovedName, 'time' => $discountApprovedTime]) }}
+                                            <button type="button" wire:click="clearDiscountApproval" class="text-[13px] font-semibold text-ink-muted hover:text-ink hover:underline">{{ __('sales::sales.desk.change.approved_clear') }}</button></p>
+                                    @elseif ($discountNeedsCode && ! $totals['tooHigh'])
+                                        @if ($discountApprovers === [])
+                                            <p class="flex items-start gap-2 text-[14px]"><x-ui.icon name="key-round" :size="16" class="mt-0.5 shrink-0 text-ink-muted" /><span class="min-w-0">{{ __('sales::sales.desk.disc.no_manager') }}</span></p>
+                                        @else
+                                            <p class="flex items-center gap-2 text-[14px] font-extrabold"><x-ui.icon name="key-round" :size="16" />{{ __('sales::sales.desk.disc.manager_title', ['pct' => $discPct]) }}</p>
+                                            {{-- Le ticket est étroit : le gérant sur toute la largeur, puis son code et « Confirmer ». --}}
+                                            <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                                                <label class="sr-only" for="f-disc-approver">{{ __('sales::sales.desk.change.manager_pick') }}</label>
+                                                <select id="f-disc-approver" wire:model="discountApproverId" class="col-span-2 h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[15px] focus:border-ink focus:outline-none">
+                                                    <option value="">{{ __('sales::sales.desk.change.manager_pick') }}</option>
+                                                    @foreach ($discountApprovers as $id => $name)
+                                                        <option value="{{ $id }}">{{ $name }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <label class="sr-only" for="f-disc-pin">{{ __('sales::sales.desk.change.pin') }}</label>
+                                                <input id="f-disc-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" wire:model="discountPin" wire:keydown.enter.prevent="approveDiscount" placeholder="{{ __('sales::sales.desk.change.pin') }}"
+                                                       class="h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-center text-[17px] tracking-[0.3em] placeholder:text-[14px] placeholder:tracking-normal focus:border-ink focus:outline-none">
+                                                <button type="button" wire:click="approveDiscount" wire:loading.attr="disabled" wire:target="approveDiscount" class="ng-press h-11 rounded-sm bg-ink px-4 text-[14px] font-bold text-ink-inverse disabled:opacity-50">{{ __('sales::sales.desk.change.confirm') }}</button>
+                                            </div>
+                                            <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.disc.pin_hint') }}</p>
+                                            @if ($discountApprovalError !== '')
+                                                <p role="alert" class="text-[13px] font-bold text-danger">{{ $discountApprovalError }}</p>
+                                            @endif
+                                        @endif
+                                    @endif
+                                </div>
                             @endif
                         @endif
                     </div>
@@ -696,6 +754,19 @@
                             @unless ($gift)
                                 <button type="button" wire:click="toggleSplit" class="justify-self-start text-[13px] font-semibold text-ink-muted hover:text-ink hover:underline">{{ $splitPay ? __('sales::sales.desk.split_off') : __('sales::sales.desk.split') }}</button>
                             @endunless
+
+                            @if ($coaches !== [])
+                                {{-- « Amené par » : le coach qui a fait venir le client (ses commissions viendront du module Personnel). --}}
+                                <div role="group" aria-labelledby="brought-by" class="flex flex-wrap items-center gap-1.5 text-[13px]">
+                                    <span id="brought-by" class="mr-1 text-ink-muted">{{ __('sales::sales.desk.brought_by') }}</span>
+                                    <button type="button" wire:click="pickCoach('')" aria-pressed="{{ $broughtBy === '' ? 'true' : 'false' }}"
+                                            @class(['ng-press inline-flex min-h-9 items-center rounded-sm border px-3 font-bold', 'border-ink bg-ink text-ink-inverse' => $broughtBy === '', 'border-line-control bg-surface hover:border-ink' => $broughtBy !== ''])>{{ __('sales::sales.desk.brought_by_none') }}</button>
+                                    @foreach ($coaches as $id => $name)
+                                        <button type="button" wire:key="coach-{{ $id }}" wire:click="pickCoach('{{ $id }}')" aria-pressed="{{ $broughtBy === (string) $id ? 'true' : 'false' }}"
+                                                @class(['ng-press inline-flex min-h-9 items-center rounded-sm border px-3 font-bold', 'border-ink bg-ink text-ink-inverse' => $broughtBy === (string) $id, 'border-line-control bg-surface hover:border-ink' => $broughtBy !== (string) $id])>{{ $name }}</button>
+                                    @endforeach
+                                </div>
+                            @endif
 
                             @if ($error !== '')
                                 <x-ui.alert tone="danger">{{ $error }}</x-ui.alert>
