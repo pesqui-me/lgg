@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
-use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\RegisterClient;
@@ -52,12 +49,8 @@ beforeEach(function (): void {
     $create = app(CreateBranch::class);
     $this->branchA = $create->handle(new NewBranch('CAL', 'Club Démo Calavi', 'Africa/Porto-Novo'))->id;
     $this->branchB = $create->handle(new NewBranch('FID', 'Club Démo Fidjrossè', 'Africa/Porto-Novo'))->id;
-    $this->monthly = app(CreateOffer::class)->handle(new OfferInput('MENSUEL', ['fr' => 'Mensuel'], OfferKind::Membership, 1, DurationUnit::Month));
-    $this->single = app(CreateOffer::class)->handle(new OfferInput('SEANCE', ['fr' => 'Séance'], OfferKind::Single, isPublic: false));
-    foreach ([$this->branchA, $this->branchB] as $branch) {
-        app(SetOfferPrice::class)->handle($this->monthly, $branch, '15000');
-        app(SetOfferPrice::class)->handle($this->single, $branch, '2000');
-    }
+    $this->monthly = offerOnSale('Mensuel', OfferKind::Membership, [$this->branchA => '15000', $this->branchB => '15000'], 1, DurationUnit::Month);
+    $this->single = offerOnSale('Séance', OfferKind::Single, [$this->branchA => '2000', $this->branchB => '2000'], public: false);
     $this->reception = commandMember(Role::Reception, $this->branchA, 'accueil@example.test', 'Aïcha Démo');
     $this->coach = commandMember(Role::Coach, $this->branchA, 'coach@example.test', 'Koffi Démo');
     $this->awa = commandClient('Awa', '+229 01 97 00 00 01');

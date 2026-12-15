@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
-use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\RegisterClient;
@@ -36,10 +33,8 @@ beforeEach(function (): void {
     CarbonImmutable::setTestNow('2026-12-10 10:00:00');
     $this->branch = app(CreateBranch::class)->handle(new NewBranch('CAL', 'Club Démo Calavi', 'Africa/Porto-Novo'));
     $this->other = app(CreateBranch::class)->handle(new NewBranch('FID', 'Club Démo Fidjrossè', 'Africa/Porto-Novo'));
-    $this->monthly = app(CreateOffer::class)->handle(new OfferInput('MENSUEL', ['fr' => 'Mensuel'], OfferKind::Membership, 1, DurationUnit::Month));
-    $this->single = app(CreateOffer::class)->handle(new OfferInput('SEANCE', ['fr' => 'Séance'], OfferKind::Single, isPublic: false));
-    app(SetOfferPrice::class)->handle($this->monthly, $this->branch->id, '15000');
-    app(SetOfferPrice::class)->handle($this->single, $this->branch->id, '2000');
+    $this->monthly = offerOnSale('Mensuel', OfferKind::Membership, [$this->branch->id => '15000'], 1, DurationUnit::Month);
+    $this->single = offerOnSale('Séance', OfferKind::Single, [$this->branch->id => '2000'], public: false);
     $this->reception = app(InviteStaff::class)->handle(new NewStaff('Aïcha Démo', 'accueil@example.test', Role::Reception, $this->branch->id));
 
     // Un mois finit la veille du même jour du mois suivant : début le 14 novembre, fin le 13 décembre.

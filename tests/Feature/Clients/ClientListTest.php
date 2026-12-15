@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
-use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\ArchiveClient;
@@ -47,8 +44,7 @@ beforeEach(function (): void {
     $this->branch = app(CreateBranch::class)->handle(new NewBranch('CAL', 'Club Démo Calavi', 'Africa/Porto-Novo'));
     $this->reception = app(InviteStaff::class)->handle(new NewStaff('Accueil Démo', 'accueil@example.test', Role::Reception, $this->branch->id));
     $this->coach = app(InviteStaff::class)->handle(new NewStaff('Coach Démo', 'coach@example.test', Role::Coach, $this->branch->id));
-    $this->monthly = app(CreateOffer::class)->handle(new OfferInput('MENSUEL', ['fr' => 'Mensuel musculation'], OfferKind::Membership, 1, DurationUnit::Month));
-    app(SetOfferPrice::class)->handle($this->monthly, $this->branch->id, '15000');
+    $this->monthly = offerOnSale('Mensuel musculation', OfferKind::Membership, [$this->branch->id => '15000'], 1, DurationUnit::Month);
     app(BranchContext::class)->set($this->branch->id);
 
     // Awa finit dans 3 jours, Bio est actif, Ema a fini il y a 16 jours, Noé n'a jamais rien pris.
@@ -95,7 +91,7 @@ describe('filtres', function (): void {
             ->assertSeeHtml(e(route('sales.create', ['client' => $this->awa->code, 'offre' => 'MENSUEL'])))
             ->call('pick', 'lapsed')
             ->assertSeeHtml(e(route('sales.create', ['client' => $this->ema->code, 'offre' => 'MENSUEL'])))
-            ->assertSeeHtml('https://wa.me/2290197000003?text='.rawurlencode('Bonjour Ema, votre abonnement « Mensuel musculation » s\'est terminé le 24 novembre.'));
+            ->assertSeeHtml('https://wa.me/2290197000003?text='.rawurlencode('Bonjour Ema, votre abonnement « Mensuel musculation · 1 mois » s\'est terminé le 24 novembre.'));
     });
 
     it('cherche dans le filtre choisi', function (): void {

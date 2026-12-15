@@ -62,6 +62,8 @@ return [
         'no_pause' => 'No hay pausa en curso ni próxima.',
         'already_cancelled' => 'Este derecho ya está anulado.',
         'reason_required' => 'Indique un motivo de al menos 5 caracteres.',
+        'trial_used' => 'La prueba solo se puede usar una vez: ya utilizada el :date.',
+        'trial_new_clients_only' => 'La prueba es solo para clientes nuevos: este cliente ya tuvo un abono o un bono.',
     ],
     'home' => [
         'figure_members' => 'Abonados',

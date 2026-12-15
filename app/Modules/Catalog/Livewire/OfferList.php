@@ -4,60 +4,118 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Livewire;
 
-use App\Modules\Catalog\Actions\ArchiveOffer;
+use App\Modules\Catalog\Actions\PublishOffer;
 use App\Modules\Catalog\Actions\RestoreOffer;
+use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Catalog\Models\Offer;
+use App\Modules\Catalog\Queries\CatalogOverview;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
 use App\Support\I18n\Translate;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Catalogue : les offres de l'organisation et leur prix dans la succursale choisie
- * (ou le nombre de succursales qui la vendent, en vue consolidée).
+ * Les offres en cartes, par famille, avec leurs durées et leurs prix dans une succursale.
+ * La direction crée et modifie ; le gérant consulte les prix de sa succursale.
  */
 #[Layout('layouts::admin')]
 final class OfferList extends Component
 {
-    public bool $showArchived = false;
+    #[Url(as: 'famille', except: 'all')]
+    public string $filter = 'all';
 
-    public function mount(): void
+    #[Url(as: 'q', except: '')]
+    public string $search = '';
+
+    /** Succursale dont les prix sont affichés. */
+    #[Url(as: 'prix')]
+    public ?int $branch = null;
+
+    public string $notice = '';
+
+    public string $error = '';
+
+    public function mount(BranchContext $context, Branches $branches): void
     {
-        abort_unless(Gate::any(['catalog.manage_offers', 'catalog.manage_branch_prices']), 403);
+        abort_unless(Gate::any(['catalog.manage_offers', 'catalog.view']), 403);
+        if (! in_array($this->filter, CatalogOverview::FILTERS, true)) {
+            $this->filter = 'all';
+        }
+        $allowed = $this->branchIds($context, $branches);
+        if (! in_array($this->branch, $allowed, true)) {
+            $this->branch = $context->id() ?? ($allowed[0] ?? null);
+        }
+        $this->notice = (string) session()->pull('catalog.notice', '');
     }
 
-    public function archive(string $publicId, ArchiveOffer $archive): void
+    public function pick(string $filter): void
+    {
+        $this->filter = in_array($filter, CatalogOverview::FILTERS, true) ? $filter : 'all';
+    }
+
+    public function showBranch(int $branchId, BranchContext $context, Branches $branches): void
+    {
+        if (in_array($branchId, $this->branchIds($context, $branches), true)) {
+            $this->branch = $branchId;
+        }
+    }
+
+    public function publish(string $publicId, PublishOffer $publish): void
     {
         abort_unless(Gate::allows('catalog.manage_offers'), 403);
+        $this->reset('notice', 'error');
         $offer = Offer::query()->where('public_id', $publicId)->first();
-        if ($offer !== null) {
-            $archive->handle($offer);
+        if ($offer === null) {
+            return;
+        }
+        try {
+            $publish->handle($offer);
+            $this->notice = Translate::text('catalog::catalog.list.published', ['name' => $offer->name->in()]);
+        } catch (InvalidOffer $e) {
+            $this->error = $e->getMessage();
         }
     }
 
     public function restore(string $publicId, RestoreOffer $restore): void
     {
         abort_unless(Gate::allows('catalog.manage_offers'), 403);
+        $this->reset('notice', 'error');
         $offer = Offer::onlyTrashed()->where('public_id', $publicId)->first();
         if ($offer !== null) {
             $restore->handle($offer);
+            $this->notice = Translate::text('catalog::catalog.list.restored', ['name' => $offer->name->in()]);
         }
     }
 
-    public function render(BranchContext $context, Branches $branches): View
+    public function render(CatalogOverview $overview, BranchContext $context, Branches $branches): View
     {
-        $query = $this->showArchived ? Offer::onlyTrashed() : Offer::query();
-        $offers = $query->with('prices')->orderBy('sort_order')->orderBy('code')->get();
+        $locale = app()->getLocale();
+        $allowed = $this->branchIds($context, $branches);
+
+        $canManage = Gate::allows('catalog.manage_offers');
 
         return view('catalog::livewire.offer-list', [
-            'offers' => $offers,
-            'branchId' => $context->id(),
-            'branchCount' => count($branches->activeIds()),
-            'canManage' => Gate::allows('catalog.manage_offers'),
-            'locale' => app()->getLocale(),
+            ...$overview->handle($this->filter, $this->search, $this->branch, $locale, onSaleOnly: ! $canManage),
+            'branches' => count($allowed) > 1 ? $branches->names($allowed) : [],
+            'canManage' => $canManage,
         ])->title(Translate::text('catalog::catalog.list.title'));
+    }
+
+    /**
+     * La direction voit les prix de toutes les succursales ; un gérant, ceux de la sienne.
+     *
+     * @return list<int>
+     */
+    private function branchIds(BranchContext $context, Branches $branches): array
+    {
+        if (Gate::allows('catalog.manage_offers')) {
+            return $branches->activeIds();
+        }
+
+        return $context->id() !== null ? [$context->id()] : [];
     }
 }

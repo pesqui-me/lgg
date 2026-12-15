@@ -42,7 +42,7 @@ enum Role: string
                 Permission::IdentityViewStaff,
                 Permission::IdentityManageBranchStaff,
                 Permission::NotificationsManageBranchRules,
-                Permission::CatalogManageBranchPrices,
+                Permission::CatalogView,
                 Permission::SiteViewOrders,
                 Permission::ClientsView,
                 Permission::ClientsManage,

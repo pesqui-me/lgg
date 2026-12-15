@@ -2,6 +2,7 @@ import './photo';
 import './selfie';
 import './document';
 import './import';
+import './offer';
 import { qrInto } from './qr';
 
 // QR codes affichés par les pages (pré-inscription, affiche) : dessinés à la demande.

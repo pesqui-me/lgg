@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
-use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\RegisterClient;
@@ -28,12 +25,9 @@ beforeEach(function (): void {
     CarbonImmutable::setTestNow('2026-12-10 10:00:00');
     $this->branch = app(CreateBranch::class)->handle(new NewBranch('CAL', 'Club Démo Calavi', 'Africa/Porto-Novo'))->id;
     $this->other = app(CreateBranch::class)->handle(new NewBranch('FID', 'Club Démo Fidjrossè', 'Africa/Porto-Novo'))->id;
-    $this->monthly = app(CreateOffer::class)->handle(new OfferInput('MENSUEL', ['fr' => 'Mensuel'], OfferKind::Membership, 1, DurationUnit::Month));
-    $this->pass = app(CreateOffer::class)->handle(new OfferInput('PASS', ['fr' => 'Pass toutes salles'], OfferKind::Membership, 1, DurationUnit::Month, allBranchesAccess: true));
+    $this->monthly = offerOnSale('Mensuel', OfferKind::Membership, [$this->branch => '15000', $this->other => '12000'], 1, DurationUnit::Month);
+    $this->pass = offerOnSale('Pass', OfferKind::Membership, [$this->other => '25000'], 1, DurationUnit::Month, allBranches: true);
     // Le mensuel se vend dans les deux clubs ; le pass seulement à Fidjrossè.
-    app(SetOfferPrice::class)->handle($this->monthly, $this->branch, '15000');
-    app(SetOfferPrice::class)->handle($this->monthly, $this->other, '12000');
-    app(SetOfferPrice::class)->handle($this->pass, $this->other, '25000');
 });
 
 afterEach(fn () => CarbonImmutable::setTestNow());
@@ -60,7 +54,7 @@ it('laisse entrer un abonné actif, avec les jours restants et l\'offre à renou
     $check = accessCheck($awa, $this->branch);
 
     expect($check?->verdict)->toBe(AccessVerdict::Allowed)
-        ->and($check?->offerName)->toBe('Mensuel')
+        ->and($check?->offerName)->toBe('Mensuel · 1 mois')
         ->and($check?->endsOn?->toDateString())->toBe('2026-12-13')
         ->and($check?->daysLeft)->toBe(3)
         ->and($check?->renewOfferCode)->toBe('MENSUEL')
@@ -109,7 +103,7 @@ it('compte un abonnement fini ailleurs comme expiré, et un pass toutes salles p
     expect($expired?->verdict)->toBe(AccessVerdict::Expired)
         ->and($expired?->endsOn?->toDateString())->toBe('2026-10-31')
         ->and($pass?->verdict)->toBe(AccessVerdict::Allowed)
-        ->and($pass?->offerName)->toBe('Pass toutes salles')
+        ->and($pass?->offerName)->toBe('Pass · 1 mois')
         // Le pass ne se vend pas à Calavi : rien à renouveler ici.
         ->and($pass?->renewOfferCode)->toBeNull()
         ->and(accessCheck($bio, $this->other)?->renewOfferCode)->toBe('PASS');

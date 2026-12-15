@@ -235,7 +235,7 @@ describe('session ouverte sur un poste', function (): void {
         expect(app(BranchContext::class)->id())->toBe($this->branchA)
             ->and(Gate::allows('sales.sell'))->toBeTrue()
             ->and(Gate::allows('organization.manage_branch_settings'))->toBeFalse()
-            ->and(Gate::allows('catalog.manage_branch_prices'))->toBeFalse();
+            ->and(Gate::allows('catalog.view'))->toBeFalse();
 
         $this->withCookie(StationDevices::COOKIE, $this->declared->token)->get(route('settings.index'))->assertForbidden();
     });

@@ -6,9 +6,11 @@ namespace App\Modules\Catalog;
 
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Events\OfferPriceChanged;
-use App\Modules\Catalog\Livewire\OfferForm;
+use App\Modules\Catalog\Listeners\LockCodeOnFirstSale;
 use App\Modules\Catalog\Livewire\OfferList;
+use App\Modules\Catalog\Livewire\OfferWizard;
 use App\Modules\Catalog\Queries\OfferDirectory;
+use App\Modules\Entitlements\Events\EntitlementGranted;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Notifications\Channel;
@@ -16,6 +18,7 @@ use App\Support\Notifications\EventDefinition;
 use App\Support\Notifications\NotificationCatalog;
 use App\Support\Notifications\Recipient;
 use App\Support\Notifications\Rule;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -28,7 +31,7 @@ final class CatalogServiceProvider extends ServiceProvider
 
     public function boot(NotificationCatalog $catalog, Navigation $navigation): void
     {
-        $navigation->add(new NavItem('catalog', 'catalog::catalog.nav', 'catalog.offers', 'tag', ['catalog.manage_offers', 'catalog.manage_branch_prices'], order: 40, activeRoutes: 'catalog.*'));
+        $navigation->add(new NavItem('catalog', 'catalog::catalog.nav', 'catalog.offers', 'tag', ['catalog.manage_offers', 'catalog.view'], order: 40, activeRoutes: 'catalog.*'));
 
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'catalog');
@@ -36,7 +39,10 @@ final class CatalogServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/routes/web.php');
 
         Livewire::addComponent(name: 'catalog.offer-list', class: OfferList::class);
-        Livewire::addComponent(name: 'catalog.offer-form', class: OfferForm::class);
+        Livewire::addComponent(name: 'catalog.offer-wizard', class: OfferWizard::class);
+
+        // Première vente d'une offre : son code est figé.
+        Event::listen(EntitlementGranted::class, LockCodeOnFirstSale::class);
 
         $catalog->declare(
             new EventDefinition('catalog.price_changed', OfferPriceChanged::class, 'catalog', ['code', 'name', 'price', 'previous'], defaultRules: [

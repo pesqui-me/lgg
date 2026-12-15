@@ -62,6 +62,8 @@ return [
         'no_pause' => 'No current or upcoming pause.',
         'already_cancelled' => 'This right is already cancelled.',
         'reason_required' => 'Enter a reason of at least 5 characters.',
+        'trial_used' => 'A trial can only be taken once: already used on :date.',
+        'trial_new_clients_only' => 'Trials are for new clients only: this client has already had a membership or a pass.',
     ],
     'home' => [
         'figure_members' => 'Members',

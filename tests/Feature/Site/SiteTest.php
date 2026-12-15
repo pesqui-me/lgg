@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
 use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Identity\Actions\InviteStaff;
@@ -34,8 +32,7 @@ beforeEach(function (): void {
     config(['payments.fedapay' => ['sandbox' => true, 'secret_key' => 'sk_test_demo', 'webhook_secret' => 'wh']]);
 
     $this->branch = app(CreateBranch::class)->handle(new NewBranch('CAL', 'Club Démo Calavi', 'Africa/Porto-Novo', 'Calavi', 'Rue des Démos'));
-    $this->offer = app(CreateOffer::class)->handle(new OfferInput('MENSUEL', ['fr' => 'Mensuel', 'en' => 'Monthly'], OfferKind::Membership, 1, DurationUnit::Month));
-    app(SetOfferPrice::class)->handle($this->offer, $this->branch->id, '15000');
+    $this->offer = offerOnSale('Mensuel', OfferKind::Membership, [$this->branch->id => '15000'], 1, DurationUnit::Month, names: ['en' => 'Monthly']);
     $this->owner = app(InviteStaff::class)->handle(new NewStaff('Propriétaire Démo', 'owner@example.test', Role::Owner));
 });
 

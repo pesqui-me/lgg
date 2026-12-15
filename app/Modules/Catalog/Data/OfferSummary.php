@@ -9,13 +9,16 @@ use App\Modules\Catalog\Enums\OfferKind;
 use App\Support\Money\Money;
 
 /**
- * Une offre en vente dans une succursale, telle que les autres modules la voient.
+ * Ce qui se vend dans une succursale, tel que les autres modules le voient : une durée
+ * d'offre (« Illimité · 3 mois »), son code (ILLIMITE-3M) et son prix.
  */
 final readonly class OfferSummary
 {
     public function __construct(
+        /** Identifiant public de la durée vendue. */
         public string $publicId,
         public string $code,
+        /** Libellé complet : nom de l'offre et durée (« Illimité · 3 mois »). */
         public string $name,
         public string $description,
         public OfferKind $kind,
@@ -25,5 +28,12 @@ final readonly class OfferSummary
         public bool $allBranchesAccess,
         public int $branchId,
         public Money $price,
+        public string $offerPublicId = '',
+        /** Nom de l'offre seul (« Illimité »). */
+        public string $offerName = '',
+        /** Durée seule (« 3 mois », « 10 séances ») ; vide pour une séance. */
+        public string $durationLabel = '',
+        /** L'offre permet la pause (abonnements). */
+        public bool $allowPause = false,
     ) {}
 }

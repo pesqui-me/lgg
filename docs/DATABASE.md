@@ -52,7 +52,7 @@ l'Action qui change les faits, jamais par un cron.
 
 ```
 organization (1 ligne)          branches ─┬─ staff_assignments ── staff
-                                          ├─ offer_prices ── offers
+                                          ├─ offer_prices ── offer_durations ── offers
 licence (fichier, pas une table)          ├─ cash_days
                                           ├─ access_points ── access_events ── visits
 people ─┬─ credentials (qr, barcode, badge, fingerprint_ref, face_ref)

@@ -4,34 +4,38 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Models;
 
-use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
+use App\Modules\Catalog\Enums\OfferStatus;
 use App\Support\I18n\TranslatableCast;
 use App\Support\I18n\TranslatableText;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * Une offre du catalogue de l'organisation ; ses prix sont propres à chaque succursale.
+ * Une offre du catalogue de l'organisation (« Illimité », « Carnet ») ; elle se vend en une ou
+ * plusieurs durées, chacune avec son code et son prix dans chaque succursale.
  *
  * @property int $id
  * @property string $public_id
  * @property string $code
+ * @property CarbonImmutable|null $code_locked_at
  * @property TranslatableText $name
  * @property TranslatableText $description
  * @property OfferKind $kind
- * @property int|null $duration_value
- * @property DurationUnit|null $duration_unit
- * @property int|null $sessions
+ * @property OfferStatus $status
  * @property bool $all_branches_access
+ * @property bool $allow_pause
  * @property bool $is_public
  * @property int $sort_order
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property CarbonImmutable|null $deleted_at
+ * @property-read Collection<int, OfferDuration> $durations
+ * @property-read Collection<int, OfferPrice> $prices
  */
 final class Offer extends Model
 {
@@ -41,8 +45,8 @@ final class Offer extends Model
     protected $table = 'offers';
 
     protected $fillable = [
-        'code', 'name', 'description', 'kind', 'duration_value', 'duration_unit', 'sessions',
-        'all_branches_access', 'is_public', 'sort_order',
+        'code', 'code_locked_at', 'name', 'description', 'kind', 'status',
+        'all_branches_access', 'allow_pause', 'is_public', 'sort_order',
     ];
 
     /**
@@ -54,11 +58,31 @@ final class Offer extends Model
     }
 
     /**
+     * Durées en vente, de la plus courte à la plus longue.
+     *
+     * @return HasMany<OfferDuration, $this>
+     */
+    public function durations(): HasMany
+    {
+        return $this->hasMany(OfferDuration::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
      * @return HasMany<OfferPrice, $this>
      */
     public function prices(): HasMany
     {
         return $this->hasMany(OfferPrice::class);
+    }
+
+    public function isLocked(): bool
+    {
+        return $this->code_locked_at !== null;
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === OfferStatus::Draft;
     }
 
     /**
@@ -67,13 +91,13 @@ final class Offer extends Model
     protected function casts(): array
     {
         return [
+            'code_locked_at' => 'immutable_datetime',
             'name' => TranslatableCast::class,
             'description' => TranslatableCast::class,
             'kind' => OfferKind::class,
-            'duration_value' => 'integer',
-            'duration_unit' => DurationUnit::class,
-            'sessions' => 'integer',
+            'status' => OfferStatus::class,
             'all_branches_access' => 'boolean',
+            'allow_pause' => 'boolean',
             'is_public' => 'boolean',
             'sort_order' => 'integer',
             'deleted_at' => 'immutable_datetime',

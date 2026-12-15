@@ -66,7 +66,7 @@
 
                     @if ($mine && ($canPause || $canCancel))
                         <div class="flex flex-wrap gap-2">
-                            @if ($canPause && $e->kind === \App\Modules\Catalog\Enums\OfferKind::Membership && $e->base_ends_on)
+                            @if ($canPause && $e->isPausable())
                                 @if ($pausing)
                                     <button type="button" wire:click="resume('{{ $e->public_id }}')" class="{{ $btn }}"><x-ui.icon name="refresh-cw" :size="15" />{{ __('entitlements::entitlements.actions.resume') }}</button>
                                 @elseif ($left > 0)

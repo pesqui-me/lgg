@@ -66,11 +66,7 @@ final class SaleDesk extends Component
         $offer = '';
         $branchId = $context->id();
         if ($this->offerCode !== '' && $branchId !== null) {
-            foreach ($offers->forBranch($branchId) as $summary) {
-                if ($summary->code === mb_strtoupper($this->offerCode)) {
-                    $offer = $summary->publicId;
-                }
-            }
+            $offer = $offers->findByCode($this->offerCode, $branchId)->publicId ?? '';
         }
         $this->lines = [['offer' => $offer, 'startsOn' => $clock->today($branchId)]];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];

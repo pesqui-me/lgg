@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
-use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\MergeClients;
 use App\Modules\Clients\Actions\RegisterClient;
@@ -52,9 +49,7 @@ beforeEach(function (): void {
     $create = app(CreateBranch::class);
     $this->branchA = $create->handle(new NewBranch('CAL', 'Club Démo Calavi', 'Africa/Porto-Novo'))->id;
     $this->branchB = $create->handle(new NewBranch('FID', 'Club Démo Fidjrossè', 'Africa/Porto-Novo'))->id;
-    $this->single = app(CreateOffer::class)->handle(new OfferInput('SEANCE', ['fr' => 'Séance'], OfferKind::Single, isPublic: false));
-    app(SetOfferPrice::class)->handle($this->single, $this->branchA, '2000');
-    app(SetOfferPrice::class)->handle($this->single, $this->branchB, '3000');
+    $this->single = offerOnSale('Séance', OfferKind::Single, [$this->branchA => '2000', $this->branchB => '3000'], public: false);
     $this->owner = homeMember(Role::Owner, null, 'proprio@example.test', 'Serge Démo');
     $this->manager = homeMember(Role::Manager, $this->branchA, 'gerant@example.test', 'Rachid Démo');
     $this->reception = homeMember(Role::Reception, $this->branchA, 'accueil@example.test', 'Aïcha Démo');

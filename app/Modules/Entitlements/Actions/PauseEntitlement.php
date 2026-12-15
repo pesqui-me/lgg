@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Entitlements\Actions;
 
-use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Models\Entitlement;
@@ -28,7 +27,7 @@ final readonly class PauseEntitlement
     public function handle(Entitlement $entitlement, CarbonImmutable $startsOn, int $days, ?string $reason = null, ?int $by = null): EntitlementPause
     {
         $startsOn = $startsOn->startOfDay();
-        if ($entitlement->kind !== OfferKind::Membership || $entitlement->base_ends_on === null) {
+        if (! $entitlement->isPausable()) {
             throw EntitlementRefused::because('pause_not_allowed');
         }
         $status = $entitlement->statusOn($startsOn);
