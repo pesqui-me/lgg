@@ -95,6 +95,18 @@ it('ne propose pas un fournisseur actif dont les clés manquent', function (): v
     expect(Payment::query()->first()?->provider)->toBe(Provider::FedaPay);
 });
 
+it('garde l\'expiration du paiement quand le client choisit son fournisseur', function (): void {
+    enable(true, false);
+    fakeFedaPay();
+    $payment = demoPayment($this->branch);
+    $expires = $payment->expires_at->format('Y-m-d H:i:s');
+
+    app(ChooseProvider::class)->handle($payment, Provider::FedaPay);
+
+    expect($payment->refresh()->expires_at->format('Y-m-d H:i:s'))->toBe($expires)
+        ->and($payment->isOpen())->toBeTrue();
+});
+
 it('envoie directement chez FedaPay quand il est le seul actif', function (): void {
     enable(true, false);
     fakeFedaPay();
