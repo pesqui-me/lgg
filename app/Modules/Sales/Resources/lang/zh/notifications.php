@@ -10,5 +10,10 @@ return [
             'title' => '销售 :reference 已退款',
             'body' => '已退还 :amount。原因：:reason',
         ],
+        'sale_cancelled' => [
+            'label' => '15 分钟内取消的销售',
+            'title' => '销售 :reference 已取消',
+            'body' => '已退还 :amount。原因：:reason',
+        ],
     ],
 ];

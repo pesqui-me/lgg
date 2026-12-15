@@ -10,5 +10,10 @@ return [
             'title' => 'Verkauf :reference erstattet',
             'body' => ':amount erstattet. Grund: :reason',
         ],
+        'sale_cancelled' => [
+            'label' => 'Verkauf innerhalb von 15 Minuten storniert',
+            'title' => 'Verkauf :reference storniert',
+            'body' => ':amount zurückgegeben. Grund: :reason',
+        ],
     ],
 ];

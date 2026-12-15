@@ -30,6 +30,8 @@ final readonly class Receipt
         public string $rest,
         public ?string $words,
         public bool $refunded,
+        /** Annulée par le vendeur dans les 15 minutes. */
+        public bool $cancelled,
         /** Déjà imprimé : la prochaine impression est un duplicata. */
         public int $prints,
         /** Le lien du reçu en ligne (QR code, WhatsApp, e-mail), sans connexion. */

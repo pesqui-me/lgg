@@ -26,7 +26,7 @@ final readonly class SalesAlerts implements AlertSource
     public function alerts(int $personId): array
     {
         $locale = app()->getLocale();
-        $open = Sale::query()->withoutGlobalScope('branch')->with('payments')
+        $open = Sale::query()->withoutGlobalScope('branch')->with(['payments' => fn ($q) => $q->withoutGlobalScope('branch'), 'refunds' => fn ($q) => $q->withoutGlobalScope('branch')])
             ->where('person_id', $personId)
             ->whereNull('refunded_at')
             ->oldest('created_at')->oldest('id')

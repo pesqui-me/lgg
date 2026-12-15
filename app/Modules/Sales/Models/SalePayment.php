@@ -21,6 +21,7 @@ use LogicException;
  * @property int $amount_minor
  * @property string $currency
  * @property string|null $reference
+ * @property int|null $sale_refund_id
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
  */
@@ -32,7 +33,7 @@ final class SalePayment extends Model
 
     protected $table = 'sale_payments';
 
-    protected $fillable = ['sale_id', 'branch_id', 'method', 'amount_minor', 'currency', 'reference', 'created_by'];
+    protected $fillable = ['sale_id', 'branch_id', 'method', 'amount_minor', 'currency', 'reference', 'sale_refund_id', 'created_by'];
 
     public function amount(): Money
     {

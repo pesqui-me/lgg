@@ -111,6 +111,17 @@
                     {{-- Vente encaissée : la monnaie à rendre, puis le reçu (imprimer, WhatsApp, e-mail) et la vente suivante. --}}
                     <section aria-labelledby="sold-title" class="grid grid-cols-1 justify-items-start gap-4 rounded-md border border-line bg-surface p-5 sm:p-7"
                              x-data="{ printed: {{ $receipt?->isCopy() ? 'true' : 'false' }}, print(url) { let f = document.getElementById('ng-print-frame'); if (! f) { f = document.createElement('iframe'); f.id = 'ng-print-frame'; f.title = 'print'; f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0'; document.body.appendChild(f); } f.src = url; this.printed = true; } }">
+                      @if ($cancelled)
+                        {{-- Annulée par le vendeur : ce qu'il rend au client, puis la vente suivante. --}}
+                        <span class="flex size-16 items-center justify-center rounded-full bg-danger-soft text-danger"><x-ui.icon name="x" :size="32" :stroke="2" /></span>
+                        <h2 id="sold-title" class="text-[30px] font-extrabold leading-none ng-condensed">{{ __('sales::sales.cancel.done_title') }}</h2>
+                        @if ($giveBack !== [])
+                            <p class="w-full rounded-sm bg-warning-soft px-4 py-3.5 text-[20px] font-extrabold">{{ __('sales::sales.cancel.give_back', ['what' => implode(', ', $giveBack)]) }}</p>
+                        @endif
+                        <p class="text-[16px] leading-snug">{{ __('sales::sales.cancel.done_text', ['reference' => $saleRef]) }}</p>
+                        <button type="button" wire:click="newSale" class="ng-press inline-flex h-12 items-center rounded-sm bg-ink px-4.5 text-[15px] font-extrabold text-ink-inverse">{{ __('sales::sales.desk.new_sale') }}</button>
+                        <a href="{{ route('sales.show', $sale->public_id) }}" wire:navigate class="text-[14px] font-bold text-brand-ink hover:underline">{{ __('sales::sales.desk.see_sale_ref', ['reference' => $saleRef]) }}</a>
+                      @else
                         <span class="flex size-16 items-center justify-center rounded-full bg-success-soft text-success"><x-ui.icon name="check" :size="32" :stroke="2" /></span>
                         <h2 id="sold-title" class="text-[30px] font-extrabold leading-none ng-condensed">{{ $gift ? __('sales::sales.desk.gift_done') : __('sales::sales.desk.collected', ['total' => $sale->total()->format($locale)]) }}</h2>
                         @if ($sale->change_minor > 0)
@@ -144,7 +155,39 @@
                             <button type="button" wire:click="newSale" class="ng-press inline-flex h-12 items-center rounded-sm border border-line-control bg-surface px-4.5 text-[15px] font-bold hover:border-ink">{{ __('sales::sales.desk.new_sale') }}</button>
                         </div>
                         <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.whatsapp_hint') }}</p>
+                        @if ($canCancel && ! $cancelling)
+                            <p class="text-[13px] text-ink-muted">
+                                {{ __('sales::sales.cancel.desk_hint', ['time' => $cancelUntil]) }}
+                                <button type="button" wire:click="openCancel" class="font-bold text-danger underline-offset-2 hover:underline">{{ __('sales::sales.cancel.button') }}</button>
+                            </p>
+                        @elseif ($canCancel)
+                            {{-- Pas de <form> ici : tout le ticket en est déjà un (« Encaisser »). --}}
+                            <div role="group" aria-labelledby="desk-cancel-title" class="grid w-full gap-3 rounded-sm border-2 border-danger/40 bg-danger-soft/40 p-4">
+                                <p id="desk-cancel-title" class="text-[16px] font-extrabold">{{ __('sales::sales.cancel.title') }}</p>
+                                <p class="text-[14px] leading-snug">{{ $sale->paid()->isPositive() ? __('sales::sales.cancel.explain', ['amount' => $sale->paid()->format($locale)]) : __('sales::sales.cancel.explain_free') }}</p>
+                                <fieldset>
+                                    <legend class="mb-1.5 text-[13px] font-bold">{{ __('sales::sales.refund.why') }}</legend>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        @foreach ($cancelReasons as $why)
+                                            <button type="button" wire:click="pickCancelWhy('{{ $why->value }}')" aria-pressed="{{ $cancelWhy === $why->value ? 'true' : 'false' }}"
+                                                    @class(['ng-press inline-flex min-h-10 items-center rounded-sm border px-3 py-1.5 text-sm font-bold', 'border-ink bg-ink text-ink-inverse' => $cancelWhy === $why->value, 'border-line-control bg-surface hover:border-ink' => $cancelWhy !== $why->value])>{{ $why->label() }}</button>
+                                        @endforeach
+                                    </div>
+                                </fieldset>
+                                @if ($cancelWhy === 'other')
+                                    <x-ui.input name="cancelOther" wire:model="cancelOther" :label="__('sales::sales.refund.other_label')" />
+                                @endif
+                                @if ($cancelError !== '')
+                                    <p role="alert" class="text-[13px] font-bold text-danger">{{ $cancelError }}</p>
+                                @endif
+                                <div class="flex flex-wrap gap-2">
+                                    <x-ui.button variant="danger" wire:click="cancelSale" wire:loading.attr="disabled" wire:target="cancelSale" :disabled="$cancelWhy === ''">{{ __('sales::sales.cancel.confirm') }}</x-ui.button>
+                                    <x-ui.button variant="ghost" wire:click="$set('cancelling', false)">{{ __('sales::sales.cancel.keep') }}</x-ui.button>
+                                </div>
+                            </div>
+                        @endif
                         <a href="{{ route('sales.show', $sale->public_id) }}" wire:navigate class="text-[14px] font-bold text-brand-ink hover:underline">{{ __('sales::sales.desk.see_sale_ref', ['reference' => $saleRef]) }}</a>
+                      @endif
                     </section>
                 @elseif (! $hasOffers && ! $hasProducts)
                     <p class="rounded-md border border-line bg-surface p-4 text-ink-muted">{{ __('sales::sales.desk.no_offers') }}</p>

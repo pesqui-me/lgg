@@ -6,8 +6,10 @@ namespace App\Modules\Sales\Models;
 
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Ligne de vente, figée au moment de la vente : une offre et le droit d'accès créé, un produit
@@ -29,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $product_ref
  * @property string|null $product_code
  * @property-read Sale $sale
+ * @property-read Collection<int, SaleRefundLine> $refundLines
  */
 final class SaleLine extends Model
 {
@@ -51,6 +54,16 @@ final class SaleLine extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    /**
+     * Ce qui a été rendu de cette ligne (annulation, remboursements).
+     *
+     * @return HasMany<SaleRefundLine, $this>
+     */
+    public function refundLines(): HasMany
+    {
+        return $this->hasMany(SaleRefundLine::class);
     }
 
     public function unitPrice(string $currency): Money

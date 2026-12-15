@@ -227,6 +227,7 @@ final class SalesSettings extends Component
             rest: '',
             words: AmountInWords::sentence($total, $locale),
             refunded: false,
+            cancelled: false,
             prints: 0,
             link: '',
             approver: '',

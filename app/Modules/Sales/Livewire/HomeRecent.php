@@ -28,7 +28,7 @@ final class HomeRecent extends Component
         }
 
         [$from, $to] = $clock->dayRange($clock->today($branchId), $branchId);
-        $query = Sale::query()->with('payments')->where('created_at', '>=', $from)->where('created_at', '<', $to);
+        $query = Sale::query()->with(['payments', 'refunds'])->where('created_at', '>=', $from)->where('created_at', '<', $to);
         $total = (clone $query)->count();
         $sales = $query->orderByDesc('created_at')->limit(self::SHOWN)->get();
 

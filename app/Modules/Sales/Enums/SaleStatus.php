@@ -12,15 +12,17 @@ enum SaleStatus: string
     case Unpaid = 'unpaid';
     case Partial = 'partial';
     case Paid = 'paid';
+    case PartlyRefunded = 'partly_refunded';
     case Refunded = 'refunded';
+    case Cancelled = 'cancelled';
 
     public function tone(): string
     {
         return match ($this) {
             self::Paid => 'success',
-            self::Partial => 'warning',
+            self::Partial, self::PartlyRefunded => 'warning',
             self::Unpaid => 'danger',
-            self::Refunded => 'neutral',
+            self::Refunded, self::Cancelled => 'neutral',
         };
     }
 
