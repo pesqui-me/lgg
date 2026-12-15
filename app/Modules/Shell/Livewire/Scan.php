@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Shell\Livewire;
 
+use App\Modules\Shell\Data\ScanCard;
+use App\Modules\Shell\Enums\ScanResult;
 use App\Modules\Shell\Queries\ScanLookup;
+use App\Support\Branches\BranchContext;
+use App\Support\Clients\ClientEntries;
+use App\Support\Clients\ClientEntry;
+use App\Support\Clients\EntrySource;
+use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -12,6 +19,7 @@ use Livewire\Component;
 /**
  * Le scan, partout : une carte passée à la douchette (sur n'importe quel écran) ou devant la
  * caméra ouvre la fiche du client en moins d'une seconde, avec un son différent selon le verdict.
+ * Un client autorisé est noté entré (la séance d'un carnet est comptée), annulable 15 minutes.
  * Sur l'accueil du comptoir, la fiche est posée dans la page ; ailleurs, elle flotte en haut à
  * droite sans bloquer l'écran. Les derniers scans de la session restent visibles.
  */
@@ -39,7 +47,8 @@ final class Scan extends Component
     }
 
     /**
-     * Un code lu par la douchette ou la caméra ; rend le verdict pour le son.
+     * Un code lu par la douchette ou la caméra ; rend le verdict pour le son. Un client qui peut
+     * entrer est noté entré (une séance comptée pour un carnet), si l'on est dans une succursale.
      */
     public function scan(string $code, ScanLookup $lookup): string
     {
@@ -50,18 +59,52 @@ final class Scan extends Component
             return 'unknown';
         }
 
-        $history = self::history();
-        array_unshift($history, [
-            'code' => $card->code,
-            'name' => $card->name,
-            'headline' => $card->headline,
-            'result' => $card->result->value,
-            'at' => now()->getTimestamp(),
-        ]);
-        session()->put(self::SESSION, array_slice($history, 0, self::KEEP));
-        $this->code = $card->code;
+        $entry = null;
+        if ($card->result === ScanResult::Allowed && $card->personId !== null) {
+            $entry = $this->enter($card->personId, false);
+            if ($entry !== null) {
+                $card = $lookup->lookup($code, $entry);
+            }
+        }
+
+        $this->remember($card, $entry);
 
         return $card->result->value;
+    }
+
+    /** Une séance comptée par erreur : rendue tant que l'accueil le peut (15 minutes). */
+    public function undoEntry(ScanLookup $lookup): void
+    {
+        abort_unless(Gate::allows('entitlements.enter') && app()->bound(ClientEntries::class), 403);
+        $history = self::history();
+        $entryId = $history[0]['entry'] ?? null;
+        if ($entryId === null || ($history[0]['code'] ?? null) !== $this->code) {
+            return;
+        }
+
+        try {
+            $entry = app(ClientEntries::class)->undo($entryId, self::actor());
+        } catch (DomainException) {
+            // Délai passé ou déjà annulée : la fiche se redessine avec l'état réel.
+            return;
+        }
+        // La ligne de l'historique dit désormais « Séance rendue », pas « 1 séance comptée ».
+        $this->remember($lookup->lookup($this->code, $entry), $entry, replace: true);
+        $this->dispatch('entry-changed');
+    }
+
+    /** Client en pause qui revient plus tôt : la pause s'arrête aujourd'hui et il entre. */
+    public function resumeAndEnter(ScanLookup $lookup): void
+    {
+        abort_unless(Gate::allows('entitlements.pause'), 403);
+        $card = $this->code === '' ? null : $lookup->lookup($this->code);
+        if ($card?->personId === null) {
+            return;
+        }
+        $entry = $this->enter($card->personId, true);
+        if ($entry !== null) {
+            $this->remember($lookup->lookup($this->code, $entry), $entry, replace: true);
+        }
     }
 
     public function close(): void
@@ -73,17 +116,66 @@ final class Scan extends Component
     {
         $history = self::history();
         $current = $this->code !== '' && ($history[0]['code'] ?? null) === $this->code;
+        $entryId = $current ? ($history[0]['entry'] ?? null) : null;
+        $entry = $entryId !== null && app()->bound(ClientEntries::class) ? app(ClientEntries::class)->find($entryId) : null;
+        if ($entry !== null && $history[0]['repeat']) {
+            $entry = $entry->asRepeat();
+        }
 
         return view('shell::livewire.scan', [
-            'card' => $this->code === '' ? null : $lookup->lookup($this->code),
+            'card' => $this->code === '' ? null : $lookup->lookup($this->code, $entry),
             'at' => $current ? $history[0]['at'] : null,
             // Les lignes au-dessus de la fiche : les scans d'avant celui qui est affiché.
             'earlier' => $this->inline && $current ? array_slice($history, 1, 2) : [],
         ]);
     }
 
+    private function enter(int $personId, bool $resume): ?ClientEntry
+    {
+        $branchId = app(BranchContext::class)->id();
+        if ($branchId === null || ! Gate::allows('entitlements.enter') || ! app()->bound(ClientEntries::class)) {
+            return null;
+        }
+
+        try {
+            $entry = app(ClientEntries::class)->enter($personId, $branchId, EntrySource::Scan, self::actor(), $resume);
+        } catch (DomainException) {
+            return null;
+        }
+        $this->dispatch('entry-changed');
+
+        return $entry;
+    }
+
+    private function remember(ScanCard $card, ?ClientEntry $entry, bool $replace = false): void
+    {
+        $history = self::history();
+        // Repris après une pause : la ligne du refus est remplacée par celle de l'entrée.
+        if ($replace && ($history[0]['code'] ?? null) === $card->code) {
+            array_shift($history);
+        }
+        array_unshift($history, [
+            'code' => $card->code,
+            'name' => $card->name,
+            'headline' => $card->headline,
+            'result' => $card->result->value,
+            'at' => now()->getTimestamp(),
+            'entry' => $entry?->id,
+            'repeat' => $entry !== null && $entry->repeat,
+        ]);
+        session()->put(self::SESSION, array_slice($history, 0, self::KEEP));
+        $this->code = $card->code;
+    }
+
+    private static function actor(): ?int
+    {
+        $id = auth()->id();
+
+        return is_int($id) ? $id : null;
+    }
+
     /**
-     * @return list<array{code: string, name: string|null, headline: string, result: string, at: int}>
+     * @return list<array{code: string, name: string|null, headline: string, result: string, at: int, entry: string|null, repeat: bool}>
      */
     private static function history(): array
     {
@@ -98,6 +190,8 @@ final class Scan extends Component
                     'headline' => $entry['headline'],
                     'result' => $entry['result'],
                     'at' => $entry['at'],
+                    'entry' => is_string($entry['entry'] ?? null) ? $entry['entry'] : null,
+                    'repeat' => ($entry['repeat'] ?? false) === true,
                 ];
             }
         }

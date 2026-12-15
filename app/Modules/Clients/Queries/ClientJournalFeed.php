@@ -73,7 +73,7 @@ final readonly class ClientJournalFeed
             }
         }
         foreach ($this->journal->all() as $kind => $source) {
-            if (($filter === self::ALL || $filter === $kind) && Gate::allows($source['permission'])) {
+            if ((($filter === self::ALL && $source['inAll']) || $filter === $kind) && Gate::allows($source['permission'])) {
                 foreach (app($source['source'])->entries($person->id, $limit) as $entry) {
                     $items[] = ['entry' => $entry, 'note' => null];
                 }

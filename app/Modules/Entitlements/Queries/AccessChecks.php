@@ -7,6 +7,7 @@ namespace App\Modules\Entitlements\Queries;
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\OfferSummary;
 use App\Modules\Catalog\Enums\OfferKind;
+use App\Modules\Entitlements\Actions\RecordEntry;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Organization\Contracts\Branches;
@@ -18,8 +19,9 @@ use Illuminate\Support\Collection;
 
 /**
  * Le droit d'accès de clients dans une succursale, aujourd'hui : actif, en pause, abonné ailleurs,
- * pas encore commencé ou expiré, avec l'offre à revendre pour renouveler. Un droit « toutes
- * succursales » vaut partout ; les séances à l'unité et les droits annulés ne comptent pas.
+ * carnet vide, pas encore commencé ou expiré, avec l'offre à revendre pour renouveler. Un droit
+ * « toutes succursales » vaut partout ; une séance à l'unité ne vaut que le jour où elle sert ;
+ * les droits annulés ne comptent pas.
  */
 final readonly class AccessChecks implements ClientAccess
 {
@@ -38,10 +40,9 @@ final readonly class AccessChecks implements ClientAccess
         // Même représentation que les colonnes date : minuit, fuseau de l'application.
         $today = CarbonImmutable::parse(CarbonImmutable::now($timezone)->toDateString(), (string) config('app.timezone'));
 
-        $rights = Entitlement::query()->withoutGlobalScope('branch')
+        $rights = Entitlement::withSessionsUsed(Entitlement::query()->withoutGlobalScope('branch'))
             ->with('pauses')
             ->whereIn('person_id', $personIds)
-            ->where('kind', '!=', OfferKind::Single->value)
             ->whereNull('cancelled_at')
             ->get()
             ->groupBy('person_id');
@@ -66,14 +67,19 @@ final readonly class AccessChecks implements ClientAccess
     }
 
     /**
-     * @param  Collection<int, Entitlement>  $rights
+     * @param  Collection<int, Entitlement>  $all
      * @param  array<string, OfferSummary>  $forSale
      */
-    private function check(Collection $rights, ?int $branchId, CarbonImmutable $today, array $forSale): AccessCheck
+    private function check(Collection $all, ?int $branchId, CarbonImmutable $today, array $forSale): AccessCheck
     {
-        $here = $branchId === null
-            ? $rights
-            : $rights->filter(fn (Entitlement $e): bool => $e->branch_id === $branchId || $e->all_branches);
+        // Une séance à l'unité ne vaut que pour son jour, tant qu'elle n'a pas servi : elle ouvre la
+        // porte, mais ne fait ni « expiré » ni « à renouveler ».
+        $singles = $all->filter(fn (Entitlement $e): bool => $e->kind === OfferKind::Single);
+        $rights = $all->reject(fn (Entitlement $e): bool => $e->kind === OfferKind::Single)->values();
+        $local = fn (Collection $list): Collection => $branchId === null
+            ? $list
+            : $list->filter(fn (Entitlement $e): bool => $e->branch_id === $branchId || $e->all_branches);
+        $here = $local($rights);
 
         // L'offre à renouveler : la dernière prise ici, sinon ailleurs, si elle se vend ici.
         $latest = self::latest($here) ?? self::latest($rights);
@@ -82,11 +88,14 @@ final readonly class AccessChecks implements ClientAccess
         $price = $renew?->price;
 
         $status = fn (Entitlement $e): EntitlementStatus => $e->statusOn($today);
+        $live = fn (Entitlement $e): bool => $status($e) === EntitlementStatus::Active;
 
-        $active = $here->filter(fn (Entitlement $e): bool => $status($e) === EntitlementStatus::Active);
-        if ($active->isNotEmpty()) {
-            $open = $active->first(fn (Entitlement $e): bool => $e->endsOn() === null);
-            $right = $open ?? self::latest($active);
+        // Un abonnement en cours passe devant les carnets : il ouvre la porte sans rien décompter.
+        $active = $here->filter(fn (Entitlement $e): bool => $live($e) && ! $e->isExhausted());
+        $members = $active->filter(fn (Entitlement $e): bool => $e->kind === OfferKind::Membership);
+        if ($members->isNotEmpty()) {
+            $open = $members->first(fn (Entitlement $e): bool => $e->endsOn() === null);
+            $right = $open ?? self::latest($members);
             $ends = $right?->endsOn();
             [$then, $until] = $ends === null ? [null, null] : self::chained($here, $ends, $today);
 
@@ -99,6 +108,24 @@ final readonly class AccessChecks implements ClientAccess
                 renewPrice: $price,
                 thenOffer: $then,
                 thenUntil: $until,
+            );
+        }
+
+        // Sinon le carnet qui sera entamé à l'entrée : celui qui finit le plus tôt.
+        $pass = RecordEntry::byEnd($active)->first() ?? $local($singles)->first(fn (Entitlement $e): bool => $live($e) && ! $e->isExhausted());
+        if ($pass !== null) {
+            $ends = $pass->endsOn();
+
+            return new AccessCheck(
+                AccessVerdict::Allowed,
+                $pass->offer_name,
+                $ends,
+                daysLeft: $ends === null || $pass->kind === OfferKind::Single ? null : (int) $today->diffInDays($ends),
+                renewOfferCode: $code,
+                renewPrice: $price,
+                sessionsLeft: $pass->sessionsLeft(),
+                sessionsTotal: $pass->sessionsBought(),
+                single: $pass->kind === OfferKind::Single,
             );
         }
 
@@ -119,8 +146,22 @@ final readonly class AccessChecks implements ClientAccess
             );
         }
 
+        // Un carnet encore valable mais sans séance : refusé, avec « Vendre un carnet ».
+        $empty = RecordEntry::byEnd($here->filter(fn (Entitlement $e): bool => $live($e) && $e->isExhausted()))->first();
+        if ($empty !== null) {
+            return new AccessCheck(
+                AccessVerdict::Exhausted,
+                $empty->offer_name,
+                $empty->endsOn(),
+                renewOfferCode: $code,
+                renewPrice: $price,
+                sessionsLeft: 0,
+                sessionsTotal: $empty->sessionsBought(),
+            );
+        }
+
         if ($branchId !== null) {
-            $elsewhere = $rights->first(fn (Entitlement $e): bool => in_array($status($e), [EntitlementStatus::Active, EntitlementStatus::Paused], true));
+            $elsewhere = $rights->first(fn (Entitlement $e): bool => ($live($e) && ! $e->isExhausted()) || $status($e) === EntitlementStatus::Paused);
             if ($elsewhere !== null) {
                 return new AccessCheck(
                     AccessVerdict::Elsewhere,

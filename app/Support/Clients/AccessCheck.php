@@ -38,5 +38,10 @@ final readonly class AccessCheck
         public ?string $thenOffer = null,
         /** Le dernier jour couvert par la suite déjà payée, sans interruption. */
         public ?CarbonImmutable $thenUntil = null,
+        /** Carnet (ou séance) qui sera entamé à l'entrée : séances restantes ; null pour un abonnement. */
+        public ?int $sessionsLeft = null,
+        public ?int $sessionsTotal = null,
+        /** C'est une séance à l'unité qui ouvre la porte aujourd'hui (ni carnet, ni « à renouveler »). */
+        public bool $single = false,
     ) {}
 }

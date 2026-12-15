@@ -42,6 +42,10 @@ enum Permission: string
     case EntitlementsGrant = 'entitlements.grant';
     case EntitlementsPause = 'entitlements.pause';
     case EntitlementsCancel = 'entitlements.cancel';
+    /** Faire entrer un client (scan, « Entrée ») et annuler une entrée dans les 15 minutes. */
+    case EntitlementsEnter = 'entitlements.enter';
+    /** Rendre une séance après les 15 minutes, avec un motif. */
+    case EntitlementsUndoEntry = 'entitlements.undo_entry';
     case SalesView = 'sales.view';
     case SalesSell = 'sales.sell';
     case SalesDiscount = 'sales.discount';
@@ -63,6 +67,7 @@ enum Permission: string
             self::EntitlementsView,
             self::EntitlementsGrant,
             self::EntitlementsPause,
+            self::EntitlementsEnter,
             self::SalesView,
             self::SalesSell,
             self::SalesDiscount,

@@ -9,6 +9,7 @@ use App\Modules\Entitlements\Enums\EntitlementSource;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
 use App\Support\Branches\BelongsToBranch;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -40,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, EntitlementPause> $pauses
+ * @property-read Collection<int, EntitlementEntry> $entries
  */
 final class Entitlement extends Model
 {
@@ -75,6 +77,70 @@ final class Entitlement extends Model
     public function events(): HasMany
     {
         return $this->hasMany(EntitlementEvent::class)->orderByDesc('id');
+    }
+
+    /**
+     * Les entrées en salle permises par ce droit, dans toutes les succursales.
+     *
+     * @return HasMany<EntitlementEntry, $this>
+     */
+    public function entries(): HasMany
+    {
+        return $this->hasMany(EntitlementEntry::class)->withoutGlobalScope('branch');
+    }
+
+    /** Un carnet ou une séance : chaque entrée compte une séance. */
+    public function countsSessions(): bool
+    {
+        return $this->kind === OfferKind::Pass || $this->kind === OfferKind::Single;
+    }
+
+    /** Séances achetées : celles du carnet, une seule pour une séance à l'unité. */
+    public function sessionsBought(): ?int
+    {
+        return match ($this->kind) {
+            OfferKind::Pass => $this->sessions_total,
+            OfferKind::Single => $this->sessions_total ?? 1,
+            default => null,
+        };
+    }
+
+    /**
+     * Séances déjà comptées (entrées non annulées). Lues dans « sessions_used » quand la requête
+     * les a comptées d'avance (withSessionsUsed), sinon comptées ici.
+     */
+    public function sessionsUsed(): int
+    {
+        if (array_key_exists('sessions_used', $this->attributes)) {
+            return (int) $this->attributes['sessions_used'];
+        }
+
+        return $this->entries()->getQuery()->where('counted', true)->whereNull('undone_at')->count();
+    }
+
+    /** Séances restantes ; null pour un abonnement (entrées sans limite). */
+    public function sessionsLeft(): ?int
+    {
+        $bought = $this->sessionsBought();
+
+        return $bought === null ? null : max(0, $bought - $this->sessionsUsed());
+    }
+
+    /** Un carnet (ou une séance) dont toutes les séances sont utilisées. */
+    public function isExhausted(): bool
+    {
+        return $this->sessionsLeft() === 0;
+    }
+
+    /**
+     * Compte d'avance les séances utilisées de chaque droit (attribut sessions_used).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function withSessionsUsed(Builder $query): Builder
+    {
+        return $query->withCount(['entries as sessions_used' => fn (Builder $q) => $q->where('counted', true)->whereNull('undone_at')]);
     }
 
     /**

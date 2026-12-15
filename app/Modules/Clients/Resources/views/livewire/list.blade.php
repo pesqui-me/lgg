@@ -6,7 +6,7 @@
         'danger' => 'bg-danger-soft text-danger',
         'neutral' => 'bg-surface-sunken text-ink-muted',
     ];
-    $grid = 'md:grid md:grid-cols-[2.75rem_minmax(14rem,1.7fr)_minmax(11rem,1.3fr)_minmax(6rem,.6fr)_minmax(8.5rem,auto)] md:items-center md:gap-3';
+    $grid = 'md:grid md:grid-cols-[2.75rem_minmax(14rem,1.7fr)_minmax(11rem,1.3fr)_minmax(6rem,.6fr)_minmax(10.5rem,10.5rem)] md:items-center md:gap-3';
     $icon = 'ng-press inline-flex size-10 shrink-0 items-center justify-center rounded-sm';
 @endphp
 <div class="grid gap-4" x-data="{ sel: $wire.entangle('selected') }">

@@ -11,6 +11,8 @@ enum AccessVerdict: string
 {
     case Allowed = 'allowed';
     case Paused = 'paused';
+    /** Un carnet encore valable, mais toutes ses séances sont utilisées. */
+    case Exhausted = 'exhausted';
     case Elsewhere = 'elsewhere';
     case Scheduled = 'scheduled';
     case Expired = 'expired';

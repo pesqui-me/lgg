@@ -4,12 +4,14 @@
         'allowed' => 'bg-success-soft text-success',
         'refused' => 'bg-danger-soft text-danger',
         'pending' => 'bg-brand-soft text-brand-ink',
+        'undone' => 'bg-surface-sunken text-ink',
         default => 'bg-warning-soft text-warning',
     };
     $icon = fn (string $result): string => match ($result) {
         'allowed' => 'circle-check',
         'refused' => 'circle-x',
         'pending' => 'user-plus',
+        'undone' => 'undo-2',
         default => 'scan-line',
     };
     $factTone = fn (string $tone): string => match ($tone) {
@@ -19,6 +21,11 @@
     };
     $ago = fn (int $at): string => \Carbon\CarbonImmutable::createFromTimestamp($at)->settings(['locale' => app()->getLocale()])->diffForHumans(['short' => true]);
     $compact = $compact ?? false;
+    $infoTone = fn (string $tone): string => match ($tone) {
+        'warning' => 'border-brand bg-brand-soft text-ink',
+        'success' => 'border-success bg-success-soft text-ink',
+        default => 'border-line bg-surface-sunken text-ink',
+    };
 @endphp
 {{-- Les scans d'avant, puis le verdict de celui-ci, puis le client et ses gestes. --}}
 @foreach (array_reverse($earlier ?? []) as $line)
@@ -82,6 +89,20 @@
                     @endforeach
                 </ul>
             @endif
+            @if ($card->sessions !== null)
+                {{-- Les séances du carnet en points : orange = restantes, gris = utilisées. --}}
+                <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <span class="flex flex-wrap gap-1" role="img" aria-label="{{ trans_choice('shell::shell.scan.entry.dots', $card->sessions['left'], ['count' => $card->sessions['left'], 'total' => $card->sessions['total']]) }}">
+                        @for ($i = 0; $i < $card->sessions['total']; $i++)
+                            <span @class(['size-3.5 rounded-full border-2', 'border-line bg-line' => $i < $card->sessions['total'] - $card->sessions['left'], 'border-brand-ink bg-brand' => $i >= $card->sessions['total'] - $card->sessions['left']])></span>
+                        @endfor
+                    </span>
+                    <span @class(['text-[15px] font-extrabold', 'text-danger' => $card->sessions['left'] === 0, 'text-warning' => $card->sessions['left'] > 0 && $card->sessions['left'] <= 2])>{{ trans_choice('shell::shell.scan.entry.left', $card->sessions['left'], ['count' => $card->sessions['left']]) }}</span>
+                </div>
+            @endif
+            @if ($card->info !== null)
+                <p class="{{ $infoTone($card->infoTone) }} mt-3 rounded-sm border px-3 py-2 text-[14px] font-semibold">{{ $card->info }}</p>
+            @endif
             @if ($card->facts !== [] && ! $compact)
                 <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
                     @foreach ($card->facts as $fact)
@@ -109,7 +130,11 @@
 @if ($card->actions !== [])
     <div @class(['flex flex-wrap gap-2 px-4 pb-4 sm:px-6 sm:pb-6', 'pt-4 sm:pt-5' => $card->name === null])>
         @foreach ($card->actions as $action)
-            @if ($action->url !== null)
+            @if ($action->call !== null)
+                <x-ui.button :variant="$action->primary ? 'primary' : 'secondary'" wire:click="{{ $action->call }}" wire:loading.attr="disabled" class="{{ $compact ? 'grow sm:grow-0' : '' }}">
+                    <x-ui.icon :name="$action->icon" :size="18" />{{ $action->label }}
+                </x-ui.button>
+            @elseif ($action->url !== null)
                 <x-ui.button :variant="$action->primary ? 'primary' : 'secondary'" :href="$action->url" wire:navigate class="{{ $compact ? 'grow sm:grow-0' : '' }}">
                     <x-ui.icon :name="$action->icon" :size="18" />{{ $action->label }}
                 </x-ui.button>
@@ -120,4 +145,7 @@
             @endif
         @endforeach
     </div>
+@endif
+@if ($card->foot !== null)
+    <p @class(['px-4 pb-4 text-[13px] text-ink-muted sm:px-6 sm:pb-5', '-mt-1 sm:-mt-2' => $card->actions !== [], 'pt-4' => $card->actions === []])>{{ $card->foot }}</p>
 @endif

@@ -25,12 +25,14 @@ final readonly class ClientTimeline
     /**
      * @param  Collection<int, Entitlement>  $rights  les droits du client, pauses chargées
      * @param  callable(int): CarbonImmutable  $todayFor  aujourd'hui dans la succursale d'un droit
-     * @return array{months: list<array{left: float, label: string}>, today: float, lanes: list<list<array{id: string, name: string, state: string, left: float, width: float, from: CarbonImmutable, to: CarbonImmutable, pauses: list<array{left: float, width: float}>}>>, passes: list<Entitlement>, current: string|null}|null
+     * @param  list<CarbonImmutable>  $visits  les jours où le client est venu (jour de la succursale)
+     * @return array{months: list<array{left: float, label: string}>, today: float, lanes: list<list<array{id: string, name: string, state: string, left: float, width: float, from: CarbonImmutable, to: CarbonImmutable, pauses: list<array{left: float, width: float}>}>>, passes: list<Entitlement>, current: string|null, visits: list<array{left: float, day: CarbonImmutable}>}|null
      */
-    public function for(Collection $rights, callable $todayFor, string $locale): ?array
+    public function for(Collection $rights, callable $todayFor, string $locale, array $visits = []): ?array
     {
         $live = $rights->filter(fn (Entitlement $e): bool => $e->cancelled_at === null);
-        $passes = $live->filter(fn (Entitlement $e): bool => $e->kind === OfferKind::Pass
+        // Carnets et séances à l'unité encore utilisables ; un carnet vide passe dans l'historique.
+        $passes = $live->filter(fn (Entitlement $e): bool => $e->countsSessions() && ! $e->isExhausted()
             && in_array($e->statusOn($todayFor($e->branch_id)), [EntitlementStatus::Active, EntitlementStatus::Scheduled, EntitlementStatus::Paused], true))
             ->sortBy('starts_on')->values();
 
@@ -41,7 +43,7 @@ final readonly class ClientTimeline
             ->sortBy(fn (Entitlement $e): string => $e->starts_on->toDateString().'-'.str_pad((string) $e->id, 10, '0', STR_PAD_LEFT))
             ->values();
         if ($timed->isEmpty()) {
-            return $passes->isEmpty() ? null : ['months' => [], 'today' => 0.0, 'lanes' => [], 'passes' => array_values($passes->all()), 'current' => null];
+            return $passes->isEmpty() ? null : ['months' => [], 'today' => 0.0, 'lanes' => [], 'passes' => array_values($passes->all()), 'current' => null, 'visits' => []];
         }
 
         $first = $timed->min(fn (Entitlement $e): string => $e->starts_on->toDateString());
@@ -109,12 +111,23 @@ final readonly class ClientTimeline
             $lanes[$lane][] = $segment;
         }
 
+        // Les venues, un trait par jour, sous les abonnements : on voit qui vient et qui décroche.
+        $marks = [];
+        foreach ($visits as $day) {
+            $key = $day->toDateString();
+            if (! isset($marks[$key]) && $day->gte($from) && $day->lte($to)) {
+                $marks[$key] = ['left' => round(((int) $from->diffInDays($day->startOfDay()) + 0.5) * 100 / $span, 3), 'day' => $day->startOfDay()];
+            }
+        }
+        ksort($marks);
+
         return [
             'months' => $months,
             'today' => $pos($today),
             'lanes' => array_values($lanes),
             'passes' => array_values($passes->all()),
             'current' => $current,
+            'visits' => array_values($marks),
         ];
     }
 }

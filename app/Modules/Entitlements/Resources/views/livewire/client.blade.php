@@ -1,5 +1,6 @@
-{{-- Abonnements de la fiche client : la frise (avant, en cours, en pause, déjà payé), le détail de
-     celui qu'on touche et ses gestes, les carnets, puis l'historique replié. --}}
+{{-- Abonnements de la fiche client : la frise (avant, en cours, en pause, déjà payé, venues), le
+     détail de celui qu'on touche et ses gestes, les carnets et leurs séances, puis l'historique
+     replié. « Entrée » note une venue sans carte. --}}
 @php
     $S = \App\Modules\Entitlements\Enums\EntitlementStatus::class;
     $t = fn (string $key, array $replace = []): string => __('entitlements::entitlements.timeline.'.$key, $replace);
@@ -7,7 +8,10 @@
     $short = fn ($d): string => $d->settings(['locale' => $locale])->isoFormat('D MMM');
     $wday = fn ($d): string => $d->settings(['locale' => $locale])->isoFormat('ddd D MMM');
     $btn = 'ng-press inline-flex h-10 items-center gap-1.5 rounded-sm border border-line-control bg-surface px-3 text-sm font-bold hover:border-ink';
-    $isCurrent = fn ($e): bool => $e->cancelled_at === null && in_array($e->statusOn($todayFor($e->branch_id)), [$S::Active, $S::Paused, $S::Scheduled], true);
+    $isCurrent = fn ($e): bool => $e->cancelled_at === null && ! ($e->countsSessions() && $e->isExhausted())
+        && in_array($e->statusOn($todayFor($e->branch_id)), [$S::Active, $S::Paused, $S::Scheduled], true);
+    $en = fn (string $key, array $replace = []): string => __('entitlements::entitlements.entries.'.$key, $replace);
+    $hm = fn ($at): string => $at->format('H:i');
     $past = $entitlements->reject($isCurrent)->values();
     $segTone = [
         'past' => 'bg-line text-ink [--ng-halo:var(--ng-line)]',
@@ -17,17 +21,49 @@
     ];
 @endphp
 <section aria-labelledby="ent-title" class="rounded-md border border-line bg-surface">
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3 sm:px-5">
-        <h2 id="ent-title" class="text-lg font-extrabold">{{ $t('title') }}</h2>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3 sm:px-5">
+        <h2 id="ent-title" class="me-auto text-lg font-extrabold">{{ $t('title') }}</h2>
         @if ($frise && $frise['lanes'] !== [])
-            <ul class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12px] text-ink-muted" aria-label="{{ $t('legend') }}">
+            <ul class="order-last flex basis-full flex-wrap items-center gap-x-3.5 gap-y-1 text-[12px] text-ink-muted md:order-none md:basis-auto" aria-label="{{ $t('legend') }}">
                 <li class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-[3px] bg-brand" aria-hidden="true"></span>{{ $t('legend_current') }}</li>
                 <li class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-[3px] border-2 border-brand bg-brand-soft" aria-hidden="true"></span>{{ $t('legend_next') }}</li>
                 <li class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-[3px] border border-line-control text-ink ng-hatch" aria-hidden="true"></span>{{ $t('legend_pause') }}</li>
                 <li class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-[3px] bg-line" aria-hidden="true"></span>{{ $t('legend_past') }}</li>
+                @if ($frise['visits'] !== [])
+                    <li class="flex items-center gap-1.5"><span class="h-3 w-0.5 rounded-full bg-ink" aria-hidden="true"></span>{{ $t('legend_visit') }}</li>
+                @endif
             </ul>
         @endif
+        @if ($enterable)
+            {{-- Pas de carte sur lui : l'accueil note l'entrée ici, avec la même règle qu'au scan. --}}
+            <button type="button" wire:click="enter" wire:loading.attr="disabled" title="{{ $en('desk.hint') }}"
+                    class="ng-press inline-flex h-10 items-center gap-1.5 rounded-sm bg-brand px-3.5 text-sm font-bold text-on-brand hover:bg-brand-strong">
+                <x-ui.icon name="log-in" :size="16" />{{ $en('desk.enter') }}
+            </button>
+        @endif
     </div>
+    @if ($last)
+        @php
+            $lastUndo = $last->undoable() && $canEnter;
+            $lastText = match (true) {
+                $last->undoneAt !== null => $last->counted ? $en('desk.undone_session') : $en('desk.undone'),
+                $last->repeat => $en('desk.repeat', ['time' => $hm($last->enteredAt->setTimezone($zone))]),
+                $last->counted => $en('desk.counted', ['session' => (int) $last->session, 'total' => (int) $last->sessionsTotal]),
+                default => $en('desk.entered'),
+            };
+        @endphp
+        <div wire:key="last-{{ $last->id }}" role="status" @class(['mx-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm border px-3 py-2.5 sm:mx-5',
+                'border-success bg-success-soft' => $last->undoneAt === null,
+                'border-line bg-surface-sunken' => $last->undoneAt !== null])>
+            <x-ui.icon :name="$last->undoneAt === null ? 'log-in' : 'undo-2'" :size="18" @class(['shrink-0', 'text-success' => $last->undoneAt === null]) />
+            <p class="min-w-0 text-sm font-bold">{{ $lastText }}@if ($last->counted && $last->undoneAt === null && $last->sessionsLeft !== null)<span class="font-semibold text-ink-muted"> · {{ trans_choice('entitlements::entitlements.entries.left', $last->sessionsLeft, ['count' => $last->sessionsLeft]) }}</span>@endif</p>
+            @if ($lastUndo)
+                <button type="button" wire:click="undoEntry('{{ $last->id }}')" class="ng-press ms-auto inline-flex min-h-9 items-center gap-1.5 rounded-sm border border-line-control bg-surface px-3 py-1 text-sm font-bold hover:border-ink">
+                    <x-ui.icon name="undo-2" :size="15" />{{ $en('desk.undo', ['time' => $hm($last->undoUntil->setTimezone($zone))]) }}
+                </button>
+            @endif
+        </div>
+    @endif
     @if ($error !== '')
         <div class="px-4 pt-4 sm:px-5"><x-ui.alert tone="danger">{{ $error }}</x-ui.alert></div>
     @endif
@@ -66,6 +102,14 @@
                             @endforeach
                         </div>
                     @endforeach
+                    @if ($frise['visits'] !== [])
+                        {{-- Les venues : un trait par jour où le client est entré. --}}
+                        <div class="relative h-4" role="img" aria-label="{{ trans_choice('entitlements::entitlements.timeline.visits', count($frise['visits']), ['count' => count($frise['visits'])]) }}">
+                            @foreach ($frise['visits'] as $v)
+                                <span class="absolute top-0.5 h-3 w-0.5 -translate-x-1/2 rounded-full bg-ink/70" style="left: {{ $v['left'] }}%" title="{{ $wday($v['day']) }}"></span>
+                            @endforeach
+                        </div>
+                    @endif
                     <span class="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-ink" style="left: {{ $frise['today'] }}%" aria-hidden="true"></span>
                 </div>
                 <div class="relative h-6" aria-hidden="true">
@@ -81,11 +125,15 @@
             <p class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ $t('passes') }}</p>
             <div class="flex flex-wrap gap-2">
                 @foreach ($frise['passes'] as $pass)
-                    @php $sel = $chosen?->public_id === $pass->public_id; @endphp
+                    @php
+                        $sel = $chosen?->public_id === $pass->public_id;
+                        $pLeft = (int) $pass->sessionsLeft();
+                    @endphp
                     <button type="button" wire:key="pass-{{ $pass->public_id }}" wire:click="select('{{ $pass->public_id }}')" aria-pressed="{{ $sel ? 'true' : 'false' }}"
                             @class(['ng-press grid min-w-44 gap-0.5 rounded-sm border-2 px-3 py-2 text-left', 'border-ink bg-brand-soft/50' => $sel, 'border-line hover:border-line-control' => ! $sel])>
                         <span class="flex items-center gap-1.5 text-[14px] font-extrabold"><x-ui.icon name="ticket" :size="15" />{{ $pass->offer_name }}</span>
-                        <span class="text-[12px] text-ink-muted">{{ $pass->sessions_total ? trans_choice('entitlements::entitlements.panel.sessions', $pass->sessions_total, ['count' => $pass->sessions_total]).' · ' : '' }}{{ $pass->endsOn() ? $t('until', ['date' => $short($pass->endsOn())]) : $t('no_end') }}</span>
+                        <span @class(['text-[13px] font-bold', 'text-warning' => $pLeft <= 2, 'text-ink' => $pLeft > 2])>{{ trans_choice('entitlements::entitlements.entries.left_of', $pLeft, ['count' => $pLeft, 'total' => (int) $pass->sessionsBought()]) }}</span>
+                        <span class="text-[12px] text-ink-muted">{{ $pass->endsOn() ? $t('until', ['date' => $short($pass->endsOn())]) : $t('no_end') }}</span>
                     </button>
                 @endforeach
             </div>
@@ -120,8 +168,8 @@
                     <p class="mt-1 text-sm text-ink-muted">
                         {{ $branches[$e->branch_id] ?? '' }} ·
                         {{ $ends ? __('entitlements::entitlements.panel.period', ['from' => $wday($e->starts_on), 'to' => $wday($ends)]) : __('entitlements::entitlements.panel.from', ['from' => $wday($e->starts_on)]) }}
-                        @if ($e->sessions_total)
-                            · {{ trans_choice('entitlements::entitlements.panel.sessions', $e->sessions_total, ['count' => $e->sessions_total]) }}
+                        @if ($e->countsSessions())
+                            · {{ trans_choice('entitlements::entitlements.panel.sessions', (int) $e->sessionsBought(), ['count' => (int) $e->sessionsBought()]) }}
                         @endif
                     </p>
                     <p class="mt-0.5 text-sm">
@@ -144,6 +192,10 @@
                     @if ($e->pausedDays() > 0)
                         <p class="mt-0.5 text-[13px] text-ink-muted">{{ trans_choice('entitlements::entitlements.panel.paused_days', $e->pausedDays(), ['count' => $e->pausedDays()]) }} : {{ $e->pauses->map(fn ($p) => $short($p->starts_on).' → '.$short($p->ends_on))->implode(', ') }}</p>
                     @endif
+                    @if (! $e->countsSessions() && in_array($status, [$S::Active, $S::Paused, $S::Expired], true))
+                        @php $came = $e->entries->reject(fn ($x) => $x->isUndone()); @endphp
+                        <p class="mt-0.5 flex items-center gap-1.5 text-[13px] text-ink-muted"><x-ui.icon name="log-in" :size="14" />{{ trans_choice('entitlements::entitlements.entries.visits', $came->count(), ['count' => $came->count()]) }}@if ($came->isNotEmpty()) · {{ $en('last_visit', ['date' => $wday($local($came->first()))]) }}@endif</p>
+                    @endif
                 </div>
 
                 @if ($mine && $live && ($canPause || $canCancel))
@@ -165,7 +217,79 @@
                 @endif
             </div>
 
-            @if ($total && $done > 0)
+            @if ($e->countsSessions())
+                @php
+                    $bought = (int) $e->sessionsBought();
+                    $sLeft = (int) $e->sessionsLeft();
+                    $used = $e->entries->filter(fn ($x) => $x->counted)->values();
+                    $rank = $used->reject(fn ($x) => $x->isUndone())->sortBy([['entered_at', 'asc'], ['id', 'asc']])->values()->pluck('id')->flip();
+                @endphp
+                {{-- Les séances du carnet : orange = restantes, gris = utilisées ; puis chaque séance, annulable. --}}
+                <div class="grid gap-3">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        @if ($bought <= 30)
+                            <span class="flex flex-wrap gap-1" role="img" aria-label="{{ trans_choice('entitlements::entitlements.entries.dots', $sLeft, ['count' => $sLeft, 'total' => $bought]) }}">
+                                @for ($i = 0; $i < $bought; $i++)
+                                    <span @class(['size-3.5 rounded-full border-2', 'border-line bg-line' => $i < $bought - $sLeft, 'border-brand-ink bg-brand' => $i >= $bought - $sLeft])></span>
+                                @endfor
+                            </span>
+                        @endif
+                        <span @class(['text-[15px] font-extrabold', 'text-danger' => $sLeft === 0, 'text-warning' => $sLeft > 0 && $sLeft <= 2])>{{ trans_choice('entitlements::entitlements.entries.left_of', $sLeft, ['count' => $sLeft, 'total' => $bought]) }}</span>
+                    </div>
+                    @if ($used->isEmpty())
+                        <p class="text-sm text-ink-muted">{{ $en('none_yet') }}</p>
+                    @else
+                        {{-- Les 5 dernières séances ; les plus anciennes sous un repli. --}}
+                        @foreach ([$used->take(5), $used->slice(5)] as $part => $rows)
+                            @continue($rows->isEmpty())
+                            @if ($part === 1)
+                                <details wire:ignore.self class="group" @if ($openAction === 'undo' && $rows->contains('public_id', $openId)) open @endif>
+                                    <summary class="flex cursor-pointer list-none items-center gap-2 py-1 text-sm font-semibold text-brand-ink">
+                                        <x-ui.icon name="chevron-right" :size="16" class="transition-transform group-open:rotate-90" />{{ trans_choice('entitlements::entitlements.entries.earlier', $rows->count(), ['count' => $rows->count()]) }}
+                                    </summary>
+                            @endif
+                            <ul @class(['divide-y divide-line rounded-sm border border-line bg-surface', 'mt-2' => $part === 1]) aria-label="{{ $en('sessions_title') }}">
+                                @foreach ($rows as $u)
+                                    @php
+                                        $at = $local($u);
+                                        $undone = $u->isUndone();
+                                        $soon = ! $undone && now()->lte($u->undoUntil());
+                                        $sameBranch = $currentBranch === null || $currentBranch === $u->branch_id;
+                                    @endphp
+                                    <li wire:key="use-{{ $u->public_id }}" class="grid gap-2 px-3 py-2.5">
+                                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                                            <span @class(['text-sm font-bold', 'text-ink-muted line-through' => $undone])>{{ $undone ? $en('row_given_back') : $en('row_session', ['n' => $rank[$u->id] + 1]) }}</span>
+                                            <span class="text-sm text-ink-muted">{{ $en('row_at', ['date' => $wday($at), 'time' => $hm($at)]) }} · {{ $branches[$u->branch_id] ?? '' }} · {{ $en('source.'.$u->source->value) }}</span>
+                                            @if (! $undone && $sameBranch && (($soon && $canEnter) || (! $soon && $canUndoLate)))
+                                                <button type="button" wire:click="undoEntry('{{ $u->public_id }}')" class="ng-press ms-auto inline-flex min-h-9 items-center gap-1.5 rounded-sm border border-line-control bg-surface px-3 py-1 text-sm font-bold hover:border-ink">
+                                                    <x-ui.icon name="undo-2" :size="15" />{{ $soon ? $en('undo_now') : $en('give_back') }}
+                                                </button>
+                                            @endif
+                                        </div>
+                                        @if ($undone && $u->undo_reason)
+                                            <p class="text-[13px] text-ink-muted">{{ $u->undo_reason }}</p>
+                                        @endif
+                                        @if ($openId === $u->public_id && $openAction === 'undo')
+                                            <form wire:submit="undoEntry('{{ $u->public_id }}')" class="grid gap-3 rounded-sm border border-line bg-surface-sunken/50 p-3">
+                                                <x-ui.input name="reason" wire:model="reason" :label="$en('give_back_reason')" :hint="$en('give_back_hint')" />
+                                                <div class="flex flex-wrap gap-3">
+                                                    <x-ui.button type="submit">{{ $en('confirm_give_back') }}</x-ui.button>
+                                                    <x-ui.button variant="ghost" wire:click="close">{{ __('entitlements::entitlements.actions.close') }}</x-ui.button>
+                                                </div>
+                                            </form>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                            @if ($part === 1)
+                                </details>
+                            @endif
+                        @endforeach
+                    @endif
+                </div>
+            @endif
+
+            @if ($total && $done > 0 && ! $e->countsSessions())
                 {{-- Où en est l'abonnement : jours écoulés sur la durée, orange dans la dernière semaine. --}}
                 <div class="h-2 max-w-md overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin="0" aria-valuemax="{{ $total }}" aria-valuenow="{{ $done }}" aria-label="{{ __('entitlements::entitlements.panel.progress', ['done' => $done, 'total' => $total]) }}">
                     <div @class(['h-full rounded-full', 'bg-warning' => $remaining !== null && $remaining <= 7, 'bg-brand' => $remaining === null || $remaining > 7]) style="width: {{ max(2, (int) round($done * 100 / $total)) }}%"></div>
