@@ -14,7 +14,7 @@
         'archived' => 'bg-surface-sunken text-ink-muted',
     ];
     $dots = ['brand' => 'bg-brand', 'success' => 'bg-success', 'muted' => 'bg-line-control', 'ink' => 'bg-ink'];
-    $tabs = ['prix' => $p('tabs.prices'), 'regles' => $p('tabs.rules'), 'historique' => $p('tabs.history')];
+    $tabs = ['prix' => $p('tabs.prices'), 'regles' => $p('tabs.rules'), 'vitrine' => $p('tabs.showcase'), 'historique' => $p('tabs.history')];
 @endphp
 <div class="grid grid-cols-1 gap-5" x-data="{ ask: false }">
     <header class="grid gap-3">
@@ -117,7 +117,7 @@
     @endforeach
 
     {{-- Onglets --}}
-    <div role="tablist" aria-label="{{ $offer['name'] }}" class="flex gap-1 border-b border-line">
+    <div role="tablist" aria-label="{{ $offer['name'] }}" class="flex gap-1 overflow-x-auto border-b border-line">
         @foreach ($tabs as $key => $label)
             <button type="button" role="tab" id="tab-{{ $key }}" aria-controls="panel-{{ $key }}" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" wire:click="showTab('{{ $key }}')"
                     @class(['ng-press -mb-px h-11 border-b-2 px-3.5 text-[15px] font-semibold', 'border-ink text-ink' => $tab === $key, 'border-transparent text-ink-muted hover:text-ink' => $tab !== $key])>{{ $label }}</button>
@@ -287,6 +287,8 @@
                 @endforeach
             </dl>
         </section>
+    @elseif ($tab === 'vitrine')
+        <livewire:catalog.offer-showcase :offer="$offer['publicId']" wire:key="showcase-{{ $offer['publicId'] }}" />
     @else
         <section id="panel-historique" role="tabpanel" aria-labelledby="tab-historique" class="rounded-md border border-line bg-surface px-4 py-4 sm:px-5">
             <h2 class="sr-only">{{ $p('history_title') }}</h2>

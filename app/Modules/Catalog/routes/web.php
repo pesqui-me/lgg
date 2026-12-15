@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Catalog\Http\Controllers\OfferPosterController;
 use App\Modules\Catalog\Livewire\OfferList;
 use App\Modules\Catalog\Livewire\OfferPage;
 use App\Modules\Catalog\Livewire\OfferWizard;
@@ -18,4 +19,5 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::livewire('/offres/promotions/{promotion}', PromotionEditor::class)->name('catalog.promotions.edit');
     Route::livewire('/offres/{offer}', OfferPage::class)->name('catalog.offers.show');
     Route::livewire('/offres/{offer}/modifier', OfferWizard::class)->name('catalog.offers.edit');
+    Route::get('/offres/{offer}/affiche/{club}', OfferPosterController::class)->name('catalog.offers.poster');
 });

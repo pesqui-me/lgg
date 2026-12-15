@@ -37,7 +37,7 @@
         @endif
     </header>
 
-    @if ($notice !== '')
+    @if ($notice !== '' && $order === [])
         <p role="status" wire:key="notice-{{ md5($notice) }}" class="flex items-center gap-2 rounded-sm border border-line bg-surface px-4 py-3 text-[15px] font-semibold">
             <x-ui.icon name="circle-check" :size="18" class="text-success" />{{ $notice }}
         </p>
@@ -93,7 +93,13 @@
                     </button>
                 @endforeach
             </div>
-            @if ($branches !== [])
+            @if ($canManage && $total > 1)
+                <button type="button" wire:click="toggleOrdering" aria-pressed="{{ $ordering ? 'true' : 'false' }}" wire:loading.attr="disabled" wire:target="toggleOrdering"
+                        @class(['ng-press inline-flex h-10 shrink-0 items-center gap-2 rounded-sm border px-3.5 text-[14px] font-semibold', 'border-ink bg-ink text-ink-inverse' => $ordering, 'border-line-control bg-surface hover:bg-surface-sunken' => ! $ordering])>
+                    <x-ui.icon name="grip-vertical" :size="16" />{{ $l('order') }}
+                </button>
+            @endif
+            @if ($branches !== [] && ! $ordering)
                 <div class="ml-auto flex items-center gap-2.5">
                     <span class="text-[13px] font-bold text-ink-muted">{{ $l('prices_of') }}</span>
                     <div role="group" aria-label="{{ $l('prices_branch') }}" class="flex rounded-sm border border-line-control bg-surface p-0.5">
@@ -106,7 +112,52 @@
             @endif
         </div>
 
-        @if ($cards === [])
+        @if ($order !== [])
+            <section aria-labelledby="order-title" class="max-w-[46rem] rounded-md border border-line bg-surface"
+                     x-data="{ ids: @js(array_column($order, 'publicId')), grab: null, drag: null, over: null,
+                               move(from, to) { if (from === to || to < 0 || to >= this.ids.length) return; const next = [...this.ids]; const [id] = next.splice(from, 1); next.splice(to, 0, id); this.ids = next; this.$wire.reorder(next) } }">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3.5 sm:px-5">
+                    <div class="min-w-0 flex-[1_1_20rem]">
+                        <h2 id="order-title" class="text-[17px] font-extrabold">{{ $l('order_title') }}</h2>
+                        <p class="mt-0.5 text-[13px] text-ink-muted">{{ $l('order_hint') }}</p>
+                    </div>
+                    @if ($notice !== '')
+                        <p role="status" wire:key="order-notice-{{ md5($notice) }}" class="flex items-center gap-1.5 text-[14px] font-semibold"><x-ui.icon name="circle-check" :size="17" class="text-success" />{{ $notice }}</p>
+                    @endif
+                    <x-ui.button variant="secondary" class="ml-auto" wire:click="toggleOrdering">{{ $l('order_done') }}</x-ui.button>
+                </div>
+                <ol class="divide-y divide-line" wire:loading.class="opacity-70" wire:target="reorder">
+                    @foreach ($order as $i => $row)
+                        <li wire:key="order-{{ $row['publicId'] }}"
+                            x-bind:draggable="grab === {{ $i }}"
+                            x-on:dragstart="drag = {{ $i }}; $event.dataTransfer.effectAllowed = 'move'"
+                            x-on:dragover.prevent="over = {{ $i }}"
+                            x-on:dragleave="over === {{ $i }} && (over = null)"
+                            x-on:drop.prevent="drag !== null && move(drag, {{ $i }}); over = null"
+                            x-on:dragend="grab = null; drag = null; over = null"
+                            x-bind:class="{ 'opacity-50': drag === {{ $i }}, 'bg-brand-soft': over === {{ $i }} && drag !== {{ $i }} }"
+                            class="flex min-h-14 items-center gap-3 px-2 py-1.5 sm:px-3">
+                            <span x-on:pointerdown="grab = {{ $i }}" x-on:pointerup="grab = null" aria-hidden="true"
+                                  class="flex h-11 w-7 shrink-0 cursor-grab items-center justify-center text-ink-muted active:cursor-grabbing"><x-ui.icon name="grip-vertical" :size="18" /></span>
+                            <span class="w-5 shrink-0 text-right text-[13px] font-bold tabular-nums text-ink-muted">{{ $i + 1 }}</span>
+                            <span class="flex size-7 shrink-0 items-center justify-center rounded-xs {{ $families[$row['kind']] }}"><x-ui.icon :name="$row['icon']" :size="16" /></span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate text-[15px] font-bold">{{ $row['name'] }}</span>
+                                @php($sub = array_filter([mb_strtolower($row['family']) !== mb_strtolower($row['name']) ? $row['family'] : null, $row['counterOnly'] ? __('catalog::catalog.badges.counter_only') : null]))
+                                @if ($sub !== [])
+                                    <span class="block truncate text-[12.5px] text-ink-muted">{{ implode(' · ', $sub) }}</span>
+                                @endif
+                            </span>
+                            @if ($row['draft'])
+                                <span class="hidden rounded-full bg-surface-sunken px-2.5 py-0.5 text-[12px] font-bold text-ink-muted sm:inline">{{ __('catalog::catalog.status.draft') }}</span>
+                            @endif
+                            <button type="button" x-on:click="move({{ $i }}, {{ $i - 1 }})" @disabled($i === 0) aria-label="{{ $l('order_up', ['name' => $row['name']]) }}"
+                                    class="ng-press flex size-11 shrink-0 items-center justify-center rounded-sm text-ink-muted hover:bg-surface-sunken hover:text-ink disabled:invisible"><x-ui.icon name="arrow-up" :size="18" /></button>
+                        </li>
+                    @endforeach
+                </ol>
+            </section>
+        @elseif ($cards === [])
             <div class="flex flex-col items-center gap-2 rounded-md border border-line bg-surface px-5 py-10 text-center">
                 <p class="text-lg font-extrabold">{{ $filter === 'archived' && $search === '' ? $l('empty_archived') : $l('no_match') }}</p>
                 @if ($search !== '')

@@ -16,6 +16,7 @@ final readonly class OfferInput
      * @param  array<string, string>  $name  par langue
      * @param  list<DurationInput>  $durations
      * @param  array<string, string>  $description  accroche, par langue
+     * @param  array<string, list<string>>|null  $highlights  points forts par langue, dans l'ordre ; null = inchangés
      */
     public function __construct(
         public array $name,
@@ -28,5 +29,6 @@ final readonly class OfferInput
         public OfferStatus $status = OfferStatus::OnSale,
         /** Réservée aux membres de cette convention (module Clients) ; null = tout le monde. */
         public ?int $conventionId = null,
+        public ?array $highlights = null,
     ) {}
 }

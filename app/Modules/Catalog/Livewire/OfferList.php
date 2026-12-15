@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Catalog\Livewire;
 
 use App\Modules\Catalog\Actions\PublishOffer;
+use App\Modules\Catalog\Actions\ReorderOffers;
 use App\Modules\Catalog\Actions\RestoreOffer;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Catalog\Models\Offer;
@@ -35,6 +36,9 @@ final class OfferList extends Component
     /** Succursale dont les prix sont affichés. */
     #[Url(as: 'prix')]
     public ?int $branch = null;
+
+    /** Le panneau « Ordre sur le site » est ouvert (direction). */
+    public bool $ordering = false;
 
     public string $notice = '';
 
@@ -92,6 +96,23 @@ final class OfferList extends Component
         }
     }
 
+    public function toggleOrdering(): void
+    {
+        abort_unless(Gate::allows('catalog.manage_offers'), 403);
+        $this->ordering = ! $this->ordering;
+        $this->reset('notice', 'error');
+    }
+
+    /**
+     * @param  array<mixed>  $publicIds  les offres dans l'ordre voulu (glisser-déposer ou flèche)
+     */
+    public function reorder(array $publicIds, ReorderOffers $reorder): void
+    {
+        abort_unless(Gate::allows('catalog.manage_offers'), 403);
+        $reorder->handle(array_values(array_filter($publicIds, 'is_string')));
+        $this->notice = Translate::text('catalog::catalog.list.order_saved');
+    }
+
     public function render(CatalogOverview $overview, PromotionBoard $promotions, BranchContext $context, Branches $branches): View
     {
         $locale = app()->getLocale();
@@ -103,6 +124,7 @@ final class OfferList extends Component
             ...$overview->handle($this->filter, $this->search, $this->branch, $locale, onSaleOnly: ! $canManage),
             'branches' => count($allowed) > 1 ? $branches->names($allowed) : [],
             'canManage' => $canManage,
+            'order' => $canManage && $this->ordering ? $overview->order($locale) : [],
             // Les promotions à venir ou en cours, en tête : ce que l'accueil applique aujourd'hui.
             'promotions' => $promotions->live($locale),
         ])->title(Translate::text('catalog::catalog.list.title'));

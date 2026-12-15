@@ -24,4 +24,5 @@ enum OfferEventKind: string
     case PromotionAdded = 'promotion_added';
     case PromotionChanged = 'promotion_changed';
     case PromotionStopped = 'promotion_stopped';
+    case ShowcaseChanged = 'showcase_changed';
 }

@@ -11,6 +11,7 @@ use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Support\Clients\ClientEligibility;
+use App\Support\I18n\TranslatableList;
 use App\Support\I18n\TranslatableText;
 
 /**
@@ -23,9 +24,14 @@ final readonly class NormalizeOffer
 
     public const int DESCRIPTION_MAX = 80;
 
+    /** Points forts : pas plus de 5, d'une ligne chacun. */
+    public const int HIGHLIGHTS_MAX = 5;
+
+    public const int HIGHLIGHT_MAX = 60;
+
     /**
      * @return array{
-     *     attributes: array{name: TranslatableText, description: TranslatableText, kind: OfferKind, status: OfferStatus, all_branches_access: bool, allow_pause: bool, is_public: bool, convention_id: int|null},
+     *     attributes: array{name: TranslatableText, description: TranslatableText, highlights?: TranslatableList, kind: OfferKind, status: OfferStatus, all_branches_access: bool, allow_pause: bool, is_public: bool, convention_id: int|null},
      *     durations: list<array{value: int|null, unit: DurationUnit|null, sessions: int|null, prices: array<int, string>, publicId: string|null}>
      * }
      *
@@ -37,12 +43,8 @@ final readonly class NormalizeOffer
         if ($name->isEmpty()) {
             throw InvalidOffer::because('name_required', 'name');
         }
-        $description = TranslatableText::of($input->description);
-        foreach ($description->values as $text) {
-            if (mb_strlen($text) > self::DESCRIPTION_MAX) {
-                throw InvalidOffer::because('description_long', 'description', ['max' => self::DESCRIPTION_MAX]);
-            }
-        }
+        $description = $this->pitch($input->description);
+        $highlights = $input->highlights !== null ? $this->highlights($input->highlights) : null;
 
         $kind = $input->kind;
         if ($input->durations === []) {
@@ -75,21 +77,66 @@ final readonly class NormalizeOffer
             throw InvalidOffer::because('convention_unknown', 'convention');
         }
 
-        return [
-            'attributes' => [
-                'name' => $name,
-                'description' => $description,
-                'kind' => $kind,
-                'status' => $input->status,
-                'all_branches_access' => $input->allBranchesAccess,
-                'allow_pause' => $kind->canPause() && $input->allowPause,
-                // Une offre réservée à une convention ne va jamais sur le site. La découverte peut y aller :
-                // la commande en ligne vérifie que la personne est nouvelle (téléphone, e-mail).
-                'is_public' => $conventionId === null && $input->isPublic,
-                'convention_id' => $conventionId,
-            ],
-            'durations' => $durations,
+        $attributes = [
+            'name' => $name,
+            'description' => $description,
+            'kind' => $kind,
+            'status' => $input->status,
+            'all_branches_access' => $input->allBranchesAccess,
+            'allow_pause' => $kind->canPause() && $input->allowPause,
+            // Une offre réservée à une convention ne va jamais sur le site. La découverte peut y aller :
+            // la commande en ligne vérifie que la personne est nouvelle (téléphone, e-mail).
+            'is_public' => $conventionId === null && $input->isPublic,
+            'convention_id' => $conventionId,
         ];
+        if ($highlights !== null) {
+            $attributes['highlights'] = $highlights;
+        }
+
+        return ['attributes' => $attributes, 'durations' => $durations];
+    }
+
+    /**
+     * L'accroche, par langue : une phrase courte.
+     *
+     * @param  array<string, string>  $values
+     *
+     * @throws InvalidOffer
+     */
+    public function pitch(array $values): TranslatableText
+    {
+        $pitch = TranslatableText::of($values);
+        foreach ($pitch->values as $text) {
+            if (mb_strlen($text) > self::DESCRIPTION_MAX) {
+                throw InvalidOffer::because('description_long', 'description', ['max' => self::DESCRIPTION_MAX]);
+            }
+        }
+
+        return $pitch;
+    }
+
+    /**
+     * Les points forts, par langue et dans l'ordre : 5 au plus, d'une ligne chacun.
+     *
+     * @param  array<string, list<string>>  $values
+     *
+     * @throws InvalidOffer
+     */
+    public function highlights(array $values): TranslatableList
+    {
+        $list = TranslatableList::of($values);
+        foreach ($list->values as $lines) {
+            if (count($lines) > self::HIGHLIGHTS_MAX) {
+                throw InvalidOffer::because('highlights_many', 'highlights', ['max' => self::HIGHLIGHTS_MAX]);
+            }
+            foreach ($lines as $line) {
+                if (mb_strlen($line) > self::HIGHLIGHT_MAX) {
+                    throw InvalidOffer::because('highlight_long', 'highlights', ['max' => self::HIGHLIGHT_MAX]);
+                }
+            }
+        }
+
+        return $list;
     }
 
     /**
