@@ -6,6 +6,7 @@ use App\Modules\Catalog\CatalogServiceProvider;
 use App\Modules\Clients\ClientsServiceProvider;
 use App\Modules\Entitlements\EntitlementsServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
+use App\Modules\Inventory\InventoryServiceProvider;
 use App\Modules\Licensing\LicensingServiceProvider;
 use App\Modules\Notifications\NotificationsServiceProvider;
 use App\Modules\Organization\OrganizationServiceProvider;
@@ -25,6 +26,7 @@ return [
     ClientsServiceProvider::class,
     EntitlementsServiceProvider::class,
     SalesServiceProvider::class,
+    InventoryServiceProvider::class,
     PaymentsServiceProvider::class,
     SiteServiceProvider::class,
     ShellServiceProvider::class,

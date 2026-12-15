@@ -75,6 +75,14 @@ enum Permission: string
      * direction ; à l'accueil, un gérant le confirme avec son code de poste.
      */
     case SalesChangePlan = 'sales.change_plan';
+    /** Voir les produits et le stock de la salle (prix, coût moyen, alertes) : gérant et direction. */
+    case InventoryView = 'inventory.view';
+    /** Entrer une livraison en stock, avec son coût : gérant et direction. */
+    case InventoryReceive = 'inventory.receive';
+    /** Faire l'inventaire (compter, expliquer les écarts) : gérant et direction. */
+    case InventoryCount = 'inventory.count';
+    /** Le catalogue des produits (fiches, prix, photos, archivage) : direction seule. */
+    case InventoryManage = 'inventory.manage';
 
     /**
      * Ce qu'un poste d'accueil partagé permet, quel que soit le rôle de la personne qui l'ouvre
