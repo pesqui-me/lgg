@@ -26,5 +26,7 @@ final readonly class OfferInput
         public bool $allowPause = true,
         public bool $isPublic = true,
         public OfferStatus $status = OfferStatus::OnSale,
+        /** Réservée aux membres de cette convention (module Clients) ; null = tout le monde. */
+        public ?int $conventionId = null,
     ) {}
 }

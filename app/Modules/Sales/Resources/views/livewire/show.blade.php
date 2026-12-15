@@ -25,6 +25,9 @@
                         @if ($line->starts_on)
                             <span class="block text-sm text-ink-muted">{{ __('sales::sales.show.starts', ['date' => $line->starts_on->locale($locale)->isoFormat('LL')]) }}</span>
                         @endif
+                        @if ($line->price_label !== null && $line->listPrice($sale->currency) !== null)
+                            <span class="block text-sm font-semibold text-brand-ink">{{ __('sales::sales.show.rate', ['label' => $line->price_label, 'price' => $line->listPrice($sale->currency)->format($locale)]) }}</span>
+                        @endif
                     </span>
                     <span class="tabular-nums">{{ $line->total($sale->currency)->format($locale) }}</span>
                 </li>

@@ -32,6 +32,12 @@ return [
     'desk' => [
         'title' => 'Neuer Verkauf',
         'next_price' => ':price ab :date',
+        'reduced_option' => 'reservierter Tarif',
+        'price_why' => 'Warum dieser Preis',
+        'instead_of' => 'statt :price',
+        'update_proof' => 'Kundenakte aktualisieren',
+        'list_price' => 'Regulärer Preis',
+        'reserved_rates' => 'Reservierte Tarife',
         'pick_branch' => 'Wählen Sie zuerst oben eine Filiale: Ein Verkauf gehört immer zu einer Filiale.',
         'client' => 'Kunde',
         'find_client' => 'Kunden suchen',
@@ -71,6 +77,7 @@ return [
     'show' => [
         'title' => 'Verkauf :reference',
         'starts' => 'Beginn am :date',
+        'rate' => ':label (regulärer Preis :price)',
         'refund_line' => 'Erstattung',
         'collect' => 'Kassieren',
         'receipt' => 'Beleg drucken',
@@ -96,6 +103,7 @@ return [
         'unknown_client' => 'Wählen Sie den Kunden.',
         'no_lines' => 'Fügen Sie mindestens ein Angebot hinzu.',
         'offer_not_sold' => 'Dieses Angebot wird in dieser Filiale nicht verkauft.',
+        'offer_reserved' => 'Dieses Angebot ist Mitgliedern einer Partnerschaft vorbehalten: Diese Person gehört nicht dazu.',
         'mixed_currencies' => 'Alle Angebote eines Verkaufs müssen dieselbe Währung haben.',
         'discount_invalid' => 'Der Rabatt darf die Zwischensumme nicht übersteigen.',
         'discount_too_high' => 'Der Rabatt übersteigt :max % der Zwischensumme.',

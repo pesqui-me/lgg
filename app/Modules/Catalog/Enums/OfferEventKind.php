@@ -18,4 +18,7 @@ enum OfferEventKind: string
     case Archived = 'archived';
     case Restored = 'restored';
     case CodeLocked = 'code_locked';
+    case RateAdded = 'rate_added';
+    case RateChanged = 'rate_changed';
+    case RateRemoved = 'rate_removed';
 }

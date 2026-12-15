@@ -93,6 +93,6 @@ final class Purchase extends Component
     {
         $card = $this->card();
 
-        return $card === null ? null : app(Offers::class)->find($this->offer, $card->id, app()->getLocale());
+        return $card === null ? null : app(Offers::class)->findPublic($this->offer, $card->id, app()->getLocale());
     }
 }

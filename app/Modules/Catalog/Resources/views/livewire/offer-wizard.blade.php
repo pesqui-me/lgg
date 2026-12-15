@@ -64,7 +64,7 @@
                 </span>
                 <div>
                     <h2 class="text-[28px] font-extrabold leading-tight tracking-tight ng-condensed">{{ $done['status'] === 'on_sale' ? $w('done_sale', ['name' => $done['name']]) : $w('done_draft', ['name' => $done['name']]) }}</h2>
-                    <p class="mt-1 text-[15px] text-ink-muted">{{ $done['status'] === 'on_sale' ? $w('done_sale_text') : $w('done_draft_text') }}</p>
+                    <p class="mt-1 text-[15px] text-ink-muted">{{ $done['status'] !== 'on_sale' ? $w('done_draft_text') : ($done['reserved'] !== '' ? $w('done_sale_reserved', ['name' => $done['reserved']]) : $w('done_sale_text')) }}</p>
                 </div>
             </div>
             <div>
@@ -301,6 +301,11 @@
                                 <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-success-soft text-success"><x-ui.icon name="sparkles" :size="15" /></span>
                                 <p><span class="block text-[15px] font-bold">{{ $w('trial_rule') }}</span><span class="block text-[13px] text-ink-muted">{{ $w('trial_rule_hint') }}</span></p>
                             </div>
+                        @elseif ($conventionId !== '')
+                            <div class="flex items-start gap-3.5 p-4">
+                                <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink-muted"><x-ui.icon name="globe" :size="15" /></span>
+                                <p><span class="block text-[15px] font-bold">{{ $w('site_reserved') }}</span><span class="block text-[13px] text-ink-muted">{{ $w('site_reserved_hint') }}</span></p>
+                            </div>
                         @else
                             <div class="flex items-start gap-3.5 p-4">
                                 <button type="button" role="switch" id="f-site" aria-checked="{{ $isPublic ? 'true' : 'false' }}" wire:click="$toggle('isPublic')" class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>
@@ -308,6 +313,28 @@
                             </div>
                         @endif
                     </div>
+
+                    @if ($kind !== 'trial')
+                        <div>
+                            <p class="{{ $label }}">{{ $w('who') }}</p>
+                            <div role="group" aria-label="{{ $w('who') }}" class="inline-flex flex-wrap rounded-sm border border-line-control bg-surface p-0.5">
+                                <button type="button" wire:click="$set('conventionId', '')" aria-pressed="{{ $conventionId === '' ? 'true' : 'false' }}" @class(['ng-press h-10 rounded-xs px-3.5 text-[14px] font-semibold', 'bg-ink text-ink-inverse' => $conventionId === '', 'hover:bg-surface-sunken' => $conventionId !== ''])>{{ $w('who_all') }}</button>
+                                <button type="button" wire:click="reserve" @disabled($conventions === []) aria-pressed="{{ $conventionId !== '' ? 'true' : 'false' }}" @class(['ng-press h-10 rounded-xs px-3.5 text-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-50', 'bg-ink text-ink-inverse' => $conventionId !== '', 'hover:bg-surface-sunken' => $conventionId === ''])>{{ $w('who_convention') }}</button>
+                            </div>
+                            @if ($conventionId !== '')
+                                <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+                                    <label for="f-convention" class="sr-only">{{ $w('convention') }}</label>
+                                    <select id="f-convention" wire:model.live="conventionId" class="h-12 min-w-0 max-w-full rounded-sm border border-line-control bg-surface px-3 text-[16px] font-semibold sm:w-[22rem]">
+                                        @foreach ($conventions as $id => $convention)
+                                            <option value="{{ $id }}">{{ trans_choice('catalog::catalog.rates.convention_option', $convention['members'], ['name' => $convention['name'], 'count' => $convention['members']]) }}</option>
+                                        @endforeach
+                                    </select>
+                                    <span class="text-[13px] text-ink-muted">{{ $w('who_convention_hint') }}</span>
+                                </div>
+                            @endif
+                            <p class="{{ $hint }}">{{ $conventions === [] ? $w('who_none') : $w('who_hint') }}</p>
+                        </div>
+                    @endif
 
                     <div x-data="{ n: {{ mb_strlen($description) }} }">
                         <label for="f-description" class="{{ $label }}">{{ $w('description') }}</label>
@@ -356,7 +383,7 @@
                             @endforelse
                         </div>
                     </div>
-                    @if ($isPublic && $kind !== 'trial')
+                    @if ($isPublic && $kind !== 'trial' && $conventionId === '')
                         <p class="mt-1 text-[12px] font-bold uppercase tracking-[.06em] text-ink-muted">{{ $w('preview_site') }}</p>
                         <div class="rounded-md bg-[#141413] p-5 text-white">
                             <p class="text-[12px] font-bold uppercase tracking-[.08em] text-brand">{{ $kindEnum ? \App\Modules\Catalog\Presenters\OfferTerms::kind($kindEnum) : '' }}</p>
@@ -370,7 +397,7 @@
                             @endif
                         </div>
                     @else
-                        <p class="rounded-sm border border-dashed border-line-control px-3.5 py-3 text-[13px] text-ink-muted">{{ $w('preview_no_site') }}</p>
+                        <p class="rounded-sm border border-dashed border-line-control px-3.5 py-3 text-[13px] text-ink-muted">{{ $conventionId !== '' ? $w('preview_reserved', ['name' => $conventions[(int) $conventionId]['name'] ?? '']) : $w('preview_no_site') }}</p>
                     @endif
                 </aside>
             @endif

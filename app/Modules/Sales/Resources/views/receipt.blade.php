@@ -37,6 +37,7 @@
                         <td class="py-2 pr-2 align-top">
                             {{ $line->label }}
                             @if ($line->starts_on)<span class="block text-xs text-ink-muted">{{ __('sales::sales.show.starts', ['date' => $line->starts_on->locale($locale)->isoFormat('LL')]) }}</span>@endif
+                            @if ($line->price_label !== null && $line->listPrice($sale->currency) !== null)<span class="block text-xs text-ink-muted">{{ __('sales::sales.show.rate', ['label' => $line->price_label, 'price' => $line->listPrice($sale->currency)->format($locale)]) }}</span>@endif
                         </td>
                         <td class="py-2 text-right align-top tabular-nums">{{ $line->total($sale->currency)->format($locale) }}</td>
                     </tr>

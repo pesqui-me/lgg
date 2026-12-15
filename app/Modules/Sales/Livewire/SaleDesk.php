@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Livewire;
 
 use App\Modules\Catalog\Contracts\Offers;
-use App\Modules\Catalog\Data\OfferSummary;
+use App\Modules\Catalog\Data\PriceQuote;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Sales\Actions\RecordSale;
@@ -67,23 +67,29 @@ final class SaleDesk extends Component
         $branchId = $context->id();
         if ($this->offerCode !== '' && $branchId !== null) {
             $offer = $offers->findByCode($this->offerCode, $branchId)->publicId ?? '';
+            // Une offre réservée à une convention ne se propose qu'à ses membres.
+            if ($offer !== '' && ! array_key_exists($offer, $this->quotes($offers, $branchId))) {
+                $offer = '';
+            }
         }
         $this->lines = [['offer' => $offer, 'startsOn' => $clock->today($branchId)]];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
 
-    public function pickClient(string $publicId, Clients $clients): void
+    public function pickClient(string $publicId, Clients $clients, Offers $offers, BranchContext $context): void
     {
         $client = $clients->find($publicId);
         $this->personId = $client?->id;
         $this->clientRef = $client !== null ? $client->code : '';
         $this->clientSearch = '';
+        $this->dropUnavailable($offers, $context);
     }
 
-    public function clearClient(): void
+    public function clearClient(Offers $offers, BranchContext $context): void
     {
         $this->personId = null;
         $this->clientRef = '';
+        $this->dropUnavailable($offers, $context);
     }
 
     public function addLine(BranchContext $context, BranchClock $clock): void
@@ -184,41 +190,46 @@ final class SaleDesk extends Component
     {
         $branchId = $context->id();
         $term = trim($this->clientSearch);
+        $quotes = $branchId !== null ? $this->quotes($offers, $branchId) : [];
+        $client = $this->personId !== null ? $clients->findById($this->personId) : null;
 
         return view('sales::livewire.desk', [
             'branchId' => $branchId,
-            'client' => $this->personId !== null ? $clients->findById($this->personId) : null,
+            'client' => $client,
             // Les notes « à savoir » du client (« reste 5 000 F à régler ») se lisent avant d'encaisser.
             'toKnow' => $this->personId !== null ? $clients->toKnow($this->personId) : [],
             // Une carte étudiant expirée se voit avant de vendre un tarif étudiant.
             'warnings' => $this->personId !== null ? $clients->documentWarnings($this->personId) : [],
             'matches' => $this->personId === null && mb_strlen($term) >= 2 ? $clients->search($term, 6) : [],
-            'offers' => $branchId !== null ? $offers->forBranch($branchId, app()->getLocale()) : [],
+            'offers' => array_values($quotes),
+            // Ce qui explique le prix de chaque ligne : tarif appliqué, tarif plus cher, pièce à mettre à jour.
+            'picked' => array_map(fn (array $line): ?PriceQuote => $quotes[$line['offer']] ?? null, $this->lines),
+            'clientUrl' => $client !== null ? route('clients.show', $client->publicId) : null,
             'methods' => PaymentMethod::desk(),
-            'totals' => $this->totals($offers, $context, $settings),
+            'totals' => $this->totals($offers, $context, $settings, $quotes),
             'canDiscount' => Gate::allows('sales.discount'),
             'locale' => app()->getLocale(),
         ]);
     }
 
     /**
-     * @return array{currency: string, subtotal: Money, discount: Money, total: Money, paid: Money, rest: Money, maxDiscount: int, credit: bool}|null
+     * @param  array<string, PriceQuote>|null  $quotes
+     * @return array{currency: string, list: Money, reduced: Money, subtotal: Money, discount: Money, total: Money, paid: Money, rest: Money, maxDiscount: int, credit: bool}|null
      */
-    private function totals(Offers $offers, BranchContext $context, Settings $settings): ?array
+    private function totals(Offers $offers, BranchContext $context, Settings $settings, ?array $quotes = null): ?array
     {
         $branchId = $context->id();
         if ($branchId === null) {
             return null;
         }
         $currency = $this->currency($offers, $branchId);
-        /** @var array<string, OfferSummary> $byId */
-        $byId = [];
-        foreach ($offers->forBranch($branchId, app()->getLocale()) as $offer) {
-            $byId[$offer->publicId] = $offer;
-        }
+        $quotes ??= $this->quotes($offers, $branchId);
+        $list = 0;
         $subtotal = 0;
         foreach ($this->lines as $line) {
-            $subtotal += isset($byId[$line['offer']]) ? $byId[$line['offer']]->price->amountMinor : 0;
+            $quote = $quotes[$line['offer']] ?? null;
+            $list += $quote !== null ? $quote->offer->price->amountMinor : 0;
+            $subtotal += $quote !== null ? $quote->price->amountMinor : 0;
         }
         $discount = $this->minor($this->discount, $currency);
         $total = max(0, $subtotal - $discount);
@@ -226,6 +237,8 @@ final class SaleDesk extends Component
 
         return [
             'currency' => $currency,
+            'list' => Money::of($list, $currency),
+            'reduced' => Money::of($list - $subtotal, $currency),
             'subtotal' => Money::of($subtotal, $currency),
             'discount' => Money::of($discount, $currency),
             'total' => Money::of($total, $currency),
@@ -234,6 +247,36 @@ final class SaleDesk extends Component
             'maxDiscount' => (int) $settings->get('sales.max_discount_percent', $branchId),
             'credit' => (bool) $settings->get('sales.allow_credit', $branchId),
         ];
+    }
+
+    /**
+     * Ce que ce client peut acheter ici, chacune à son meilleur prix, par durée.
+     *
+     * @return array<string, PriceQuote>
+     */
+    private function quotes(Offers $offers, int $branchId): array
+    {
+        $out = [];
+        foreach ($offers->quotesFor($branchId, $this->personId, app()->getLocale()) as $quote) {
+            $out[$quote->offer->publicId] = $quote;
+        }
+
+        return $out;
+    }
+
+    /** Retire des lignes une offre que ce client ne peut pas acheter (réservée à une convention). */
+    private function dropUnavailable(Offers $offers, BranchContext $context): void
+    {
+        $branchId = $context->id();
+        if ($branchId === null) {
+            return;
+        }
+        $quotes = $this->quotes($offers, $branchId);
+        foreach ($this->lines as $i => $line) {
+            if ($line['offer'] !== '' && ! isset($quotes[$line['offer']])) {
+                $this->lines[$i]['offer'] = '';
+            }
+        }
     }
 
     private function currency(Offers $offers, int $branchId): string

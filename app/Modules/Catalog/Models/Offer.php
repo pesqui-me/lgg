@@ -30,12 +30,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property bool $all_branches_access
  * @property bool $allow_pause
  * @property bool $is_public
+ * @property int|null $convention_id
  * @property int $sort_order
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property CarbonImmutable|null $deleted_at
  * @property-read Collection<int, OfferDuration> $durations
  * @property-read Collection<int, OfferPrice> $prices
+ * @property-read Collection<int, OfferRate> $rates
  */
 final class Offer extends Model
 {
@@ -46,7 +48,7 @@ final class Offer extends Model
 
     protected $fillable = [
         'code', 'code_locked_at', 'name', 'description', 'kind', 'status',
-        'all_branches_access', 'allow_pause', 'is_public', 'sort_order',
+        'all_branches_access', 'allow_pause', 'is_public', 'convention_id', 'sort_order',
     ];
 
     /**
@@ -75,6 +77,16 @@ final class Offer extends Model
         return $this->hasMany(OfferPrice::class);
     }
 
+    /**
+     * Tarifs réservés en cours, dans l'ordre choisi.
+     *
+     * @return HasMany<OfferRate, $this>
+     */
+    public function rates(): HasMany
+    {
+        return $this->hasMany(OfferRate::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     public function isLocked(): bool
     {
         return $this->code_locked_at !== null;
@@ -99,6 +111,7 @@ final class Offer extends Model
             'all_branches_access' => 'boolean',
             'allow_pause' => 'boolean',
             'is_public' => 'boolean',
+            'convention_id' => 'integer',
             'sort_order' => 'integer',
             'deleted_at' => 'immutable_datetime',
         ];

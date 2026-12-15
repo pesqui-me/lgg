@@ -32,6 +32,12 @@ return [
     'desk' => [
         'title' => 'New sale',
         'next_price' => ':price from :date',
+        'reduced_option' => 'reserved rate',
+        'price_why' => 'Why this price',
+        'instead_of' => 'instead of :price',
+        'update_proof' => 'Update the client file',
+        'list_price' => 'Standard price',
+        'reserved_rates' => 'Reserved rates',
         'pick_branch' => 'First choose a branch in the header: a sale always belongs to a branch.',
         'client' => 'Client',
         'find_client' => 'Find the client',
@@ -71,6 +77,7 @@ return [
     'show' => [
         'title' => 'Sale :reference',
         'starts' => 'Starts on :date',
+        'rate' => ':label (standard price :price)',
         'refund_line' => 'Refund',
         'collect' => 'Collect',
         'receipt' => 'Print the receipt',
@@ -96,6 +103,7 @@ return [
         'unknown_client' => 'Choose the client.',
         'no_lines' => 'Add at least one offer.',
         'offer_not_sold' => 'This offer is not on sale in this branch.',
+        'offer_reserved' => 'This offer is reserved for members of a partnership: this client is not one of them.',
         'mixed_currencies' => 'All offers in a sale must use the same currency.',
         'discount_invalid' => 'The discount cannot exceed the subtotal.',
         'discount_too_high' => 'The discount exceeds :max % of the subtotal.',

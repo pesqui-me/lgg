@@ -8,18 +8,27 @@ use App\Modules\Catalog\Actions\ArchiveOffer;
 use App\Modules\Catalog\Actions\CancelPriceSchedule;
 use App\Modules\Catalog\Actions\ChangeOfferPrices;
 use App\Modules\Catalog\Actions\PublishOffer;
+use App\Modules\Catalog\Actions\RemoveOfferRate;
 use App\Modules\Catalog\Actions\RestoreOffer;
+use App\Modules\Catalog\Actions\SaveOfferRate;
 use App\Modules\Catalog\Data\PriceChangeInput;
+use App\Modules\Catalog\Data\RateInput;
+use App\Modules\Catalog\Enums\OfferKind;
+use App\Modules\Catalog\Enums\RateAudience;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Catalog\Models\Offer;
 use App\Modules\Catalog\Models\OfferDuration;
 use App\Modules\Catalog\Models\OfferPrice;
+use App\Modules\Catalog\Models\OfferRate;
 use App\Modules\Catalog\Presenters\OfferTerms;
+use App\Modules\Catalog\Queries\BestPrice;
 use App\Modules\Catalog\Queries\BranchToday;
 use App\Modules\Catalog\Queries\OfferFigures;
 use App\Modules\Catalog\Queries\OfferSheet;
 use App\Modules\Organization\Contracts\Branches;
+use App\Modules\Organization\Contracts\Settings;
 use App\Support\Branches\BranchContext;
+use App\Support\Clients\ClientEligibility;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
 use App\Support\Offers\OfferHolders;
@@ -68,6 +77,25 @@ final class OfferPage extends Component
     public string $from = '';
 
     public string $changeError = '';
+
+    /** Tiroir d'un tarif réservé ouvert. */
+    public bool $rateDrawer = false;
+
+    /** Le tarif modifié ; vide pour en ajouter un. */
+    public string $rateId = '';
+
+    public string $rateAudience = 'convention';
+
+    public string $rateConvention = '';
+
+    public string $rateProof = '';
+
+    public string $rateName = '';
+
+    /** @var array<string, string> Durée (identifiant public) => prix réservé saisi. */
+    public array $ratePrices = [];
+
+    public string $rateError = '';
 
     public function mount(string $offer): void
     {
@@ -180,6 +208,76 @@ final class OfferPage extends Component
             : Translate::text('catalog::catalog.drawer.done_now');
     }
 
+    public function openRate(?string $publicId = null): void
+    {
+        abort_unless(Gate::allows('catalog.manage_offers'), 403);
+        $offer = $this->offer();
+        if ($offer->trashed() || $offer->kind === OfferKind::Trial) {
+            return;
+        }
+        $rate = $publicId !== null ? $offer->rates()->where('public_id', $publicId)->first() : null;
+        if ($publicId !== null && $rate === null) {
+            return;
+        }
+        $eligibility = app(ClientEligibility::class);
+        $taken = $offer->rates()->where('audience', RateAudience::Convention->value)->pluck('convention_id')->all();
+        $free = array_values(array_diff(array_keys($eligibility->conventions()), $taken));
+
+        $this->rateId = $rate !== null ? $rate->public_id : '';
+        $this->rateAudience = $rate !== null ? $rate->audience->value : ($free === [] ? RateAudience::Proof->value : RateAudience::Convention->value);
+        $this->rateConvention = $rate !== null ? (string) ($rate->convention_id ?? '') : (string) ($free[0] ?? '');
+        $this->rateProof = $rate !== null ? (string) $rate->proof_kind : (string) array_key_first($eligibility->proofKinds());
+        $this->rateName = $rate !== null ? $rate->name->in((string) config('app.locale')) : '';
+        $this->ratePrices = [];
+        foreach (app(OfferSheet::class)->rateRows($offer, $rate, [], app()->getLocale()) as $row) {
+            $this->ratePrices[$row['publicId']] = $row['amount'];
+        }
+        $this->rateError = '';
+        $this->rateDrawer = true;
+    }
+
+    public function closeRate(): void
+    {
+        $this->rateDrawer = false;
+        $this->rateError = '';
+    }
+
+    public function saveRate(SaveOfferRate $save, BestPrice $best): void
+    {
+        abort_unless(Gate::allows('catalog.manage_offers'), 403);
+        $this->rateError = '';
+        $audience = RateAudience::tryFrom($this->rateAudience) ?? RateAudience::Convention;
+        try {
+            $rate = $save->handle($this->offer(), new RateInput(
+                $audience,
+                $audience === RateAudience::Convention && ctype_digit($this->rateConvention) ? (int) $this->rateConvention : null,
+                $audience === RateAudience::Proof ? $this->rateProof : null,
+                $audience === RateAudience::Proof ? [(string) config('app.locale') => $this->rateName] : [],
+                $this->ratePrices,
+                $this->rateId !== '' ? $this->rateId : null,
+            ), $this->actorId());
+        } catch (InvalidOffer $e) {
+            $this->rateError = $e->getMessage();
+
+            return;
+        }
+        $this->rateDrawer = false;
+        $this->notice = Translate::text($this->rateId !== '' ? 'catalog::catalog.rates.saved' : 'catalog::catalog.rates.added', [
+            'name' => $best->label($rate, $best->conventionNames()),
+        ]);
+    }
+
+    public function removeRate(string $publicId, RemoveOfferRate $remove, BestPrice $best): void
+    {
+        abort_unless(Gate::allows('catalog.manage_offers'), 403);
+        $rate = OfferRate::query()->where('offer_id', $this->offer()->id)->where('public_id', $publicId)->first();
+        if ($rate === null) {
+            return;
+        }
+        $remove->handle($rate, $this->actorId());
+        $this->notice = Translate::text('catalog::catalog.rates.removed', ['name' => $best->label($rate, $best->conventionNames())]);
+    }
+
     public function cancelSchedule(CancelPriceSchedule $cancel): void
     {
         abort_unless(Gate::allows('catalog.manage_offers'), 403);
@@ -218,7 +316,7 @@ final class OfferPage extends Component
         $this->notice = Translate::text('catalog::catalog.list.published', ['name' => $offer->name->in()]);
     }
 
-    public function render(OfferSheet $sheet, BranchContext $context, Branches $branches, OfferFigures $figures, BranchToday $today): View
+    public function render(OfferSheet $sheet, BranchContext $context, Branches $branches, OfferFigures $figures, BranchToday $today, Settings $settings): View
     {
         $offer = $this->offer();
         $locale = app()->getLocale();
@@ -229,7 +327,40 @@ final class OfferPage extends Component
             ...$sheet->handle($offer, $visible, $locale),
             'canManage' => $canManage,
             'change' => $this->drawer ? $this->drawerData($offer, $sheet, $context, $branches, $figures, $today, $locale) : null,
+            'rateForm' => $this->rateDrawer ? $this->rateData($offer, $sheet, $branches, (string) $settings->get('organization.currency'), $locale) : null,
+            'canRate' => $canManage && ! $offer->trashed() && $offer->kind !== OfferKind::Trial,
         ])->title($offer->name->in($locale));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function rateData(Offer $offer, OfferSheet $sheet, Branches $branches, string $currency, string $locale): array
+    {
+        $eligibility = app(ClientEligibility::class);
+        $rows = [];
+        foreach ($sheet->rateRows($offer, null, $branches->activeIds(), $locale) as $row) {
+            $typed = trim($this->ratePrices[$row['publicId']] ?? '');
+            $state = 'empty';
+            if ($typed !== '' && $row['publicMin'] !== null) {
+                try {
+                    $state = Money::fromDecimal($typed, $currency)->amountMinor < $row['publicMin'] ? 'lower' : 'dearer';
+                } catch (InvalidArgumentException) {
+                    $state = 'invalid';
+                }
+            }
+            $rows[] = $row + ['state' => $state];
+        }
+        $taken = $offer->rates->reject(fn (OfferRate $r): bool => $r->public_id === $this->rateId);
+
+        return [
+            'editing' => $this->rateId !== '',
+            'rows' => $rows,
+            'conventions' => array_filter($eligibility->conventions(), fn (int $id): bool => ! $taken->contains(fn (OfferRate $r): bool => $r->convention_id === $id), ARRAY_FILTER_USE_KEY),
+            'proofs' => $eligibility->proofKinds(),
+            'symbol' => trim((string) preg_replace('/[\d\s\x{00a0}\x{202f},.]+/u', ' ', Money::of(0, $currency)->format($locale))),
+            'canConfigure' => Gate::allows('clients.configure'),
+        ];
     }
 
     /**

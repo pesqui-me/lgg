@@ -13,8 +13,10 @@ use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Catalog\Models\Offer;
+use App\Modules\Catalog\Queries\BestPrice;
 use App\Modules\Catalog\Queries\WizardPreview;
 use App\Modules\Organization\Contracts\Branches;
+use App\Support\Clients\ClientEligibility;
 use App\Support\I18n\Translate;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -70,11 +72,14 @@ final class OfferWizard extends Component
 
     public bool $isPublic = true;
 
+    /** Réservée aux membres de cette convention ; vide = tout le monde. */
+    public string $conventionId = '';
+
     public string $description = '';
 
     public string $error = '';
 
-    /** @var array{status: string, name: string, publicId: string, codes: list<array{label: string, code: string}>}|null */
+    /** @var array{status: string, name: string, publicId: string, codes: list<array{label: string, code: string}>, reserved: string}|null */
     public ?array $done = null;
 
     public function mount(Branches $branches, ?string $offer = null): void
@@ -110,9 +115,18 @@ final class OfferWizard extends Component
             $this->rows = $this->presets($family);
             $this->allowPause = true;
             $this->isPublic = $family !== OfferKind::Trial;
+            $this->conventionId = '';
         }
         $this->error = '';
         $this->step = 2;
+    }
+
+    /** « Une convention seulement » : la première convention en cours, à changer dans la liste. */
+    public function reserve(): void
+    {
+        if ($this->conventionId === '' && $this->kind !== OfferKind::Trial->value && app()->bound(ClientEligibility::class)) {
+            $this->conventionId = (string) (array_key_first(app(ClientEligibility::class)->conventions()) ?? '');
+        }
     }
 
     /** Partir d'une offre existante : tout est repris sauf le nom (et donc le code). */
@@ -247,6 +261,7 @@ final class OfferWizard extends Component
             $this->allowPause,
             $this->isPublic,
             $status,
+            ctype_digit($this->conventionId) ? (int) $this->conventionId : null,
         );
 
         try {
@@ -255,7 +270,7 @@ final class OfferWizard extends Component
                 : $create->handle($input, $this->actorId());
         } catch (InvalidOffer $e) {
             $this->error = $e->getMessage();
-            $this->step = $e->field === 'description' ? 3 : 2;
+            $this->step = in_array($e->field, ['description', 'convention'], true) ? 3 : 2;
 
             return;
         }
@@ -281,6 +296,7 @@ final class OfferWizard extends Component
             'name' => $offer->name->in(),
             'publicId' => $offer->public_id,
             'codes' => $codes,
+            'reserved' => $offer->convention_id !== null ? (app(BestPrice::class)->conventionNames()[$offer->convention_id] ?? '') : '',
         ];
         $this->step = 4;
     }
@@ -301,6 +317,8 @@ final class OfferWizard extends Component
         return view('catalog::livewire.offer-wizard', [
             ...$preview->handle($this->offerId, $this->kind, $this->name, $this->rows, $this->samePrice, $this->branches, $this->validity, $this->trialLength, $this->description, $branches->names()),
             'title' => $title,
+            // Les conventions en cours, pour réserver l'offre à leurs membres.
+            'conventions' => app()->bound(ClientEligibility::class) ? app(ClientEligibility::class)->conventions() : [],
         ])->title($title);
     }
 
@@ -384,6 +402,7 @@ final class OfferWizard extends Component
         $this->allBranchesAccess = $model->all_branches_access;
         $this->allowPause = $model->allow_pause;
         $this->isPublic = $model->is_public;
+        $this->conventionId = $model->convention_id !== null ? (string) $model->convention_id : '';
 
         $active = $branches->activeIds();
         $sold = [];
