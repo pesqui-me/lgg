@@ -21,7 +21,9 @@ return new class extends Migration
             $table->foreignId('entitlement_id')->constrained('entitlements')->restrictOnDelete();
             $table->boolean('counted')->default(false)->comment('Une séance de carnet décomptée');
             $table->string('source', 16)->comment('scan ou desk (bouton Entrée)');
-            $table->timestamp('entered_at');
+            // useCurrent : sans défaut explicite, MariaDB 10.6 donne à la première colonne timestamp
+            // un ON UPDATE CURRENT_TIMESTAMP, et l'annulation réécrirait l'heure d'entrée.
+            $table->timestamp('entered_at')->useCurrent();
             $table->foreignId('created_by')->nullable()->constrained('staff')->nullOnDelete();
             $table->timestamp('undone_at')->nullable()->comment('Entrée annulée : la séance est rendue');
             $table->foreignId('undone_by')->nullable()->constrained('staff')->nullOnDelete();
