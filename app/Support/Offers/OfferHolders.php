@@ -34,4 +34,10 @@ interface OfferHolders
      * compte pas, un droit annulé (vente remboursée) non plus.
      */
     public function isNewClient(int $personId): bool;
+
+    /**
+     * Où en est cette personne, vue de la caisse le jour donné (AAAA-MM-JJ) : un droit annulé
+     * (vente remboursée) ne compte pas.
+     */
+    public function standing(int $personId, string $today): HolderStanding;
 }

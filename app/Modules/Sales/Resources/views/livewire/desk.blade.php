@@ -1,26 +1,54 @@
-@php($field = 'h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-base')
-<div class="grid gap-6">
-    <div>
-        <a href="{{ route('sales.index') }}" wire:navigate class="text-sm font-semibold text-ink-muted hover:text-brand-ink">← {{ __('sales::sales.list.title') }}</a>
-        <h1 class="mt-2 text-[28px] font-bold leading-tight tracking-tight">{{ __('sales::sales.desk.title') }}</h1>
+@php
+    $field = 'h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-base focus:border-ink focus:outline-none';
+    $seg = 'ng-press flex-1 rounded-xs px-3 py-2 text-[14px] font-semibold whitespace-nowrap';
+    $tones = ['brand' => 'bg-brand-soft text-brand-ink', 'success' => 'bg-success-soft text-success', 'muted' => 'bg-surface-sunken text-ink-muted'];
+    $statusTones = ['success' => 'text-success', 'warning' => 'text-warning', 'danger' => 'text-danger', 'neutral' => 'text-ink-muted'];
+    $initials = $client !== null ? mb_strtoupper(collect(preg_split('/\s+/u', trim($client->name)) ?: [])->filter()->take(2)->map(fn (string $w): string => mb_substr($w, 0, 1))->implode('')) : '';
+    $activeLine = $ticket[$this->active] ?? null;
+    $currentOffer = $activeLine !== null && $activeLine['quote'] !== null ? $activeLine['quote']->offer->publicId : '';
+    $method = $payments[0]['method'] ?? 'cash';
+    $hasLine = collect($ticket)->contains(fn (array $row): bool => $row['quote'] !== null);
+@endphp
+<div class="grid grid-cols-1 gap-5">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <a href="{{ route('sales.index') }}" wire:navigate class="text-sm font-semibold text-ink-muted hover:text-brand-ink">← {{ __('sales::sales.list.title') }}</a>
+            <h1 class="mt-1 text-[30px] font-extrabold leading-none tracking-tight ng-condensed">{{ __('sales::sales.desk.title') }}</h1>
+        </div>
     </div>
 
     @if ($branchId === null)
         <x-ui.alert tone="warning">{{ __('sales::sales.desk.pick_branch') }}</x-ui.alert>
     @else
-        <form wire:submit="save" class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <div class="grid gap-6">
-                <x-ui.card :title="__('sales::sales.desk.client')">
-                    @if ($client)
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                            <div>
-                                <p class="font-semibold">{{ $client->name }} <span class="ml-1 font-mono text-sm text-ink-muted">{{ $client->code }}</span></p>
-                                <p class="text-sm text-ink-muted">{{ collect([$client->phone, $client->email])->filter()->implode(' · ') }}</p>
+        <form wire:submit="save" class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
+            <div class="grid min-w-0 grid-cols-1 gap-4">
+                {{-- Le client : son prix en dépend --}}
+                @if ($client)
+                    <section aria-label="{{ __('sales::sales.desk.client') }}" class="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-3.5">
+                        <div class="flex items-center gap-3.5">
+                            @if ($client->photoUrl)
+                                <img src="{{ $client->photoUrl }}" alt="" class="size-13 shrink-0 rounded-full object-cover">
+                            @else
+                                <span aria-hidden="true" @class(['flex size-13 shrink-0 items-center justify-center rounded-full text-[17px] font-extrabold', 'border-2 border-dashed border-brand bg-brand-soft text-brand-ink' => $isNew, 'bg-surface-sunken text-ink' => ! $isNew])>{{ $initials }}</span>
+                            @endif
+                            <div class="min-w-0 flex-1">
+                                <p class="flex flex-wrap items-center gap-2 text-lg font-extrabold leading-tight">
+                                    <span class="min-w-0">{{ $client->name }}</span>
+                                    @if ($client->convention)
+                                        <span class="rounded-full border border-brand bg-surface px-2 py-0.5 text-[12px] font-bold text-brand-ink">{{ $client->convention->name }}</span>
+                                    @endif
+                                    @if ($isNew)
+                                        <span class="rounded-full bg-success-soft px-2 py-0.5 text-[12px] font-bold text-success">{{ __('sales::sales.desk.new_client_tag') }}</span>
+                                    @endif
+                                </p>
+                                <p class="mt-0.5 text-[14px] text-ink-muted"><span class="font-mono">{{ $client->code }}</span>@if ($status) · <span class="{{ $statusTones[$status->tone] ?? 'text-ink-muted' }}">{{ $status->label }}</span>@endif</p>
                             </div>
-                            <button type="button" wire:click="clearClient" class="text-sm font-medium text-brand-ink hover:underline">{{ __('sales::sales.desk.change_client') }}</button>
+                            @unless ($sale)
+                                <button type="button" wire:click="clearClient" class="shrink-0 text-sm font-bold text-brand-ink hover:underline">{{ __('sales::sales.desk.change_client') }}</button>
+                            @endunless
                         </div>
                         @if ($toKnow !== [] || $warnings !== [])
-                            <ul aria-label="{{ __('sales::sales.desk.to_know') }}" class="mt-3 grid gap-1.5">
+                            <ul aria-label="{{ __('sales::sales.desk.to_know') }}" class="grid gap-1.5">
                                 @foreach ($warnings as $warning)
                                     <li class="flex items-start gap-2 rounded-sm border border-danger bg-danger-soft px-2.5 py-1.5 text-[14px] font-semibold"><x-ui.icon name="file-warning" :size="15" class="mt-0.5 text-danger" /><span class="min-w-0">{{ $warning }}</span></li>
                                 @endforeach
@@ -29,13 +57,13 @@
                                 @endforeach
                             </ul>
                         @endif
-                    @else
-                        <div class="grid gap-1.5">
-                            <label for="f-client-search" class="text-[13px] font-semibold tracking-wide">{{ __('sales::sales.desk.find_client') }}</label>
-                            <input id="f-client-search" type="search" wire:model.live.debounce.300ms="clientSearch" autocomplete="off" placeholder="{{ __('sales::sales.desk.find_hint') }}" class="{{ $field }}">
-                        </div>
+                    </section>
+                @else
+                    <section aria-label="{{ __('sales::sales.desk.client') }}" class="grid grid-cols-1 gap-2 rounded-md border border-line bg-surface p-4">
+                        <label for="f-client-search" class="text-[13px] font-semibold tracking-wide">{{ __('sales::sales.desk.find_client') }}</label>
+                        <input id="f-client-search" type="search" wire:model.live.debounce.300ms="clientSearch" autocomplete="off" placeholder="{{ __('sales::sales.desk.find_hint') }}" class="{{ $field }}">
                         @if ($matches !== [])
-                            <ul class="mt-3 divide-y divide-line rounded-sm border border-line">
+                            <ul class="mt-1 divide-y divide-line rounded-sm border border-line">
                                 @foreach ($matches as $m)
                                     <li wire:key="m-{{ $m->publicId }}">
                                         <button type="button" wire:click="pickClient('{{ $m->publicId }}')" class="grid w-full gap-0.5 px-4 py-2.5 text-left hover:bg-surface-sunken sm:grid-cols-[7rem_1fr] sm:items-center">
@@ -46,100 +74,183 @@
                                 @endforeach
                             </ul>
                         @elseif (mb_strlen(trim($clientSearch)) >= 2)
-                            <p class="mt-3 text-sm text-ink-muted">{{ __('sales::sales.desk.no_client') }}
+                            <p class="text-sm text-ink-muted">{{ __('sales::sales.desk.no_client') }}
                                 @can('clients.manage')<a href="{{ route('clients.create') }}" wire:navigate class="font-medium text-brand-ink hover:underline">{{ __('sales::sales.desk.new_client') }}</a>@endcan
                             </p>
+                        @else
+                            <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.client_first') }}</p>
                         @endif
-                    @endif
-                </x-ui.card>
+                    </section>
+                @endif
 
-                <x-ui.card :title="__('sales::sales.desk.offers')">
-                    @if ($offers === [])
-                        <p class="text-ink-muted">{{ __('sales::sales.desk.no_offers') }}</p>
+                {{-- Les offres, chacune à son meilleur prix pour ce client --}}
+                @if ($sale)
+                    {{-- Vente encaissée : la suite se passe dans le ticket (reçu, vente suivante). --}}
+                @elseif (! $hasOffers)
+                    <p class="rounded-md border border-line bg-surface p-4 text-ink-muted">{{ __('sales::sales.desk.no_offers') }}</p>
+                @else
+                    <div class="grid grid-cols-1 gap-1.5">
+                        <label class="flex h-12 items-center gap-2.5 rounded-sm border border-line-control bg-surface px-3.5 text-ink-muted focus-within:border-ink">
+                            <x-ui.icon name="search" :size="18" class="shrink-0" />
+                            <span class="sr-only">{{ __('sales::sales.desk.search_label') }}</span>
+                            <input id="f-offer-search" type="search" wire:model.live.debounce.250ms="offerSearch" wire:keydown.enter.prevent="scan" autocomplete="off" placeholder="{{ __('sales::sales.desk.search_offer') }}"
+                                   class="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] font-medium text-ink outline-none placeholder:text-ink-muted">
+                        </label>
+                        @if ($scanMessage !== '')
+                            <p role="status" class="text-[13px] font-semibold text-danger">{{ $scanMessage }}</p>
+                        @endif
+                    </div>
+
+                    @if ($tiles === [])
+                        <p class="text-[14px] text-ink-muted">{{ __('sales::sales.desk.no_match', ['term' => trim($offerSearch)]) }}</p>
                     @else
-                        <div class="grid gap-4">
-                            @foreach ($lines as $i => $line)
-                                <div wire:key="line-{{ $i }}" class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
-                                    <div class="grid gap-1.5">
-                                        <label for="f-line-{{ $i }}" class="text-[13px] font-semibold tracking-wide">{{ __('sales::sales.desk.offer') }}</label>
-                                        <select id="f-line-{{ $i }}" wire:model.live="lines.{{ $i }}.offer" class="{{ $field }}">
-                                            <option value="">—</option>
-                                            @foreach ($offers as $q)
-                                                <option value="{{ $q->offer->publicId }}">{{ $q->offer->name }} · {{ $q->price->format($locale) }}@if ($q->isPromotion() && $q->until !== null) ({{ __('sales::sales.desk.promo_option', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($q->until, $locale)]) }})@elseif ($q->isReduced()) ({{ __('sales::sales.desk.reduced_option') }})@elseif ($q->offer->nextPrice !== null && $q->offer->nextFrom !== null) ({{ __('sales::sales.desk.next_price', ['price' => $q->offer->nextPrice->format($locale), 'date' => \App\Modules\Catalog\Presenters\OfferTerms::day($q->offer->nextFrom, $locale)]) }})@endif</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    <div class="grid gap-1.5">
-                                        <label for="f-start-{{ $i }}" class="text-[13px] font-semibold tracking-wide">{{ __('sales::sales.desk.starts_on') }}</label>
-                                        <input id="f-start-{{ $i }}" type="date" wire:model="lines.{{ $i }}.startsOn" class="{{ $field }}">
-                                    </div>
-                                    @if (count($lines) > 1)
-                                        <button type="button" wire:click="removeLine({{ $i }})" class="h-11 justify-self-end px-2 text-sm font-medium text-danger hover:underline sm:justify-self-auto">{{ __('sales::sales.desk.remove') }}</button>
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]">
+                            @foreach ($tiles as $t)
+                                <button type="button" wire:key="tile-{{ $t['offer'] }}" wire:click="pickOffer('{{ $t['offer'] }}')" aria-pressed="{{ $picked === $t['offer'] ? 'true' : 'false' }}" @disabled($t['off'])
+                                        @class(['ng-press flex min-h-28 min-w-0 flex-col items-start gap-1.5 rounded-md border-2 p-3 text-left',
+                                            'border-ink bg-surface' => $picked === $t['offer'],
+                                            'border-line bg-surface hover:border-line-control' => $picked !== $t['offer'] && ! $t['off'],
+                                            'cursor-not-allowed border-line bg-surface-sunken text-ink-muted' => $t['off']])>
+                                    <span class="flex w-full min-w-0 items-center gap-2">
+                                        <span @class(['flex size-6.5 shrink-0 items-center justify-center rounded-xs',
+                                            'bg-line text-ink-muted' => $t['off'],
+                                            'bg-ink text-ink-inverse' => ! $t['off'] && $t['kind'] === 'membership',
+                                            'bg-brand-soft text-brand-ink' => ! $t['off'] && $t['kind'] === 'pass',
+                                            'bg-surface-sunken text-ink' => ! $t['off'] && $t['kind'] === 'single',
+                                            'bg-success-soft text-success' => ! $t['off'] && $t['kind'] === 'trial'])><x-ui.icon :name="$t['icon']" :size="15" /></span>
+                                        <span class="min-w-0 flex-1 text-[16px] font-extrabold leading-tight">{{ $t['name'] }}</span>
+                                    </span>
+                                    <span @class(['text-[13px]', 'text-ink-muted' => true])>@if ($t['multi']){{ __('sales::sales.desk.from') }} @endif<b @class(['text-[16px] tabular-nums', 'text-ink' => ! $t['off']])>{{ $t['from'] }}</b></span>
+                                    @if ($t['badge'])
+                                        <span class="max-w-full truncate rounded-full px-2 py-0.5 text-[12px] font-bold {{ $tones[$t['badge']['tone']] ?? $tones['muted'] }}">{{ $t['badge']['text'] }}</span>
                                     @endif
-                                    @php($q = $picked[$i] ?? null)
-                                    @if ($q !== null && ($q->isReduced() || $q->declined !== [] || $q->blocked !== []))
-                                        <ul class="grid gap-1.5 sm:col-span-3" aria-label="{{ __('sales::sales.desk.price_why') }}">
-                                            @if ($q->isReduced())
-                                                <li class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-sm bg-brand-soft px-2.5 py-1.5 text-[14px]">
-                                                    <x-ui.icon :name="$q->isPromotion() ? 'percent' : 'shield'" :size="15" class="text-brand-ink" />
-                                                    <span class="font-bold text-brand-ink">{{ $q->label }}</span>
-                                                    <span class="text-ink-muted">{{ __('sales::sales.desk.instead_of', ['price' => $q->offer->price->format($locale)]) }}@if ($q->isPromotion() && $q->until !== null) · {{ __('sales::sales.desk.promo_until', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($q->until, $locale)]) }}@endif</span>
-                                                    <span class="ml-auto font-bold tabular-nums text-brand-ink">−{{ $q->saving()->format($locale) }}</span>
-                                                </li>
+                                    @if ($t['next'])
+                                        <span class="text-[12px] font-semibold text-warning">{{ $t['next'] }}</span>
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    @if ($pickedTile && $pickedTile['multi'])
+                        <section aria-label="{{ __('sales::sales.desk.which_duration', ['name' => $pickedTile['name']]) }}" class="grid grid-cols-1 gap-2.5 rounded-md border border-line bg-surface p-3.5">
+                            <p class="text-[15px] font-extrabold">{{ __('sales::sales.desk.which_duration', ['name' => $pickedTile['name']]) }}</p>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach ($pickedTile['durations'] as $d)
+                                    <button type="button" wire:key="dur-{{ $d['publicId'] }}" wire:click="pickDuration('{{ $d['publicId'] }}')" aria-pressed="{{ $currentOffer === $d['publicId'] ? 'true' : 'false' }}"
+                                            @class(['ng-press flex min-w-32 flex-col items-start gap-0.5 rounded-sm border-2 px-3.5 py-2.5 text-left',
+                                                'border-ink bg-surface' => $currentOffer === $d['publicId'],
+                                                'border-line bg-surface-sunken/40 hover:border-line-control' => $currentOffer !== $d['publicId']])>
+                                        <span class="text-[14px] font-bold">{{ $d['label'] }}</span>
+                                        @if ($d['was'])<s class="text-[12px] text-ink-muted">{{ $d['was'] }}</s>@endif
+                                        <span @class(['text-[17px] font-extrabold tabular-nums', 'text-brand-ink' => $d['reduced']])>{{ $d['price'] }}</span>
+                                        @if ($d['why'] !== '')<span class="text-[12px] text-ink-muted">{{ $d['why'] }}</span>@endif
+                                        @if ($d['next'])<span class="text-[12px] font-semibold text-warning">{{ $d['next'] }}</span>@endif
+                                    </button>
+                                @endforeach
+                            </div>
+                        </section>
+                    @endif
+                @endif
+            </div>
+
+            {{-- Le ticket --}}
+            <aside aria-label="{{ __('sales::sales.desk.ticket') }}" class="grid grid-cols-1 overflow-hidden rounded-md border border-line bg-surface lg:sticky lg:top-20">
+                @if ($sale)
+                    <div class="grid grid-cols-1 justify-items-start gap-2.5 p-5">
+                        <span class="flex size-12 items-center justify-center rounded-full bg-success text-white"><x-ui.icon name="check" :size="26" :stroke="2.5" /></span>
+                        <p class="text-[22px] font-extrabold leading-tight">{{ __('sales::sales.desk.collected', ['total' => $sale->total()->format($locale)]) }}</p>
+                        <p class="text-[14px] text-ink-muted">{{ __('sales::sales.desk.collected_text', ['reference' => $saleRef]) }}</p>
+                        <ul class="grid w-full grid-cols-1 gap-1.5 border-y border-line py-2.5 text-[14px]">
+                            @foreach ($sale->lines as $line)
+                                <li wire:key="sold-{{ $line->id }}" class="flex items-baseline justify-between gap-3">
+                                    <span class="min-w-0 font-semibold">{{ $line->label }}</span>
+                                    <span class="shrink-0 tabular-nums">{{ \App\Support\Money\Money::of($line->total_minor, $sale->currency)->format($locale) }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <div class="mt-1 flex flex-wrap gap-2">
+                            <a href="{{ route('sales.receipt', $sale->public_id) }}" target="_blank" class="ng-press inline-flex h-11 items-center gap-1.5 rounded-sm border border-line-control px-3 text-[14px] font-bold hover:bg-surface-sunken"><x-ui.icon name="printer" :size="16" />{{ __('sales::sales.desk.receipt') }}</a>
+                            <a href="{{ route('sales.show', $sale->public_id) }}" wire:navigate class="ng-press inline-flex h-11 items-center rounded-sm px-3 text-[14px] font-bold text-brand-ink hover:bg-surface-sunken">{{ __('sales::sales.desk.see_sale') }}</a>
+                            <button type="button" wire:click="newSale" class="ng-press inline-flex h-11 items-center rounded-sm bg-ink px-4 text-[14px] font-bold text-ink-inverse">{{ __('sales::sales.desk.new_sale') }}</button>
+                        </div>
+                    </div>
+                @else
+                    <p class="px-4 pt-3.5 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ __('sales::sales.desk.ticket') }}</p>
+                    <ul class="grid grid-cols-1 divide-y divide-line">
+                        @foreach ($ticket as $row)
+                            @php
+                                $q = $row['quote'];
+                            @endphp
+                            <li wire:key="line-{{ $row['index'] }}" @class(['grid grid-cols-1 gap-2 px-4 py-3', 'bg-brand-soft/40' => $row['active'] && count($ticket) > 1])>
+                                <div class="flex items-start gap-2">
+                                    <button type="button" wire:click="editLine({{ $row['index'] }})" class="min-w-0 flex-1 text-left">
+                                        <span @class(['block text-[17px] font-extrabold leading-tight', 'text-ink-muted' => $q === null])>{{ $q ? $q->offer->name : ($row['active'] && $pickedTile && $pickedTile['multi'] ? __('sales::sales.desk.pick_duration') : __('sales::sales.desk.pick_offer')) }}</span>
+                                        @if ($row['period'] !== '')<span class="mt-0.5 block text-[13px] text-ink-muted">{{ $row['period'] }}</span>@endif
+                                    </button>
+                                    @if (count($ticket) > 1)
+                                        <button type="button" wire:click="removeLine({{ $row['index'] }})" class="shrink-0 rounded-xs p-1 text-ink-muted hover:bg-surface-sunken hover:text-danger" aria-label="{{ __('sales::sales.desk.remove') }}"><x-ui.icon name="x" :size="16" /></button>
+                                    @endif
+                                </div>
+
+                                @if ($q && $row['dated'])
+                                    <div role="group" aria-label="{{ __('sales::sales.desk.starts_on') }}" x-data class="relative flex">
+                                        <div class="flex w-full rounded-sm border border-line-control bg-surface p-0.5">
+                                            <button type="button" wire:click="startToday({{ $row['index'] }})" aria-pressed="{{ $row['today'] ? 'true' : 'false' }}" @class([$seg, 'bg-ink text-ink-inverse' => $row['today'], 'hover:bg-surface-sunken' => ! $row['today']])>{{ __('sales::sales.desk.start_now') }}</button>
+                                            @if ($row['after'])
+                                                <button type="button" wire:click="startOn({{ $row['index'] }}, '{{ $row['after'] }}')" aria-pressed="{{ $row['afterOn'] ? 'true' : 'false' }}" @class([$seg, 'bg-ink text-ink-inverse' => $row['afterOn'], 'hover:bg-surface-sunken' => ! $row['afterOn']])>{{ __('sales::sales.desk.start_after', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($row['after'], $locale)]) }}</button>
                                             @endif
+                                            <button type="button" x-on:click="$refs.day.showPicker ? $refs.day.showPicker() : $refs.day.focus()" aria-pressed="{{ $row['custom'] ? 'true' : 'false' }}"
+                                                    @class([$seg, 'inline-flex flex-none items-center justify-center gap-1.5 px-2.5', 'bg-ink text-ink-inverse' => $row['custom'], 'hover:bg-surface-sunken' => ! $row['custom']])>
+                                                <x-ui.icon name="calendar" :size="15" class="shrink-0" />
+                                                @if ($row['custom'])
+                                                    {{ __('sales::sales.desk.start_on_day', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($row['startsOn'], $locale)]) }}
+                                                @else
+                                                    <span class="sr-only">{{ __('sales::sales.desk.start_other') }}</span>
+                                                @endif
+                                            </button>
+                                        </div>
+                                        <input type="date" x-ref="day" wire:model.live="lines.{{ $row['index'] }}.startsOn" tabindex="-1" aria-label="{{ __('sales::sales.desk.start_other') }}"
+                                               class="pointer-events-none absolute bottom-0 right-0 size-px opacity-0">
+                                    </div>
+                                @endif
+
+                                @if ($q)
+                                    <dl class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-[14px] tabular-nums">
+                                        <dt class="text-ink-muted">{{ __('sales::sales.desk.list_price') }}</dt><dd class="text-right text-ink-muted">{{ $q->offer->price->format($locale) }}</dd>
+                                        @if ($q->isReduced())
+                                            <dt class="min-w-0"><span class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-soft px-2 py-0.5 text-[13px] font-bold text-brand-ink"><x-ui.icon :name="$q->isPromotion() ? 'percent' : 'shield'" :size="13" class="shrink-0" /><span class="truncate">{{ $q->label }}</span></span></dt>
+                                            <dd class="text-right font-bold text-brand-ink">−{{ $q->saving()->format($locale) }}</dd>
+                                            @if ($q->isPromotion() && $q->until !== null)
+                                                <dd class="col-span-2 text-[12px] text-ink-muted">{{ __('sales::sales.desk.promo_until', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($q->until, $locale)]) }}</dd>
+                                            @endif
+                                        @endif
+                                    </dl>
+                                    @if ($q->declined !== [] || $q->blocked !== [])
+                                        <ul class="grid gap-1" aria-label="{{ __('sales::sales.desk.price_why') }}">
                                             @foreach ($q->declined as $text)
-                                                <li class="flex items-start gap-2 px-2.5 text-[13px] text-ink-muted"><x-ui.icon name="info" :size="14" class="mt-0.5 shrink-0" />{{ $text }}</li>
+                                                <li class="flex items-start gap-1.5 text-[13px] text-ink-muted"><x-ui.icon name="info" :size="14" class="mt-0.5 shrink-0" />{{ $text }}</li>
                                             @endforeach
                                             @foreach ($q->blocked as $text)
-                                                <li class="flex items-start gap-2 rounded-sm bg-danger-soft px-2.5 py-1.5 text-[14px] font-semibold text-danger">
+                                                <li class="flex items-start gap-2 rounded-sm bg-danger-soft px-2.5 py-2 text-[13px] font-semibold text-danger">
                                                     <x-ui.icon name="file-warning" :size="15" class="mt-0.5 shrink-0" />
                                                     <span class="min-w-0">{{ $text }}@if ($clientUrl) <a href="{{ $clientUrl }}#documents" wire:navigate class="whitespace-nowrap font-extrabold underline">{{ __('sales::sales.desk.update_proof') }}</a>@endif</span>
                                                 </li>
                                             @endforeach
                                         </ul>
                                     @endif
-                                </div>
-                            @endforeach
-                            <div class="flex flex-wrap items-center justify-between gap-3">
-                                <button type="button" wire:click="addLine" class="text-sm font-semibold text-brand-ink hover:underline">+ {{ __('sales::sales.desk.add_offer') }}</button>
-                                <p class="text-sm text-ink-muted">{{ __('sales::sales.desk.presale_hint') }}</p>
-                            </div>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if (($ticket[count($ticket) - 1]['quote'] ?? null) !== null)
+                        <div class="border-t border-line px-4 py-2.5">
+                            <button type="button" wire:click="addLine" class="text-[14px] font-bold text-brand-ink hover:underline">+ {{ __('sales::sales.desk.add_offer') }}</button>
                         </div>
                     @endif
-                </x-ui.card>
 
-                @if ($canDiscount)
-                    <x-ui.card :title="__('sales::sales.desk.discount')">
-                        <div class="grid items-start gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
-                            <x-ui.input name="discount" inputmode="decimal" class="w-full min-w-0" wire:model.live.debounce.400ms="discount" :label="__('sales::sales.desk.discount_amount')" :hint="__('sales::sales.desk.discount_max', ['max' => $totals['maxDiscount'] ?? 0])" />
-                            <x-ui.input name="discountReason" class="w-full min-w-0" wire:model="discountReason" :label="__('sales::sales.desk.discount_reason')" />
-                        </div>
-                    </x-ui.card>
-                @endif
-
-                <x-ui.card>
-                    <div class="grid gap-1.5">
-                        <label for="f-note" class="text-[13px] font-semibold tracking-wide">{{ __('sales::sales.desk.note') }}</label>
-                        <textarea id="f-note" wire:model="note" rows="2" class="rounded-sm border border-line-control bg-surface px-3 py-2 text-base"></textarea>
-                    </div>
-                </x-ui.card>
-            </div>
-
-            <x-ui.card :title="__('sales::sales.desk.summary')" class="lg:sticky lg:top-20">
-                @if ($totals)
-                    <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-[15px]">
-                        @if ($totals['reduced']->isPositive())
-                            <dt class="text-ink-muted">{{ __('sales::sales.desk.list_price') }}</dt><dd class="text-right tabular-nums">{{ $totals['list']->format($locale) }}</dd>
-                            <dt class="text-brand-ink">{{ __('sales::sales.desk.reserved_rates') }}</dt><dd class="text-right font-semibold tabular-nums text-brand-ink">− {{ $totals['reduced']->format($locale) }}</dd>
-                        @endif
-                        <dt class="text-ink-muted">{{ __('sales::sales.desk.subtotal') }}</dt><dd class="text-right tabular-nums">{{ $totals['subtotal']->format($locale) }}</dd>
-                        @if ($totals['discount']->isPositive())
-                            <dt class="text-ink-muted">{{ __('sales::sales.desk.discount') }}</dt><dd class="text-right tabular-nums">− {{ $totals['discount']->format($locale) }}</dd>
-                        @endif
-                        <dt class="pt-2 text-lg font-bold">{{ __('sales::sales.desk.total') }}</dt><dd class="pt-2 text-right text-lg font-bold tabular-nums">{{ $totals['total']->format($locale) }}</dd>
-                    </dl>
-
-                    <div class="mt-4 grid gap-2 border-t border-line pt-4">
+                    {{-- Code promo et remise accueil --}}
+                    <div class="grid grid-cols-1 gap-2.5 border-t border-line px-4 py-3">
                         @if ($promoCode !== '')
                             <div class="flex items-center gap-2">
                                 <span class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 font-mono text-[14px] font-bold text-brand-ink"><x-ui.icon name="percent" :size="14" />{{ $promoCode }}</span>
@@ -157,56 +268,108 @@
                         @if ($codeMessage !== '')
                             <p role="status" @class(['text-[13px] font-semibold', 'text-success' => $codeOk, 'text-danger' => ! $codeOk])>{{ $codeMessage }}</p>
                         @endif
+
+                        @if ($canDiscount && $totals && $hasLine)
+                            <div class="flex flex-wrap items-center gap-2 text-[13px]">
+                                <label for="f-discount" class="whitespace-nowrap text-ink-muted">{{ __('sales::sales.desk.desk_discount') }}</label>
+                                <input id="f-discount" inputmode="numeric" maxlength="3" wire:model.live.debounce.400ms="discountPercent" autocomplete="off"
+                                       @class(['h-9 w-16 rounded-sm border bg-surface px-2 text-right text-[14px] tabular-nums focus:border-ink focus:outline-none', 'border-danger' => $totals['tooHigh'], 'border-line-control' => ! $totals['tooHigh']])>
+                                <span class="whitespace-nowrap text-ink-muted">{{ __('sales::sales.desk.discount_max_short', ['max' => $totals['maxDiscount']]) }}</span>
+                            </div>
+                            @if ($totals['tooHigh'])
+                                <p class="text-[13px] font-bold text-danger">{{ __('sales::sales.desk.discount_ask', ['max' => $totals['maxDiscount']]) }}</p>
+                            @elseif ($totals['percent'] > 0)
+                                <input wire:model="discountReason" aria-label="{{ __('sales::sales.desk.discount_reason') }}" placeholder="{{ __('sales::sales.desk.discount_reason') }}" class="h-10 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[14px] focus:border-ink focus:outline-none">
+                            @endif
+                        @endif
                     </div>
 
-                    <h3 class="mt-6 text-[13px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('sales::sales.desk.payments') }}</h3>
-                    <div class="mt-2 grid gap-3">
-                        @foreach ($payments as $i => $p)
-                            <div wire:key="pay-{{ $i }}" class="grid gap-2 rounded-sm bg-surface-sunken p-3">
-                                <div class="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
-                                    <label class="sr-only" for="f-method-{{ $i }}">{{ __('sales::sales.desk.method') }}</label>
-                                    <select id="f-method-{{ $i }}" wire:model.live="payments.{{ $i }}.method" class="{{ $field }} min-w-0">
-                                        @foreach ($methods as $m)
-                                            <option value="{{ $m->value }}">{{ $m->label() }}</option>
-                                        @endforeach
-                                    </select>
-                                    <label class="sr-only" for="f-amount-{{ $i }}">{{ __('sales::sales.desk.amount') }}</label>
-                                    <input id="f-amount-{{ $i }}" inputmode="decimal" wire:model.live.debounce.400ms="payments.{{ $i }}.amount" placeholder="{{ __('sales::sales.desk.amount') }}" class="{{ $field }} min-w-0 text-right tabular-nums">
-                                </div>
-                                @if ($p['method'] !== 'cash')
-                                    <label class="sr-only" for="f-ref-{{ $i }}">{{ __('sales::sales.desk.reference') }}</label>
-                                    <input id="f-ref-{{ $i }}" wire:model="payments.{{ $i }}.reference" placeholder="{{ __('sales::sales.desk.reference') }}" class="{{ $field }}">
+                    {{-- À payer --}}
+                    @if ($totals && $hasLine)
+                        <div class="grid grid-cols-1 gap-3 border-t border-line px-4 py-3.5">
+                            <dl class="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1 text-[14px] tabular-nums">
+                                @if (count($ticket) > 1 || $totals['discount']->isPositive())
+                                    <dt class="text-ink-muted">{{ __('sales::sales.desk.subtotal') }}</dt><dd class="text-right">{{ $totals['subtotal']->format($locale) }}</dd>
                                 @endif
-                                <div class="flex justify-between text-sm">
-                                    <button type="button" wire:click="fillRest({{ $i }})" class="font-medium text-brand-ink hover:underline">{{ __('sales::sales.desk.fill_rest') }}</button>
-                                    @if (count($payments) > 1)
-                                        <button type="button" wire:click="removePayment({{ $i }})" class="font-medium text-danger hover:underline">{{ __('sales::sales.desk.remove') }}</button>
+                                @if ($totals['discount']->isPositive())
+                                    <dt class="text-ink-muted">{{ __('sales::sales.desk.discount_line', ['pct' => $totals['percent']]) }}</dt><dd class="text-right font-bold">−{{ $totals['discount']->format($locale) }}</dd>
+                                @endif
+                                <dt class="text-[15px] font-bold">{{ __('sales::sales.desk.to_pay') }}</dt><dd class="text-right text-[30px] font-extrabold leading-none ng-condensed">{{ $totals['total']->format($locale) }}</dd>
+                            </dl>
+
+                            @if (! $splitPay)
+                                <div role="group" aria-label="{{ __('sales::sales.desk.method') }}" class="grid grid-cols-2 rounded-sm border border-line-control bg-surface p-0.5 min-[25rem]:flex">
+                                    @foreach ($methods as $m)
+                                        <button type="button" wire:key="pm-{{ $m->value }}" wire:click="pickMethod('{{ $m->value }}')" aria-pressed="{{ $method === $m->value ? 'true' : 'false' }}" @class([$seg, 'px-1.5 text-[13px]', 'bg-ink text-ink-inverse' => $method === $m->value, 'hover:bg-surface-sunken' => $method !== $m->value])>{{ $m->label() }}</button>
+                                    @endforeach
+                                </div>
+                                @if ($method === 'cash')
+                                    <div class="flex items-center gap-2 text-[13px]">
+                                        <label for="f-amount-0" class="text-ink-muted">{{ __('sales::sales.desk.cash_received') }}</label>
+                                        <input id="f-amount-0" inputmode="decimal" wire:model.live.debounce.400ms="payments.0.amount" placeholder="{{ $totals['total']->toDecimalString() }}" class="ml-auto h-9 w-32 rounded-sm border border-line-control bg-surface px-2 text-right text-[14px] tabular-nums focus:border-ink focus:outline-none">
+                                    </div>
+                                    @if ($totals['rest']->isNegative())
+                                        <p class="flex justify-between text-[14px] font-bold"><span>{{ __('sales::sales.desk.too_much') }}</span><span class="tabular-nums">{{ $totals['rest']->negate()->format($locale) }}</span></p>
+                                    @elseif ($totals['rest']->isPositive())
+                                        <p class="flex justify-between text-[14px] font-bold text-danger"><span>{{ __('sales::sales.desk.rest') }}</span><span class="tabular-nums">{{ $totals['rest']->format($locale) }}</span></p>
+                                    @endif
+                                @endif
+                            @else
+                                <div class="grid grid-cols-1 gap-2.5">
+                                    @foreach ($payments as $i => $payment)
+                                        <div wire:key="pay-{{ $i }}" class="grid grid-cols-1 gap-2 rounded-sm bg-surface-sunken p-2.5">
+                                            <div class="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
+                                                <label class="sr-only" for="f-method-{{ $i }}">{{ __('sales::sales.desk.method') }}</label>
+                                                <select id="f-method-{{ $i }}" wire:model.live="payments.{{ $i }}.method" class="{{ $field }}">
+                                                    @foreach ($methods as $m)
+                                                        <option value="{{ $m->value }}">{{ $m->label() }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <label class="sr-only" for="f-amount-{{ $i }}">{{ __('sales::sales.desk.amount') }}</label>
+                                                <input id="f-amount-{{ $i }}" inputmode="decimal" wire:model.live.debounce.400ms="payments.{{ $i }}.amount" placeholder="{{ __('sales::sales.desk.amount') }}" class="{{ $field }} text-right tabular-nums">
+                                            </div>
+                                            @if ($payment['method'] !== 'cash')
+                                                <input wire:model="payments.{{ $i }}.reference" aria-label="{{ __('sales::sales.desk.reference') }}" placeholder="{{ __('sales::sales.desk.reference') }}" class="{{ $field }} h-10 text-[14px]">
+                                            @endif
+                                            <div class="flex justify-between text-sm">
+                                                <button type="button" wire:click="fillRest({{ $i }})" class="font-medium text-brand-ink hover:underline">{{ __('sales::sales.desk.fill_rest') }}</button>
+                                                @if (count($payments) > 1)
+                                                    <button type="button" wire:click="removePayment({{ $i }})" class="font-medium text-danger hover:underline">{{ __('sales::sales.desk.remove') }}</button>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                    <button type="button" wire:click="addPayment" class="justify-self-start text-sm font-semibold text-brand-ink hover:underline">+ {{ __('sales::sales.desk.add_payment') }}</button>
+                                    <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-[14px] tabular-nums">
+                                        <dt class="text-ink-muted">{{ __('sales::sales.desk.paid') }}</dt><dd class="text-right">{{ $totals['paid']->format($locale) }}</dd>
+                                        @if ($totals['rest']->isNegative())
+                                            <dt class="font-semibold">{{ __('sales::sales.desk.too_much') }}</dt><dd class="text-right font-semibold">{{ $totals['rest']->negate()->format($locale) }}</dd>
+                                        @else
+                                            <dt @class(['font-semibold', 'text-danger' => $totals['rest']->isPositive() && ! $totals['credit']])>{{ __('sales::sales.desk.rest') }}</dt><dd @class(['text-right font-semibold', 'text-danger' => $totals['rest']->isPositive() && ! $totals['credit']])>{{ $totals['rest']->format($locale) }}</dd>
+                                        @endif
+                                    </dl>
+                                    @if ($totals['rest']->isPositive())
+                                        <p class="text-[13px] text-ink-muted">{{ $totals['credit'] ? __('sales::sales.desk.credit_allowed') : __('sales::sales.desk.credit_refused') }}</p>
                                     @endif
                                 </div>
-                            </div>
-                        @endforeach
-                        <button type="button" wire:click="addPayment" class="justify-self-start text-sm font-semibold text-brand-ink hover:underline">+ {{ __('sales::sales.desk.add_payment') }}</button>
-                    </div>
+                            @endif
+                            <button type="button" wire:click="toggleSplit" class="justify-self-start text-[13px] font-semibold text-ink-muted hover:text-ink hover:underline">{{ $splitPay ? __('sales::sales.desk.split_off') : __('sales::sales.desk.split') }}</button>
 
-                    <dl class="mt-4 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line pt-3 text-[15px]">
-                        <dt class="text-ink-muted">{{ __('sales::sales.desk.paid') }}</dt><dd class="text-right tabular-nums">{{ $totals['paid']->format($locale) }}</dd>
-                        @if ($totals['rest']->isNegative())
-                            <dt class="font-semibold text-warning">{{ __('sales::sales.desk.too_much') }}</dt><dd class="text-right font-semibold tabular-nums text-warning">{{ $totals['rest']->negate()->format($locale) }}</dd>
-                        @else
-                            <dt @class(['font-semibold', 'text-danger' => $totals['rest']->isPositive() && ! $totals['credit']])>{{ __('sales::sales.desk.rest') }}</dt><dd @class(['text-right font-semibold tabular-nums', 'text-danger' => $totals['rest']->isPositive() && ! $totals['credit']])>{{ $totals['rest']->format($locale) }}</dd>
-                        @endif
-                    </dl>
-                    @if ($totals['rest']->isPositive())
-                        <p class="mt-2 text-sm text-ink-muted">{{ $totals['credit'] ? __('sales::sales.desk.credit_allowed') : __('sales::sales.desk.credit_refused') }}</p>
+                            @if ($error !== '')
+                                <x-ui.alert tone="danger">{{ $error }}</x-ui.alert>
+                            @endif
+
+                            <button type="submit" class="ng-press flex h-13 w-full items-center justify-center gap-2 rounded-sm bg-brand text-[17px] font-extrabold text-on-brand hover:bg-brand-strong disabled:opacity-50" wire:loading.attr="disabled" wire:target="save">
+                                {{ __('sales::sales.desk.collect', ['total' => $totals['total']->format($locale)]) }}
+                            </button>
+                            <details class="text-[13px]">
+                                <summary class="cursor-pointer font-semibold text-ink-muted hover:text-ink">{{ __('sales::sales.desk.note') }}</summary>
+                                <textarea id="f-note" wire:model="note" rows="2" class="mt-2 w-full rounded-sm border border-line-control bg-surface px-3 py-2 text-[14px]"></textarea>
+                            </details>
+                        </div>
                     @endif
                 @endif
-
-                @if ($error !== '')
-                    <x-ui.alert tone="danger" class="mt-4">{{ $error }}</x-ui.alert>
-                @endif
-
-                <x-ui.button type="submit" class="mt-5 w-full" wire:loading.attr="disabled">{{ __('sales::sales.desk.save') }}</x-ui.button>
-            </x-ui.card>
+            </aside>
         </form>
     @endif
 </div>

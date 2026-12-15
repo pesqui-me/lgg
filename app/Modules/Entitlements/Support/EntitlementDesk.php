@@ -4,18 +4,28 @@ declare(strict_types=1);
 
 namespace App\Modules\Entitlements\Support;
 
+use App\Modules\Catalog\Enums\DurationUnit;
+use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Entitlements\Actions\CancelEntitlement;
+use App\Modules\Entitlements\Actions\ComputeBaseEnd;
 use App\Modules\Entitlements\Actions\GrantEntitlement;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Models\Entitlement;
+use Carbon\CarbonImmutable;
 
 final readonly class EntitlementDesk implements Entitlements
 {
     public function __construct(
         private GrantEntitlement $grant,
         private CancelEntitlement $cancel,
+        private ComputeBaseEnd $baseEnd,
     ) {}
+
+    public function lastDay(CarbonImmutable $startsOn, OfferKind $kind, ?int $value, ?DurationUnit $unit): ?CarbonImmutable
+    {
+        return $this->baseEnd->handle($startsOn, $kind, $value, $unit);
+    }
 
     public function grant(GrantInput $input, ?int $by = null): int
     {
