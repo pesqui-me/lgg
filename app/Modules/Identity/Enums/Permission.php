@@ -50,6 +50,8 @@ enum Permission: string
     case EntitlementsPauseException = 'entitlements.pause_exception';
     /** Règles des abonnements (pauses…) : direction seule. */
     case EntitlementsManageRules = 'entitlements.manage_rules';
+    /** Noter la réponse d'un client relancé (va renouveler, à rappeler, ne renouvelle pas). */
+    case EntitlementsFollowUp = 'entitlements.follow_up';
     case SalesView = 'sales.view';
     case SalesSell = 'sales.sell';
     case SalesDiscount = 'sales.discount';
@@ -72,6 +74,7 @@ enum Permission: string
             self::EntitlementsGrant,
             self::EntitlementsPause,
             self::EntitlementsEnter,
+            self::EntitlementsFollowUp,
             self::SalesView,
             self::SalesSell,
             self::SalesDiscount,

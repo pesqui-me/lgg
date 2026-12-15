@@ -10,6 +10,7 @@ use App\Modules\Entitlements\Data\EndingRight;
 use App\Modules\Entitlements\Models\Entitlement;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Les droits à relancer : ceux qui finissent dans une période (jours locaux de la succursale),
@@ -29,20 +30,14 @@ final readonly class EndingRights
     }
 
     /**
-     * Droits de la succursale qui finissent entre $from et $to (inclus), du plus proche au plus lointain.
+     * Droits de la succursale qui finissent entre $from et $to (inclus), du plus proche au plus
+     * lointain ; sans ceux déjà renouvelés, sauf avec $withRenewed (chiffres du mois).
      *
      * @return list<EndingRight>
      */
-    public function between(int $branchId, CarbonImmutable $from, CarbonImmutable $to): array
+    public function between(int $branchId, CarbonImmutable $from, CarbonImmutable $to, bool $withRenewed = false): array
     {
-        $today = $this->today($branchId);
-
-        $ending = Entitlement::query()->withoutGlobalScope('branch')
-            ->with('pauses')
-            ->where('branch_id', $branchId)
-            ->where('kind', '!=', OfferKind::Single->value)
-            ->whereNull('cancelled_at')
-            ->whereNotNull('base_ends_on')
+        $ending = $this->query($branchId)
             ->whereDate('base_ends_on', '<=', $to->toDateString())
             ->where(fn (Builder $q) => $q->whereDate('base_ends_on', '>=', $from->toDateString())->orWhereHas('pauses'))
             ->get()
@@ -52,9 +47,44 @@ final readonly class EndingRights
                 return $ends !== null && $ends->betweenIncluded($from, $to);
             });
 
+        return $this->rights($branchId, $ending, $withRenewed);
+    }
+
+    /**
+     * Ces droits-là, où que tombe leur fin (un client à rappeler ce jour) ; sans ceux déjà
+     * renouvelés ni annulés.
+     *
+     * @param  list<int>  $ids
+     * @return list<EndingRight>
+     */
+    public function only(int $branchId, array $ids): array
+    {
+        return $ids === [] ? [] : $this->rights($branchId, $this->query($branchId)->whereIn('id', $ids)->get(), false);
+    }
+
+    /**
+     * @return Builder<Entitlement>
+     */
+    private function query(int $branchId): Builder
+    {
+        return Entitlement::query()->withoutGlobalScope('branch')
+            ->with('pauses')
+            ->where('branch_id', $branchId)
+            ->where('kind', '!=', OfferKind::Single->value)
+            ->whereNull('cancelled_at')
+            ->whereNotNull('base_ends_on');
+    }
+
+    /**
+     * @param  Collection<int, Entitlement>  $ending
+     * @return list<EndingRight>
+     */
+    private function rights(int $branchId, Collection $ending, bool $withRenewed): array
+    {
         if ($ending->isEmpty()) {
             return [];
         }
+        $today = $this->today($branchId);
 
         // Un autre droit du même client qui va plus loin (ou sans fin) : déjà renouvelé.
         $others = Entitlement::query()->withoutGlobalScope('branch')
@@ -74,8 +104,11 @@ final readonly class EndingRights
                     && ($other->endsOn() === null || $other->endsOn()->gt($ends)),
             );
 
-            if (! $renewed) {
-                $rights[] = new EndingRight($entitlement->id, $entitlement->person_id, $entitlement->offer_name, $ends, (int) $today->diffInDays($ends, false), $entitlement->offer_code);
+            if (! $renewed || $withRenewed) {
+                $rights[] = new EndingRight(
+                    $entitlement->id, $entitlement->person_id, $entitlement->offer_name, $ends, (int) $today->diffInDays($ends, false),
+                    $entitlement->offer_code, $entitlement->kind, $renewed, $entitlement->public_id,
+                );
             }
         }
 

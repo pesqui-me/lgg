@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Entitlements\Journal;
 
 use App\Modules\Entitlements\Models\EntitlementEvent;
+use App\Modules\Entitlements\Models\RenewalResponse;
 use App\Support\Clients\JournalEntry;
 use App\Support\Clients\JournalSource;
 use App\Support\I18n\Translate;
@@ -12,7 +13,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * La vie de l'abonnement dans le journal de la fiche : accordé, mis en pause (ou pause demandée
- * depuis le téléphone, refusée, retirée), repris, annulé.
+ * depuis le téléphone, refusée, retirée), repris, annulé, et les réponses du client aux relances.
  */
 final readonly class EntitlementJournal implements JournalSource
 {
@@ -21,7 +22,7 @@ final readonly class EntitlementJournal implements JournalSource
         $locale = app()->getLocale();
         $day = fn (mixed $date): string => is_string($date) ? CarbonImmutable::parse($date)->settings(['locale' => $locale])->isoFormat('D MMM') : '';
 
-        return array_values(EntitlementEvent::query()
+        $events = array_values(EntitlementEvent::query()
             ->join('entitlements', 'entitlements.id', '=', 'entitlement_events.entitlement_id')
             ->where('entitlements.person_id', $personId)
             ->whereIn('entitlement_events.type', ['granted', 'paused', 'resumed', 'cancelled', 'shifted', 'started_early', 'pause_requested', 'pause_refused', 'pause_withdrawn'])
@@ -49,5 +50,28 @@ final readonly class EntitlementJournal implements JournalSource
                 return new JournalEntry($event->created_at, 'rights', $icon, $text, $event->created_by, detail: $reason);
             })
             ->all());
+
+        // Les réponses aux relances ; une réponse corrigée dans le quart d'heure était une erreur.
+        $answers = RenewalResponse::query()->withoutGlobalScope('branch')
+            ->with('entitlement')
+            ->where('person_id', $personId)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->reject(fn (RenewalResponse $r): bool => $r->cleared_at !== null && $r->cleared_at->lt($r->created_at->addMinutes(15)))
+            ->map(fn (RenewalResponse $r): JournalEntry => new JournalEntry(
+                $r->created_at,
+                'rights',
+                'message-circle',
+                Translate::text('entitlements::entitlements.journal.answer', ['offer' => $r->entitlement->offer_name, 'answer' => $r->summary($locale)]),
+                $r->created_by,
+            ))
+            ->all();
+
+        $all = [...$events, ...array_values($answers)];
+        usort($all, fn (JournalEntry $a, JournalEntry $b): int => $b->at <=> $a->at);
+
+        return array_slice($all, 0, $limit);
     }
 }

@@ -32,7 +32,11 @@
         @endphp
         <section wire:key="request-{{ $request->public_id }}" aria-labelledby="request-{{ $request->public_id }}" class="grid gap-3 rounded-md border-2 border-brand bg-surface p-4 sm:p-5">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h2 id="request-{{ $request->public_id }}" class="flex items-center gap-2 text-lg font-extrabold"><x-ui.icon name="smartphone" :size="18" />{{ $r('title') }}</h2>
+                @if ($client !== null)
+                    <h2 id="request-{{ $request->public_id }}" class="flex min-w-0 items-center gap-2 text-lg font-extrabold"><x-ui.icon name="smartphone" :size="18" class="shrink-0" /><a href="{{ $client['url'] }}" wire:navigate class="truncate hover:underline">{{ $client['name'] }}</a></h2>
+                @else
+                    <h2 id="request-{{ $request->public_id }}" class="flex items-center gap-2 text-lg font-extrabold"><x-ui.icon name="smartphone" :size="18" />{{ $r('title') }}</h2>
+                @endif
                 <span class="text-[13px] text-ink-muted">{{ $request->created_at->locale($locale)->diffForHumans() }}</span>
             </div>
             <p class="text-[15px]">
