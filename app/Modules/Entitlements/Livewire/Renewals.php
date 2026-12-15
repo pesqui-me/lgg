@@ -237,6 +237,7 @@ final class Renewals extends Component
             'canAnswer' => Gate::allows('entitlements.follow_up'),
             'canResume' => Gate::allows('entitlements.pause'),
             'canRules' => Gate::allows('entitlements.manage_rules'),
+            'canReport' => Gate::allows('entitlements.report'),
             'answers' => RenewalAnswer::cases(),
         ])->title(Translate::text('entitlements::entitlements.renewals.title'));
     }

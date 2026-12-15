@@ -70,5 +70,10 @@ return [
             'title' => 'Gym closed :dates',
             'body' => ':reason · recorded by :by. :effect',
         ],
+        'weekly_report' => [
+            'label' => 'Monday review',
+            'title' => 'Weekly review · :branch',
+            'body' => 'Week :week: :summary',
+        ],
     ],
 ];

@@ -70,5 +70,10 @@ return [
             'title' => 'Studio geschlossen :dates',
             'body' => ':reason · eingetragen von :by. :effect',
         ],
+        'weekly_report' => [
+            'label' => 'Montagsbilanz',
+            'title' => 'Wochenbilanz · :branch',
+            'body' => 'Woche :week: :summary',
+        ],
     ],
 ];

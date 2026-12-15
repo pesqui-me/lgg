@@ -70,5 +70,10 @@ return [
             'title' => '闭馆 :dates',
             'body' => ':reason · 由 :by 记录。:effect',
         ],
+        'weekly_report' => [
+            'label' => '周一小结',
+            'title' => '每周小结 · :branch',
+            'body' => '周 :week：:summary',
+        ],
     ],
 ];

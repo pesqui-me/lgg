@@ -10,9 +10,16 @@
 @endphp
 <div class="grid gap-5">
     <div class="grid gap-4">
-        <div>
-            <h1 class="text-[28px] font-bold leading-tight tracking-tight">{{ $r('title') }}</h1>
-            <p class="mt-1 max-w-[70ch] text-ink-muted">{{ $r('intro') }}</p>
+        <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+            <div class="min-w-0">
+                <h1 class="text-[28px] font-bold leading-tight tracking-tight">{{ $r('title') }}</h1>
+                <p class="mt-1 max-w-[70ch] text-ink-muted">{{ $r('intro') }}</p>
+            </div>
+            @if ($canReport)
+                <a href="{{ route('entitlements.weekly') }}" wire:navigate class="ng-press inline-flex min-h-11 items-center gap-2 rounded-sm border border-line-control bg-surface px-3.5 text-sm font-semibold hover:bg-surface-sunken">
+                    <x-ui.icon name="chart-column" :size="18" />{{ $r('weekly') }}
+                </a>
+            @endif
         </div>
 
         <div role="tablist" aria-label="{{ $r('lists') }}" class="flex gap-1 overflow-x-auto border-b border-line">

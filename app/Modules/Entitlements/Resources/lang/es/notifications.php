@@ -70,5 +70,10 @@ return [
             'title' => 'Gimnasio cerrado :dates',
             'body' => ':reason · registrado por :by. :effect',
         ],
+        'weekly_report' => [
+            'label' => 'Balance del lunes',
+            'title' => 'Balance de la semana · :branch',
+            'body' => 'Semana :week: :summary',
+        ],
     ],
 ];
