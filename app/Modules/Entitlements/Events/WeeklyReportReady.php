@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Entitlements\Events;
 
 use App\Support\Notifications\NotifiableEvent;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
  * Le point du lundi d'une succursale est prêt : le gérant et la direction (par défaut) reçoivent
  * le résumé de la semaine et le lien vers la page du point.
  */
-final readonly class WeeklyReportReady implements NotifiableEvent
+final readonly class WeeklyReportReady implements NotifiableEvent, ShouldDispatchAfterCommit
 {
     use Dispatchable;
 
