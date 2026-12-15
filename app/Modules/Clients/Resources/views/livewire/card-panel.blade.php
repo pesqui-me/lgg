@@ -21,11 +21,27 @@
         </div>
     </div>
     @if ($active)
-        <div class="mt-3 flex flex-wrap gap-2">
+        @if ($renewed || $stale !== null)
+            <p role="status" class="mt-3 flex items-start gap-2 rounded-sm bg-warning-soft px-3 py-2 text-[13px] leading-snug text-ink">
+                <x-ui.icon name="refresh-cw" :size="16" class="mt-0.5 shrink-0 text-warning" />
+                <span>{{ $renewed ? $c('renew_done') : $c('renew_stale', ['date' => $stale]) }}</span>
+            </p>
+        @endif
+        <div class="mt-3 flex flex-wrap gap-2" x-data="{ ask: false }">
             <a href="{{ route('clients.cards', ['c' => $card->publicId]) }}" wire:navigate class="{{ $action }}"><x-ui.icon name="printer" :size="17" />{{ $c('panel_print') }}</a>
             @if ($card->whatsapp)
                 <a href="{{ $card->whatsapp }}" target="_blank" rel="noopener" wire:click="sent" class="{{ $action }}"><x-ui.icon name="message-circle" :size="17" />{{ $c('panel_whatsapp') }}</a>
             @endif
+            <button type="button" class="ng-press inline-flex h-10 items-center gap-2 rounded-sm px-2 text-sm font-semibold text-ink-muted hover:text-ink" x-on:click="ask = true" x-show="! ask" aria-controls="card-renew">
+                <x-ui.icon name="refresh-cw" :size="16" />{{ $c('renew') }}
+            </button>
+            <div id="card-renew" x-cloak x-show="ask" x-transition.opacity.duration.150ms class="grid w-full gap-2 rounded-sm border border-line-control bg-surface-sunken p-3">
+                <p class="text-[13px] leading-snug">{{ $c('renew_confirm') }}</p>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" wire:click="renew" x-on:click="ask = false" class="ng-press inline-flex h-10 items-center gap-2 rounded-sm bg-ink px-3 text-sm font-semibold text-surface">{{ $c('renew_go') }}</button>
+                    <button type="button" x-on:click="ask = false" class="ng-press inline-flex h-10 items-center rounded-sm px-3 text-sm font-semibold text-ink-muted hover:text-ink">{{ $c('renew_keep') }}</button>
+                </div>
+            </div>
         </div>
     @endif
 </section>

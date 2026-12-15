@@ -34,9 +34,14 @@
                         <p class="mt-1 text-[15px] text-ink-muted">{{ $item->body }}</p>
                         <p class="mt-1 text-xs text-ink-muted"><time datetime="{{ $item->createdAt->toIso8601String() }}">{{ $item->createdAt->diffForHumans() }}</time></p>
                     </div>
-                    @unless ($item->isRead)
-                        <button type="button" wire:click="markRead('{{ $item->id }}')" class="self-start text-sm font-medium text-brand-ink hover:underline">{{ __('notifications::notifications.inbox.mark_read') }}</button>
-                    @endunless
+                    <div class="flex shrink-0 flex-wrap items-center gap-3 self-start">
+                        @if ($item->link !== null)
+                            <a href="{{ $item->link }}" wire:navigate class="inline-flex items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">{{ __('notifications::notifications.inbox.open') }}<x-ui.icon name="arrow-right" :size="15" /></a>
+                        @endif
+                        @unless ($item->isRead)
+                            <button type="button" wire:click="markRead('{{ $item->id }}')" class="text-sm font-medium text-brand-ink hover:underline">{{ __('notifications::notifications.inbox.mark_read') }}</button>
+                        @endunless
+                    </div>
                 </li>
             @empty
                 <li class="px-6 py-12 text-center text-ink-muted">{{ $tab === 'todo' ? __('notifications::notifications.inbox.empty_todo') : __('notifications::notifications.inbox.empty') }}</li>

@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $public_id
  * @property string|null $code
  * @property string|null $card_token Lien de la carte sur téléphone (/carte/{jeton}), donné à la première carte
+ * @property CarbonImmutable|null $card_renewed_at « Nouveau lien » : l'ancien ne marche plus depuis
+ * @property int|null $card_renewed_by
  * @property string|null $legacy_code Code d'un ancien logiciel (nogymv2 : 13 chiffres), reconnu au scan
  * @property string $first_name
  * @property string $last_name
@@ -113,6 +115,7 @@ final class Person extends Model
             'photo_at' => 'immutable_datetime',
             'source' => ClientSource::class,
             'erased_at' => 'immutable_datetime',
+            'card_renewed_at' => 'immutable_datetime',
         ];
     }
 }

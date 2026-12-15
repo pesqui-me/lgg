@@ -21,6 +21,12 @@ interface Clients
     public function findById(int $id): ?ClientCard;
 
     /**
+     * Le client d'un lien de carte sur téléphone (/carte/{jeton}) ; une fiche fusionnée renvoie la
+     * fiche gardée, une fiche archivée ou un jeton remplacé ne renvoie rien.
+     */
+    public function byCardToken(string $token): ?ClientCard;
+
+    /**
      * Plusieurs fiches en une requête, par identifiant ; les fiches archivées ou fusionnées
      * sont absentes du résultat.
      *
@@ -69,6 +75,12 @@ interface Clients
      * @return list<string>
      */
     public function documentWarnings(int $personId): array;
+
+    /**
+     * Lien WhatsApp (wa.me) vers le numéro du client avec ce message déjà écrit ; null sans numéro
+     * au format international.
+     */
+    public function whatsApp(int $personId, string $message): ?string;
 
     /**
      * Le jour où le certificat médical encore valable du client a été ajouté à sa fiche, ou null

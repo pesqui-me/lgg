@@ -42,6 +42,7 @@ return [
         'open_action' => 'Pendiente',
         'empty' => 'Todavía no hay notificaciones.',
         'empty_todo' => 'Nada pendiente. Todo está al día.',
+        'open' => 'Abrir',
     ],
     'preferences' => [
         'title' => 'Mis notificaciones',

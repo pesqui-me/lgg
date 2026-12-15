@@ -32,6 +32,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -84,6 +85,10 @@ final class ClientEntitlements extends Component
         $this->branchId = (string) ($context->id() ?? $clients->findById($personId)->homeBranchId ?? '');
         $this->startsOn = CarbonImmutable::now()->toDateString();
     }
+
+    /** Une pause demandée depuis le téléphone vient d'être acceptée (ou refusée) en tête de fiche. */
+    #[On('pause-request-answered')]
+    public function refreshAfterRequest(): void {}
 
     public function grant(GrantEntitlement $grant): void
     {

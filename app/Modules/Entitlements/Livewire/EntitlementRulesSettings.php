@@ -69,10 +69,14 @@ final class EntitlementRulesSettings extends Component
     public function flip(string $field, BranchRules $rules, UpdateEntitlementRules $update, Branches $branches, BranchContext $context): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
-        abort_unless(in_array($field, ['onePerMonth', 'medical'], true), 404);
+        abort_unless(in_array($field, ['onePerMonth', 'medical', 'phoneRequests'], true), 404);
         $branch = $this->branch((int) $this->branchId, $branches, $context);
         $now = $rules->pause($branch->id);
-        $next = $field === 'onePerMonth' ? $now->switched(! $now->onePerMonth, $now->medical) : $now->switched($now->onePerMonth, ! $now->medical);
+        $next = match ($field) {
+            'onePerMonth' => $now->switched(! $now->onePerMonth, $now->medical),
+            'medical' => $now->switched($now->onePerMonth, ! $now->medical),
+            default => $now->switched($now->onePerMonth, $now->medical, ! $now->phoneRequests),
+        };
         $this->save($branch, $next, $rules->presaleDays($branch->id), $update);
     }
 

@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Enregistre les règles des abonnements d'une succursale (Réglages › Abonnements, direction) :
- * durée d'une pause, une pause par mois, exception médicale, préventes. Seuls les réglages qui
+ * durée d'une pause, une pause par mois, exception médicale, demandes depuis le téléphone,
+ * préventes. Seuls les réglages qui
  * changent sont écrits, chacun avec son historique. Elles valent pour les pauses et ventes à
  * venir : rien de ce qui est déjà enregistré ne bouge.
  */
@@ -47,6 +48,7 @@ final readonly class UpdateEntitlementRules
             BranchRules::ONE_PER_MONTH => [$now->onePerMonth, $pause->onePerMonth],
             BranchRules::MEDICAL => [$now->medical, $pause->medical],
             BranchRules::MEDICAL_MAX => [$now->medicalMax, $pause->medicalMax],
+            BranchRules::PHONE_REQUESTS => [$now->phoneRequests, $pause->phoneRequests],
             BranchRules::PRESALE => [$this->rules->presaleDays($branchId), $presaleDays],
         ], fn (array $pair): bool => $pair[0] !== $pair[1]);
 

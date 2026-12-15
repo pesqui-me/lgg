@@ -42,6 +42,7 @@ return [
         'open_action' => '待处理',
         'empty' => '暂无通知。',
         'empty_todo' => '没有待处理事项，一切已完成。',
+        'open' => '打开',
     ],
     'preferences' => [
         'title' => '我的通知',
