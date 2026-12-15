@@ -178,7 +178,7 @@ final readonly class PromotionBoard
             'when' => $when,
             'uses' => $uses,
             'code' => $promotion->code,
-            'line' => implode(' · ', array_filter([$discount, $scope, $when, $state === PromotionState::Scheduled ? null : $uses], fn (?string $s): bool => $s !== null && $s !== '')),
+            'line' => implode(' · ', array_filter([$discount, $scope, $promotion->waives_fee ? $t('sum_fee') : null, $when, $state === PromotionState::Scheduled ? null : $uses], fn (?string $s): bool => $s !== null && $s !== '')),
         ];
     }
 }

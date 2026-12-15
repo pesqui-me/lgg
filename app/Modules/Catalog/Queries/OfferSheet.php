@@ -41,6 +41,7 @@ final readonly class OfferSheet
         private StaffDirectory $staff,
         private BestPrice $best,
         private PromotionBoard $promotions,
+        private RegistrationFees $fees,
     ) {}
 
     /**
@@ -378,10 +379,43 @@ final readonly class OfferSheet
     }
 
     /**
+     * Les frais d'inscription des succursales où l'offre se vend : un abonnement ou un carnet les
+     * fait payer au nouveau client.
+     *
+     * @param  list<int>  $branchIds
+     * @param  array<int, string>  $names
+     * @return array{label: string, value: string, note: string, settings: bool}
+     */
+    private function feeRule(array $branchIds, array $names, string $locale): array
+    {
+        $t = fn (string $key, array $replace = []): string => Translate::text('catalog::catalog.page.'.$key, $replace, $locale);
+        $fees = [];
+        foreach ($branchIds as $id) {
+            $fees[$id] = $this->fees->forBranch($id);
+        }
+        $amounts = array_values(array_unique(array_map(fn (?Money $m): string => $m?->format($locale) ?? '', $fees)));
+        if (count($amounts) === 1) {
+            $value = $amounts[0] !== '' ? $amounts[0] : $t('rule_fee_none');
+        } else {
+            $value = implode(' · ', array_map(
+                fn (int $id): string => $t('rule_fee_branch', ['branch' => $names[$id] ?? '#'.$id, 'amount' => $fees[$id]?->format($locale) ?? $t('rule_fee_none_short')]),
+                array_keys($fees),
+            ));
+        }
+
+        return [
+            'label' => $t('rule_fee'),
+            'value' => $value,
+            'note' => array_filter($fees) === [] ? $t('rule_fee_off_note') : $t('rule_fee_note'),
+            'settings' => true,
+        ];
+    }
+
+    /**
      * @param  list<int>  $sold
      * @param  array<int, string>  $names
      * @param  array<int, string>  $conventions
-     * @return list<array{label: string, value: string, note: string}>
+     * @return list<array{label: string, value: string, note: string, settings?: bool}>
      */
     private function rules(Offer $offer, array $sold, array $names, array $conventions, string $locale): array
     {
@@ -415,6 +449,9 @@ final readonly class OfferSheet
         } else {
             $rules[] = ['label' => $t('rule_buy'), 'value' => $offer->is_public ? $t('rule_buy_both') : $t('rule_buy_counter'), 'note' => ''];
             $rateNames = array_map(fn (OfferRate $r): string => $this->best->name($r, $conventions, $locale), $offer->rates->all());
+            if ($offer->kind !== OfferKind::Single) {
+                $rules[] = $this->feeRule($sold !== [] ? $sold : array_keys($names), $names, $locale);
+            }
             $rules[] = [
                 'label' => $t('rule_who'),
                 'value' => $offer->convention_id !== null

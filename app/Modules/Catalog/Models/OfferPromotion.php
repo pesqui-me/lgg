@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $on_site
  * @property string|null $code
  * @property int|null $max_uses
+ * @property bool $waives_fee
  * @property CarbonImmutable|null $stopped_at
  * @property int|null $stopped_by
  * @property int|null $created_by
@@ -54,7 +55,7 @@ final class OfferPromotion extends Model
 
     protected $fillable = [
         'name', 'discount_kind', 'percent', 'amount_minor', 'currency', 'starts_on', 'ends_on', 'audience',
-        'at_desk', 'on_site', 'code', 'max_uses', 'stopped_at', 'stopped_by', 'created_by', 'updated_by',
+        'at_desk', 'on_site', 'code', 'max_uses', 'waives_fee', 'stopped_at', 'stopped_by', 'created_by', 'updated_by',
     ];
 
     /**
@@ -170,6 +171,7 @@ final class OfferPromotion extends Model
             'at_desk' => 'boolean',
             'on_site' => 'boolean',
             'max_uses' => 'integer',
+            'waives_fee' => 'boolean',
             'stopped_at' => 'immutable_datetime',
             'stopped_by' => 'integer',
             'created_by' => 'integer',

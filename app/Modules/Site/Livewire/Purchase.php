@@ -203,6 +203,8 @@ final class Purchase extends Component
             'monthly' => $quote !== null ? $cards->monthly($quote) : null,
             'saving' => $quote !== null && $card !== null ? $cards->saving($card['quotes'], $quote) : null,
             'rates' => $offers->reservedRates($this->offer, $locale),
+            // Frais d'inscription d'un nouveau client : annoncés ici, comptés à la commande (téléphone, e-mail).
+            'fee' => $quote !== null && $branch !== null && ! $this->returning ? $offers->registrationFee($branch->id, [$quote], $locale) : null,
             'highlights' => $quote !== null && $card !== null ? $this->highlights($quote, $card['allBranches'], $branch) : [],
             // Une découverte offerte se réserve sans paiement en ligne.
             'canBuy' => $branch !== null && $quote !== null && ($quote->price->isZero() || $payments->isAvailable((string) $settings->get('organization.currency', $branch->id))),

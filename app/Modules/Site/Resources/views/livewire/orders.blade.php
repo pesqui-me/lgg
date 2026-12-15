@@ -37,7 +37,7 @@
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-3 sm:justify-end">
-                            <span class="font-semibold tabular-nums">{{ $order->amount->format($locale) }}</span>
+                            <span class="text-right font-semibold tabular-nums">{{ $order->total()->format($locale) }}@if ($order->registrationFee()?->isPositive())<span class="block text-[12px] font-normal text-ink-muted">{{ __('site::site.orders.with_fee', ['amount' => $order->registrationFee()->format($locale)]) }}</span>@endif</span>
                             @if ($order->entitlement_id)
                                 <x-ui.badge tone="success">{{ __('site::site.orders.status.activated') }}</x-ui.badge>
                                 @if ($linked[$order->person_id] ?? null)

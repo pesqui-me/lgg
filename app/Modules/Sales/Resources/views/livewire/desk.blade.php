@@ -164,7 +164,7 @@
                         <ul class="grid w-full grid-cols-1 gap-1.5 border-y border-line py-2.5 text-[14px]">
                             @foreach ($sale->lines as $line)
                                 <li wire:key="sold-{{ $line->id }}" class="flex items-baseline justify-between gap-3">
-                                    <span class="min-w-0 font-semibold">{{ $line->label }}</span>
+                                    <span class="min-w-0 font-semibold">{{ $line->label }}@if ($line->isRegistrationFee() && $line->price_label)<span class="block text-[13px] font-normal text-ink-muted">{{ $line->price_label }}</span>@endif</span>
                                     <span class="shrink-0 tabular-nums">{{ \App\Support\Money\Money::of($line->total_minor, $sale->currency)->format($locale) }}</span>
                                 </li>
                             @endforeach
@@ -243,6 +243,30 @@
                             </li>
                         @endforeach
                     </ul>
+                    {{-- Frais d'inscription d'un nouveau client : une ligne ajoutée seule, à part --}}
+                    @if ($totals && $totals['fee'])
+                        @php
+                            $fee = $totals['fee'];
+                            $feeFree = $skipFee || $fee->isOffered();
+                        @endphp
+                        <div class="flex items-start gap-3 border-t border-line bg-surface-sunken/40 px-4 py-3" wire:key="fee-line">
+                            <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-ink-muted ring-1 ring-line" aria-hidden="true"><x-ui.icon name="user-plus" :size="16" /></span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-[15px] font-extrabold leading-tight">{{ $fee->label }}</p>
+                                <p class="mt-0.5 text-[13px] text-ink-muted">{{ $skipFee ? __('sales::sales.desk.fee_skipped') : ($fee->isOffered() ? $fee->offeredLabel : __('sales::sales.desk.fee_new')) }}</p>
+                                @if ($canDiscount && ! $fee->isOffered())
+                                    <button type="button" wire:click="toggleFee" class="mt-1 text-[13px] font-bold text-brand-ink hover:underline">{{ $skipFee ? __('sales::sales.desk.fee_count') : __('sales::sales.desk.fee_skip') }}</button>
+                                @endif
+                            </div>
+                            <p class="shrink-0 text-right tabular-nums">
+                                @if ($feeFree)
+                                    <s class="block text-[13px] text-ink-muted">{{ $fee->amount->format($locale) }}</s>
+                                @endif
+                                <span class="block text-[15px] font-bold">{{ $totals['feeDue']->format($locale) }}</span>
+                            </p>
+                        </div>
+                    @endif
+
                     @if (($ticket[count($ticket) - 1]['quote'] ?? null) !== null)
                         <div class="border-t border-line px-4 py-2.5">
                             <button type="button" wire:click="addLine" class="text-[14px] font-bold text-brand-ink hover:underline">+ {{ __('sales::sales.desk.add_offer') }}</button>
@@ -288,7 +312,7 @@
                     @if ($totals && $hasLine)
                         <div class="grid grid-cols-1 gap-3 border-t border-line px-4 py-3.5">
                             <dl class="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1 text-[14px] tabular-nums">
-                                @if (count($ticket) > 1 || $totals['discount']->isPositive())
+                                @if (count($ticket) > 1 || $totals['discount']->isPositive() || $totals['feeDue']->isPositive())
                                     <dt class="text-ink-muted">{{ __('sales::sales.desk.subtotal') }}</dt><dd class="text-right">{{ $totals['subtotal']->format($locale) }}</dd>
                                 @endif
                                 @if ($totals['discount']->isPositive())

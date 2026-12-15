@@ -19,6 +19,7 @@ use App\Modules\Catalog\Presenters\PromotionTerms;
 use App\Modules\Catalog\Queries\BranchToday;
 use App\Modules\Catalog\Queries\PromotionBoard;
 use App\Modules\Catalog\Queries\PromotionPreview;
+use App\Modules\Catalog\Queries\RegistrationFees;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\I18n\Translate;
 use Carbon\CarbonImmutable;
@@ -74,6 +75,9 @@ final class PromotionEditor extends Component
 
     public string $limit = '';
 
+    /** La promotion offre aussi les frais d'inscription. */
+    public bool $waivesFee = false;
+
     public string $error = '';
 
     public string $errorField = '';
@@ -116,6 +120,7 @@ final class PromotionEditor extends Component
         $this->code = (string) $promotion->code;
         $this->limitOn = $promotion->max_uses !== null;
         $this->limit = $promotion->max_uses !== null ? (string) $promotion->max_uses : '';
+        $this->waivesFee = $promotion->waives_fee;
     }
 
     public function toggle(string $publicId): void
@@ -182,6 +187,7 @@ final class PromotionEditor extends Component
                 $this->onSite,
                 $this->codeOn ? $this->code : null,
                 $this->limitOn ? ((int) preg_replace('/\D/', '', $this->limit) ?: 0) : null,
+                $this->waivesFee,
             ), $promotion, $this->actorId());
         } catch (InvalidOffer $e) {
             $this->error = $e->getMessage();
@@ -218,7 +224,7 @@ final class PromotionEditor extends Component
         $this->redirect(route('catalog.offers'), navigate: true);
     }
 
-    public function render(PromotionPreview $preview, PromotionBoard $board, BranchToday $today): View
+    public function render(PromotionPreview $preview, PromotionBoard $board, BranchToday $today, RegistrationFees $fees): View
     {
         $locale = app()->getLocale();
         $promotion = $this->promotion();
@@ -243,10 +249,13 @@ final class PromotionEditor extends Component
                 'limitOn' => $this->limitOn,
                 'limit' => $this->limit,
                 'existing' => $promotion !== null,
+                'waivesFee' => $this->waivesFee,
             ], $locale),
             'row' => $promotion !== null ? $board->row($promotion->load('durations.offer'), $day, $locale) : null,
             'closed' => $closed,
             'canStop' => $promotion !== null && ! $closed,
+            // Sans frais d'inscription nulle part, l'option ne se montre pas (sauf si elle est déjà cochée).
+            'feeOption' => $this->waivesFee || $fees->anyOn(),
             'doneText' => $this->done && $promotion !== null ? $this->doneText($promotion, $day, $locale) : null,
         ])->title(Translate::text($promotion !== null ? 'catalog::catalog.promotions.edit_title' : 'catalog::catalog.promotions.new'));
     }

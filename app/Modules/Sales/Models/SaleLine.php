@@ -31,6 +31,12 @@ final class SaleLine extends Model
 {
     protected $table = 'sale_lines';
 
+    /** Ligne des frais d'inscription (« fee », « fee:promo:<id> » s'ils sont offerts ; price_rule tient en 40 caractères). */
+    public const string FEE = 'fee';
+
+    /** Frais d'inscription non comptés par l'accueil : le client était déjà inscrit. */
+    public const string FEE_SKIPPED = 'fee:skipped';
+
     protected $fillable = [
         'sale_id', 'offer_id', 'offer_code', 'label', 'quantity', 'unit_price_minor', 'list_price_minor', 'price_rule', 'price_label',
         'total_minor', 'starts_on', 'entitlement_id',
@@ -47,6 +53,11 @@ final class SaleLine extends Model
     public function total(string $currency): Money
     {
         return Money::of($this->total_minor, $currency);
+    }
+
+    public function isRegistrationFee(): bool
+    {
+        return $this->price_rule === self::FEE || ($this->price_rule !== null && str_starts_with($this->price_rule, self::FEE.':'));
     }
 
     /** Le prix public du jour, quand un tarif réservé a donné un prix plus bas. */

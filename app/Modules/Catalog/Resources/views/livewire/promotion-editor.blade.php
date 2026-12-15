@@ -175,6 +175,12 @@
                             @endif
                         </div>
                     </div>
+                    @if ($feeOption)
+                        <div class="flex items-start gap-3.5 p-4">
+                            <button type="button" role="switch" id="f-fee" aria-checked="{{ $waivesFee ? 'true' : 'false' }}" wire:click="$toggle('waivesFee')" class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>
+                            <label for="f-fee" class="cursor-pointer"><span class="block text-[15px] font-bold">{{ $p('waives_fee') }}</span><span class="block text-[13px] text-ink-muted">{{ $p('waives_fee_hint') }}</span></label>
+                        </div>
+                    @endif
                 </div>
 
                 @if ($error !== '')

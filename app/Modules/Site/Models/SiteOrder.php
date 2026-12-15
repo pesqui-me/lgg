@@ -27,6 +27,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property int|null $list_price_minor
  * @property string|null $price_rule
  * @property string|null $price_label
+ * @property int|null $registration_fee_minor
+ * @property int|null $registration_fee_list_minor
+ * @property string|null $registration_fee_label
  * @property string $customer_name
  * @property string $customer_email
  * @property string $customer_phone
@@ -50,6 +53,7 @@ final class SiteOrder extends Model
         'code', 'branch_id', 'offer_public_id', 'offer_code', 'offer_name', 'amount', 'customer_name',
         'customer_email', 'customer_phone', 'locale', 'payment_public_id', 'paid_at', 'handled_at', 'handled_by',
         'person_id', 'entitlement_id', 'list_price_minor', 'price_rule', 'price_label',
+        'registration_fee_minor', 'registration_fee_list_minor', 'registration_fee_label',
     ];
 
     /**
@@ -84,6 +88,28 @@ final class SiteOrder extends Model
             : null;
     }
 
+    /** Les frais d'inscription payés avec la commande (zéro s'ils étaient offerts), ou null s'il n'y en a pas. */
+    public function registrationFee(): ?Money
+    {
+        return $this->registration_fee_minor !== null ? Money::of($this->registration_fee_minor, $this->currency) : null;
+    }
+
+    /** Le montant des frais d'inscription s'ils ont été offerts, sinon null. */
+    public function registrationFeeOffered(): ?Money
+    {
+        return $this->registration_fee_list_minor !== null && $this->registration_fee_list_minor > (int) $this->registration_fee_minor
+            ? Money::of($this->registration_fee_list_minor, $this->currency)
+            : null;
+    }
+
+    /** Ce que le client a payé : l'offre et, pour un nouveau client, ses frais d'inscription. */
+    public function total(): Money
+    {
+        $fee = $this->registrationFee();
+
+        return $fee !== null ? $this->amount->plus($fee) : $this->amount;
+    }
+
     /**
      * @return array<string, string>
      */
@@ -93,6 +119,8 @@ final class SiteOrder extends Model
             'branch_id' => 'integer',
             'amount_minor' => 'integer',
             'list_price_minor' => 'integer',
+            'registration_fee_minor' => 'integer',
+            'registration_fee_list_minor' => 'integer',
             'amount' => MoneyCast::class.':amount_minor,currency',
             'paid_at' => 'immutable_datetime',
             'handled_at' => 'immutable_datetime',
