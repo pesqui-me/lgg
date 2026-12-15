@@ -150,6 +150,12 @@ return [
             'presale_short' => 'Vorverkauf: beginnt am :date',
             'covered' => 'Bereits bezahlt bis :date (:offer)',
         ],
+        'gift' => 'Verschenken (Verkauf zu 0 F)',
+        'gift_reason' => 'Warum es geschenkt ist (Pflicht)',
+        'gift_hint' => 'Nur für die Geschäftsleitung. Der Verkauf zu 0 F bleibt mit diesem Grund in den Verkäufen; es wird nichts kassiert.',
+        'gift_line' => 'Geschenkt',
+        'gift_save' => 'Speichern · geschenkt',
+        'gift_done' => 'Geschenkt: nichts kassiert',
     ],
     'units' => [
         'day' => ':count Tag|:count Tage',
@@ -199,6 +205,7 @@ return [
         'reason_required' => 'Geben Sie einen Grund an (mindestens 5 Zeichen).',
         'amount_unreadable' => 'Ein Betrag ist nicht lesbar.',
         'start_in_past' => 'Der Beginn kann nicht vor heute liegen.',
+        'gift_reason_required' => 'Geben Sie an, warum es geschenkt ist.',
     ],
     'home' => [
         'figure_cashed' => 'Eingenommen',

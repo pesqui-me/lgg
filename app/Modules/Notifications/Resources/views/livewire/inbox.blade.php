@@ -24,8 +24,9 @@
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <p @class(['leading-snug', 'font-semibold' => ! $item->isRead])>{{ $item->title }}</p>
-                            @if ($item->importance->value !== 'info')
-                                <x-ui.badge :tone="$item->importance->value === 'urgent' ? 'danger' : 'warning'">{{ __('notifications::notifications.importance.'.$item->importance->value) }}</x-ui.badge>
+                            {{-- Un seul « À traiter » : il disparaît une fois l'action faite ; « Urgent » reste. --}}
+                            @if ($item->importance->value === 'urgent')
+                                <x-ui.badge tone="danger">{{ __('notifications::notifications.importance.urgent') }}</x-ui.badge>
                             @endif
                             @if ($item->isOpenAction)
                                 <x-ui.badge tone="brand">{{ __('notifications::notifications.inbox.open_action') }}</x-ui.badge>

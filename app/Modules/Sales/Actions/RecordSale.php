@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\DB;
  * Enregistre une vente au comptoir : chaque offre vendue ouvre un droit d'accès,
  * les encaissements sont inscrits en ajout seul. Tout ou rien. Un nouveau client qui prend un
  * abonnement ou un carnet paie les frais d'inscription de la succursale, sur une ligne à part.
+ * Une formule offerte en entier (direction) est une vente à 0 F : 100 % de remise avec un motif,
+ * sans frais ni paiement ; le plafond de remise de l'accueil ne s'y applique pas.
  */
 final readonly class RecordSale
 {
@@ -73,15 +75,18 @@ final readonly class RecordSale
         if ($fee !== null && $fee->amount->currency->code !== $currency) {
             throw SaleRefused::because('mixed_currencies');
         }
-        $feeDue = $fee !== null && ! $input->skipFee ? $fee->due()->amountMinor : 0;
+        $feeDue = $fee !== null && ! $input->skipFee && ! $input->gift ? $fee->due()->amountMinor : 0;
 
         // La remise de l'accueil porte sur les offres, pas sur les frais d'inscription.
-        $discount = $input->discountMinor;
+        $discount = $input->gift ? $subtotal : $input->discountMinor;
         $reason = trim((string) $input->discountReason);
         if ($discount < 0 || $discount > $subtotal) {
             throw SaleRefused::because('discount_invalid');
         }
-        if ($discount > 0) {
+        if ($input->gift && mb_strlen($reason) < 3) {
+            throw SaleRefused::because('gift_reason_required');
+        }
+        if ($discount > 0 && ! $input->gift) {
             $max = (int) $this->settings->get('sales.max_discount_percent', $input->branchId);
             if ($discount * 100 > $subtotal * $max) {
                 throw SaleRefused::because('discount_too_high', ['max' => $max]);
@@ -93,7 +98,7 @@ final readonly class RecordSale
         $subtotal += $feeDue;
         $total = $subtotal - $discount;
 
-        $payments = $this->withoutChange($input->payments, $total);
+        $payments = $input->gift ? [] : $this->withoutChange($input->payments, $total);
         $paid = array_sum(array_map(fn (PaymentInput $p): int => $p->amountMinor, $payments));
         if ($paid < $total && ! (bool) $this->settings->get('sales.allow_credit', $input->branchId)) {
             throw SaleRefused::because('must_pay_in_full');

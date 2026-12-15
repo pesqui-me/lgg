@@ -17,10 +17,29 @@ final readonly class ReminderGrid
     /** Colonnes : le client, puis les rôles prévenus dans NOGYM. */
     public const array WHO = ['client', 'reception', 'manager', 'director'];
 
+    /** La colonne « Direction » : le propriétaire et les directeurs. */
+    public const array DIRECTION = ['owner', 'director'];
+
     /** Ligne sans message au client : la demande vient de lui. */
     public const string PAUSE_REQUESTED = 'pause_requested';
 
     public const string PAUSE_REQUESTED_RULE = 'entitlements.pause_requested.desk';
+
+    /** Les gestes de l'équipe : jours offerts par le gérant, et ses demandes à la direction. */
+    public const string DAYS_GIFTED = 'days_gifted';
+
+    public const string GIFT_REQUESTED = 'gift_requested';
+
+    /**
+     * Lignes pour l'équipe seule (pas de message au client), avec leur règle de notification.
+     *
+     * @var array<string, string>
+     */
+    public const array TEAM_ROWS = [
+        self::PAUSE_REQUESTED => self::PAUSE_REQUESTED_RULE,
+        self::GIFT_REQUESTED => 'entitlements.gift_requested.direction',
+        self::DAYS_GIFTED => 'entitlements.days_gifted.direction',
+    ];
 
     public function __construct(
         private BranchRules $rules,
@@ -42,13 +61,21 @@ final readonly class ReminderGrid
             self::PAUSE_REQUESTED,
             ReminderKind::PauseEnds->value,
             ReminderKind::PassLow->value,
+            self::GIFT_REQUESTED,
+            self::DAYS_GIFTED,
         ];
+    }
+
+    /** Une ligne sans message au client. */
+    public static function teamOnly(string $row): bool
+    {
+        return array_key_exists($row, self::TEAM_ROWS);
     }
 
     /** Règle de notification de l'équipe pour cette ligne. */
     public static function ruleCode(string $row): string
     {
-        return $row === self::PAUSE_REQUESTED ? self::PAUSE_REQUESTED_RULE : ReminderKind::from($row)->ruleCode();
+        return self::TEAM_ROWS[$row] ?? ReminderKind::from($row)->ruleCode();
     }
 
     /**
@@ -59,9 +86,11 @@ final readonly class ReminderGrid
     public function state(string $row, int $branchId): array
     {
         $roles = $this->switches->roles(self::ruleCode($row), $branchId);
-        $state = ['client' => $row === self::PAUSE_REQUESTED ? null : $this->rules->reminds(ReminderKind::from($row), $branchId)];
+        $state = ['client' => self::teamOnly($row) ? null : $this->rules->reminds(ReminderKind::from($row), $branchId)];
         foreach (array_slice(self::WHO, 1) as $role) {
-            $state[$role] = in_array($role, $roles, true);
+            $state[$role] = $role === 'director'
+                ? array_intersect(self::DIRECTION, $roles) !== []
+                : in_array($role, $roles, true);
         }
 
         return $state;
@@ -77,7 +106,7 @@ final readonly class ReminderGrid
             $grid[] = [
                 'row' => $row,
                 'state' => $this->state($row, $branchId),
-                'preview' => $row === self::PAUSE_REQUESTED ? null : $this->message->sample(ReminderKind::from($row), $branchName, $locale, $online),
+                'preview' => self::teamOnly($row) ? null : $this->message->sample(ReminderKind::from($row), $branchName, $locale, $online),
             ];
         }
 

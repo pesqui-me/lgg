@@ -11,6 +11,9 @@ use App\Modules\Clients\Support\MemberPagePanels;
 use App\Modules\Entitlements\Console\SendRemindersCommand;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Enums\ReminderKind;
+use App\Modules\Entitlements\Events\DaysGifted;
+use App\Modules\Entitlements\Events\GiftRequestAnswered;
+use App\Modules\Entitlements\Events\GiftRequested;
 use App\Modules\Entitlements\Events\PauseRequested;
 use App\Modules\Entitlements\Events\RemindersReached;
 use App\Modules\Entitlements\Journal\EntitlementErasureCheck;
@@ -19,6 +22,7 @@ use App\Modules\Entitlements\Journal\EntryJournal;
 use App\Modules\Entitlements\Listeners\ForgetPauseReasonsOnErase;
 use App\Modules\Entitlements\Listeners\MoveEntitlementsOnMerge;
 use App\Modules\Entitlements\Livewire\ClientEntitlements;
+use App\Modules\Entitlements\Livewire\ClientGiftRequests;
 use App\Modules\Entitlements\Livewire\ClientPauseRequests;
 use App\Modules\Entitlements\Livewire\EntitlementRulesSettings;
 use App\Modules\Entitlements\Livewire\HomeEntries;
@@ -89,6 +93,9 @@ final class EntitlementsServiceProvider extends ServiceProvider
         // Une pause demandée depuis le téléphone s'affiche en tête de la fiche, à accepter ou refuser.
         Livewire::addComponent(name: 'entitlements.client-requests', class: ClientPauseRequests::class);
         $panels->add('entitlements.client-requests', 'entitlements.view');
+        // Les jours offerts demandés à la direction, en tête de fiche, à accorder ou à refuser.
+        Livewire::addComponent(name: 'entitlements.client-gifts', class: ClientGiftRequests::class);
+        $panels->add('entitlements.client-gifts', 'entitlements.gift');
         Livewire::addComponent(name: 'entitlements.client', class: ClientEntitlements::class);
         $panels->add('entitlements.client', 'entitlements.view');
 
@@ -106,6 +113,20 @@ final class EntitlementsServiceProvider extends ServiceProvider
                     [Channel::InApp],
                     Importance::Action,
                 ),
+            ]),
+            // Les gestes de l'équipe : la direction voit les jours offerts par le gérant, et décide
+            // de ceux qu'il demande au-delà de sa limite ; le gérant connaît la réponse.
+            new EventDefinition(DaysGifted::KEY, DaysGifted::class, 'entitlements', ['client', 'offer', 'days', 'reason', 'by'], ['days'], defaultRules: [
+                new Rule('entitlements.days_gifted.direction', DaysGifted::KEY, [Recipient::role('owner'), Recipient::role('director')], [Channel::InApp]),
+            ]),
+            new EventDefinition(GiftRequested::KEY, GiftRequested::class, 'entitlements', ['client', 'offer', 'days', 'reason', 'by'], ['days'], defaultRules: [
+                new Rule('entitlements.gift_requested.direction', GiftRequested::KEY, [Recipient::role('owner'), Recipient::role('director')], [Channel::InApp], Importance::Action),
+            ]),
+            new EventDefinition(GiftRequestAnswered::ACCEPTED, GiftRequestAnswered::class, 'entitlements', ['client', 'offer', 'days'], ['days'], defaultRules: [
+                new Rule('entitlements.gift_accepted.subject', GiftRequestAnswered::ACCEPTED, [Recipient::subject()], [Channel::InApp]),
+            ]),
+            new EventDefinition(GiftRequestAnswered::REFUSED, GiftRequestAnswered::class, 'entitlements', ['client', 'offer', 'days'], ['days'], defaultRules: [
+                new Rule('entitlements.gift_refused.subject', GiftRequestAnswered::REFUSED, [Recipient::subject()], [Channel::InApp]),
             ]),
             // Moments de relance (passage des rappels automatiques) : une liste par moment.
             ...array_map(fn (ReminderKind $kind): EventDefinition => new EventDefinition(
@@ -151,6 +172,8 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $registry->declare(new SettingDefinition(BranchRules::RENEW_ONLINE, SettingType::Boolean, true, SettingScope::Branch));
         // Préventes : un début choisi jusqu'à tant de jours ; au-delà, seul « à la suite » est possible.
         $registry->declare(new SettingDefinition(BranchRules::PRESALE, SettingType::Integer, 30, SettingScope::Branch, 1, BranchRules::LIMIT));
+        // Jours qu'un gérant offre seul, par client et par mois ; au-delà, il demande à la direction.
+        $registry->declare(new SettingDefinition(BranchRules::GIFT_MAX, SettingType::Integer, 7, SettingScope::Branch, 0, BranchRules::GIFT_LIMIT));
         // Rappels automatiques au client, par e-mail : chaque moment s'éteint à part.
         foreach (ReminderKind::cases() as $kind) {
             $registry->declare(new SettingDefinition($kind->setting(), SettingType::Boolean, true, SettingScope::Branch));

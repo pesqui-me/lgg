@@ -150,6 +150,12 @@ return [
             'presale_short' => 'Preventa: empieza el :date',
             'covered' => 'Ya pagado hasta el :date (:offer)',
         ],
+        'gift' => 'Regalar (venta a 0 F)',
+        'gift_reason' => 'Por qué se regala (obligatorio)',
+        'gift_hint' => 'Solo para la dirección. La venta a 0 F queda en las ventas con este motivo; no se cobra nada.',
+        'gift_line' => 'Regalado',
+        'gift_save' => 'Guardar · regalado',
+        'gift_done' => 'Regalado: nada cobrado',
     ],
     'units' => [
         'day' => ':count día|:count días',
@@ -199,6 +205,7 @@ return [
         'reason_required' => 'Indique un motivo (al menos 5 caracteres).',
         'amount_unreadable' => 'Un importe no se puede leer.',
         'start_in_past' => 'El inicio no puede ser anterior a hoy.',
+        'gift_reason_required' => 'Indique por qué se regala.',
     ],
     'home' => [
         'figure_cashed' => 'Cobrado',

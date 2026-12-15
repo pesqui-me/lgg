@@ -78,17 +78,6 @@ function requestRefusal(callable $action): string
     return '';
 }
 
-/** Les morceaux apparaissent dans cet ordre dans le HTML. */
-function seesInOrder(string $html, array $parts): void
-{
-    $at = 0;
-    foreach ($parts as $part) {
-        $found = mb_strpos($html, e($part), $at);
-        expect($found)->not->toBeFalse('« '.$part.' » manque après la position '.$at);
-        $at = (int) $found + mb_strlen(e($part));
-    }
-}
-
 function requestFor(object $test, string $from = '2026-12-21', int $days = 14, PauseReason $why = PauseReason::Travel): EntitlementPauseRequest
 {
     return app(RequestPause::class)->handle($test->right->fresh(['pauses']), CarbonImmutable::parse($from), $days, $why);

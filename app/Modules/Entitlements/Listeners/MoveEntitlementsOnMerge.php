@@ -8,6 +8,7 @@ use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Modules\Entitlements\Models\EntitlementEvent;
+use App\Modules\Entitlements\Models\EntitlementGift;
 use App\Modules\Entitlements\Models\EntitlementPauseRequest;
 use App\Modules\Entitlements\Models\EntitlementReminder;
 use App\Modules\Entitlements\Models\RenewalResponse;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Les droits d'un doublon fusionné passent sur la fiche gardée, avec ses venues, ses demandes
- * de pause et ses réponses aux relances.
+ * de pause, ses réponses aux relances, ses rappels et ses jours offerts.
  */
 final class MoveEntitlementsOnMerge
 {
@@ -40,6 +41,8 @@ final class MoveEntitlementsOnMerge
             RenewalResponse::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
                 ->update(['person_id' => $event->keptId]);
             EntitlementReminder::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
+                ->update(['person_id' => $event->keptId]);
+            EntitlementGift::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
                 ->update(['person_id' => $event->keptId]);
         });
     }

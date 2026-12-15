@@ -135,6 +135,25 @@
                     </div>
                     <p class="-mt-1 text-[13px] text-ink-muted">{{ $t('presale_hint') }}</p>
                 </section>
+
+                {{-- Ce que le gérant fait seul : les jours offerts jusqu'à la limite ; au-delà, la demande arrive à la direction. --}}
+                <section aria-labelledby="rules-manager" class="{{ $section }}">
+                    <h2 id="rules-manager" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="shield" :size="18" />{{ $t('manager') }}</h2>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <div class="min-w-0 flex-[1_1_14rem]">
+                            <p class="text-[15px] font-bold">{{ $t('gift') }}</p>
+                            <p class="text-[13px] text-ink-muted">{{ $giftMax === 0 ? $t('gift_hint_none') : $t('gift_hint') }}</p>
+                        </div>
+                        <span class="inline-flex items-center gap-2.5">
+                            @include('entitlements::livewire.rules-stepper', ['field' => 'gift', 'value' => $giftMax, 'label' => $t('gift_aria'), 'floor' => 0, 'ceil' => $giftLimit])
+                            <span class="text-[15px]">{{ $t('gift_days') }}</span>
+                        </span>
+                    </div>
+                    <ul class="grid gap-2 border-t border-line pt-4 text-[14px]">
+                        <li class="flex items-start gap-2"><x-ui.icon name="check" :size="16" class="mt-0.5 shrink-0 text-success" />{{ $t('manager_can') }}</li>
+                        <li class="flex items-start gap-2"><x-ui.icon name="lock" :size="16" class="mt-0.5 shrink-0 text-ink-muted" />{{ $t('manager_cannot') }}</li>
+                    </ul>
+                </section>
             </div>
 
             {{-- Ce que l'accueil voit, avec ces règles, dans le tiroir « Mettre en pause ». --}}

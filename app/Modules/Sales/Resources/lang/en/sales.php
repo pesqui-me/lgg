@@ -150,6 +150,12 @@ return [
             'presale_short' => 'Presale: starts on :date',
             'covered' => 'Already paid until :date (:offer)',
         ],
+        'gift' => 'Give for free (0 F sale)',
+        'gift_reason' => 'Why it is free (required)',
+        'gift_hint' => 'Management only. The 0 F sale stays in sales with this reason; nothing is charged.',
+        'gift_line' => 'Free',
+        'gift_save' => 'Save · free',
+        'gift_done' => 'Given for free: nothing collected',
     ],
     'units' => [
         'day' => ':count day|:count days',
@@ -199,6 +205,7 @@ return [
         'reason_required' => 'Give a reason (at least 5 characters).',
         'amount_unreadable' => 'An amount could not be read.',
         'start_in_past' => 'The start cannot be before today.',
+        'gift_reason_required' => 'Say why it is free.',
     ],
     'home' => [
         'figure_cashed' => 'Cash in',

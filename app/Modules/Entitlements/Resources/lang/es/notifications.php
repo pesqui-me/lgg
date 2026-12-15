@@ -35,5 +35,25 @@ return [
             'title' => 'Bono casi agotado: :count cliente(s)',
             'body' => ':clients. Véalo en Seguimiento.',
         ],
+        'days_gifted' => [
+            'label' => 'Días regalados por el gerente',
+            'title' => 'Días regalados: :client',
+            'body' => ':days d en :offer · :reason · por :by.',
+        ],
+        'gift_requested' => [
+            'label' => 'Días regalados pedidos a la dirección',
+            'title' => 'Días regalados por decidir: :client',
+            'body' => ':days d en :offer · :reason · pedido por :by. Regalar o rechazar en su ficha.',
+        ],
+        'gift_accepted' => [
+            'label' => 'Días regalados concedidos por la dirección',
+            'title' => 'Días regalados concedidos: :client',
+            'body' => 'La dirección regala :days d en :offer. Puede avisar al cliente.',
+        ],
+        'gift_refused' => [
+            'label' => 'Días regalados rechazados por la dirección',
+            'title' => 'Días regalados rechazados: :client',
+            'body' => 'La dirección no concede los :days d pedidos en :offer. Su nota está en el historial del cliente.',
+        ],
     ],
 ];

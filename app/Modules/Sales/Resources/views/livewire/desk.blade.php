@@ -271,7 +271,7 @@
                 @if ($sale)
                     <div class="grid grid-cols-1 justify-items-start gap-2.5 p-5">
                         <span class="flex size-12 items-center justify-center rounded-full bg-success text-white"><x-ui.icon name="check" :size="26" :stroke="2.5" /></span>
-                        <p class="text-[22px] font-extrabold leading-tight">{{ __('sales::sales.desk.collected', ['total' => $sale->total()->format($locale)]) }}</p>
+                        <p class="text-[22px] font-extrabold leading-tight">{{ $gift ? __('sales::sales.desk.gift_done') : __('sales::sales.desk.collected', ['total' => $sale->total()->format($locale)]) }}</p>
                         <p class="text-[14px] text-ink-muted">{{ __('sales::sales.desk.collected_text', ['reference' => $saleRef]) }}</p>
                         <ul class="grid w-full grid-cols-1 gap-1.5 border-y border-line py-2.5 text-[14px]">
                             @foreach ($sale->lines as $line)
@@ -394,7 +394,17 @@
                             <p role="status" @class(['text-[13px] font-semibold', 'text-success' => $codeOk, 'text-danger' => ! $codeOk])>{{ $codeMessage }}</p>
                         @endif
 
-                        @if ($canDiscount && $totals && $hasLine)
+                        @if ($canGive && $totals && $hasLine)
+                            {{-- Direction : la formule offerte en entier, vente à 0 F avec un motif. --}}
+                            <button type="button" wire:click="toggleGift" aria-pressed="{{ $gift ? 'true' : 'false' }}"
+                                    @class(['ng-press inline-flex min-h-9 items-center gap-1.5 justify-self-start rounded-sm border px-3 text-[13px] font-bold', 'border-ink bg-ink text-ink-inverse' => $gift, 'border-line-control bg-surface hover:border-ink' => ! $gift])>
+                                <x-ui.icon name="gift" :size="15" />{{ __('sales::sales.desk.gift') }}
+                            </button>
+                        @endif
+                        @if ($gift && $totals && $hasLine)
+                            <input wire:model="discountReason" aria-label="{{ __('sales::sales.desk.gift_reason') }}" placeholder="{{ __('sales::sales.desk.gift_reason') }}" required class="h-10 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[14px] focus:border-ink focus:outline-none">
+                            <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.gift_hint') }}</p>
+                        @elseif ($canDiscount && $totals && $hasLine)
                             <div class="flex flex-wrap items-center gap-2 text-[13px]">
                                 <label for="f-discount" class="whitespace-nowrap text-ink-muted">{{ __('sales::sales.desk.desk_discount') }}</label>
                                 <input id="f-discount" inputmode="numeric" maxlength="3" wire:model.live.debounce.400ms="discountPercent" autocomplete="off"
@@ -417,12 +427,14 @@
                                     <dt class="text-ink-muted">{{ __('sales::sales.desk.subtotal') }}</dt><dd class="text-right">{{ $totals['subtotal']->format($locale) }}</dd>
                                 @endif
                                 @if ($totals['discount']->isPositive())
-                                    <dt class="text-ink-muted">{{ __('sales::sales.desk.discount_line', ['pct' => $totals['percent']]) }}</dt><dd class="text-right font-bold">−{{ $totals['discount']->format($locale) }}</dd>
+                                    <dt class="text-ink-muted">{{ $gift ? __('sales::sales.desk.gift_line') : __('sales::sales.desk.discount_line', ['pct' => $totals['percent']]) }}</dt><dd class="text-right font-bold">−{{ $totals['discount']->format($locale) }}</dd>
                                 @endif
                                 <dt class="text-[15px] font-bold">{{ __('sales::sales.desk.to_pay') }}</dt><dd class="text-right text-[30px] font-extrabold leading-none ng-condensed">{{ $totals['total']->format($locale) }}</dd>
                             </dl>
 
-                            @if (! $splitPay)
+                            @if ($gift)
+                                {{-- Rien à encaisser. --}}
+                            @elseif (! $splitPay)
                                 <div role="group" aria-label="{{ __('sales::sales.desk.method') }}" class="grid grid-cols-2 rounded-sm border border-line-control bg-surface p-0.5 min-[25rem]:flex">
                                     @foreach ($methods as $m)
                                         <button type="button" wire:key="pm-{{ $m->value }}" wire:click="pickMethod('{{ $m->value }}')" aria-pressed="{{ $method === $m->value ? 'true' : 'false' }}" @class([$seg, 'px-1.5 text-[13px]', 'bg-ink text-ink-inverse' => $method === $m->value, 'hover:bg-surface-sunken' => $method !== $m->value])>{{ $m->label() }}</button>
@@ -478,14 +490,16 @@
                                     @endif
                                 </div>
                             @endif
-                            <button type="button" wire:click="toggleSplit" class="justify-self-start text-[13px] font-semibold text-ink-muted hover:text-ink hover:underline">{{ $splitPay ? __('sales::sales.desk.split_off') : __('sales::sales.desk.split') }}</button>
+                            @unless ($gift)
+                                <button type="button" wire:click="toggleSplit" class="justify-self-start text-[13px] font-semibold text-ink-muted hover:text-ink hover:underline">{{ $splitPay ? __('sales::sales.desk.split_off') : __('sales::sales.desk.split') }}</button>
+                            @endunless
 
                             @if ($error !== '')
                                 <x-ui.alert tone="danger">{{ $error }}</x-ui.alert>
                             @endif
 
                             <button type="submit" class="ng-press flex h-13 w-full items-center justify-center gap-2 rounded-sm bg-brand text-[17px] font-extrabold text-on-brand hover:bg-brand-strong disabled:opacity-50" wire:loading.attr="disabled" wire:target="save">
-                                {{ __('sales::sales.desk.collect', ['total' => $totals['total']->format($locale)]) }}
+                                {{ $gift ? __('sales::sales.desk.gift_save') : __('sales::sales.desk.collect', ['total' => $totals['total']->format($locale)]) }}
                             </button>
                             <details class="text-[13px]">
                                 <summary class="cursor-pointer font-semibold text-ink-muted hover:text-ink">{{ __('sales::sales.desk.note') }}</summary>
