@@ -14,6 +14,12 @@ final class EntitlementRefused extends DomainException
      */
     public static function because(string $reason, array $replace = []): self
     {
-        return new self(Translate::text('entitlements::entitlements.errors.'.$reason, $replace));
+        // Une date abrégée en fin de phrase (« 26 déc. ») ne garde qu'un point.
+        return new self(self::oneDot(Translate::text('entitlements::entitlements.errors.'.$reason, $replace)));
+    }
+
+    public static function oneDot(string $text): string
+    {
+        return preg_replace('/(?<=\p{L})\.\.(?!\.)/u', '.', $text) ?? $text;
     }
 }

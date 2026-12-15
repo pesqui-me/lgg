@@ -35,6 +35,9 @@ final readonly class ReminderGrid
 
     public const string BLOCKED_AT_DESK = 'blocked_at_desk';
 
+    /** Fermeture exceptionnelle notée par la direction. */
+    public const string BRANCH_CLOSED = 'branch_closed';
+
     /**
      * Lignes pour l'équipe seule (pas de message au client), avec leur règle de notification.
      *
@@ -46,6 +49,7 @@ final readonly class ReminderGrid
         self::DAYS_GIFTED => 'entitlements.days_gifted.direction',
         self::ACCESS_BLOCKED => 'entitlements.access_blocked.direction',
         self::BLOCKED_AT_DESK => 'entitlements.blocked_at_desk.manager',
+        self::BRANCH_CLOSED => 'entitlements.branch_closed.team',
     ];
 
     public function __construct(
@@ -72,6 +76,7 @@ final readonly class ReminderGrid
             self::DAYS_GIFTED,
             self::ACCESS_BLOCKED,
             self::BLOCKED_AT_DESK,
+            self::BRANCH_CLOSED,
         ];
     }
 

@@ -43,7 +43,7 @@ final readonly class MemberRights
     public function rights(int $personId): Collection
     {
         return Entitlement::withSessionsUsed(Entitlement::query()->withoutGlobalScope('branch'))
-            ->with('pauses')
+            ->with(['pauses', 'closureRights.closure'])
             ->where('person_id', $personId)
             ->whereNull('cancelled_at')
             ->orderBy('starts_on')->orderBy('id')

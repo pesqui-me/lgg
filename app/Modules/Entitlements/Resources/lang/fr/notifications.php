@@ -65,5 +65,10 @@ return [
             'title' => 'À l\'accueil : :client (accès bloqué)',
             'body' => ':reason. :by vous attend à l\'accueil. Débloquez depuis sa fiche si c\'est réglé.',
         ],
+        'branch_closed' => [
+            'label' => 'Fermeture exceptionnelle',
+            'title' => 'Salle fermée :dates',
+            'body' => ':reason · noté par :by. :effect',
+        ],
     ],
 ];

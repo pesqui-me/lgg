@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Entitlements\Journal;
 
+use App\Modules\Entitlements\Actions\CloseBranch;
+use App\Modules\Entitlements\Enums\ClosureReason;
 use App\Modules\Entitlements\Enums\ReminderStatus;
 use App\Modules\Entitlements\Models\AccessBlock;
 use App\Modules\Entitlements\Models\EntitlementEvent;
@@ -30,7 +32,7 @@ final readonly class EntitlementJournal implements JournalSource
         $events = array_values(EntitlementEvent::query()
             ->join('entitlements', 'entitlements.id', '=', 'entitlement_events.entitlement_id')
             ->where('entitlements.person_id', $personId)
-            ->whereIn('entitlement_events.type', ['granted', 'paused', 'resumed', 'cancelled', 'shifted', 'started_early', 'pause_requested', 'pause_refused', 'pause_withdrawn'])
+            ->whereIn('entitlement_events.type', ['granted', 'paused', 'resumed', 'cancelled', 'shifted', 'started_early', 'pause_requested', 'pause_refused', 'pause_withdrawn', 'closure', 'closure_cancelled'])
             ->orderByDesc('entitlement_events.created_at')
             ->orderByDesc('entitlement_events.id')
             ->limit($limit)
@@ -48,6 +50,13 @@ final readonly class EntitlementJournal implements JournalSource
                     'started_early' => ['play', $t('started_early', ['date' => $day($data['from'] ?? null)])],
                     // Demandes de pause envoyées par le client depuis son téléphone.
                     'pause_requested', 'pause_refused', 'pause_withdrawn' => [$event->type === 'pause_requested' ? 'smartphone' : 'circle-x', $t($event->type, ['from' => $day($data['from'] ?? null), 'to' => $day($data['to'] ?? null)])],
+                    // Fermeture exceptionnelle de la salle : les jours rendus, ou repris si elle est annulée.
+                    'closure', 'closure_cancelled' => [$event->type === 'closure' ? 'calendar-x' : 'undo-2', trans_choice('entitlements::entitlements.journal.'.$event->type, abs((int) ($data['days'] ?? 0)), [
+                        'count' => abs((int) ($data['days'] ?? 0)),
+                        'offer' => $offer,
+                        'dates' => self::closureDates($data['first'] ?? null, $data['last'] ?? null),
+                        'reason' => ClosureReason::tryFrom(is_string($data['reason'] ?? null) ? $data['reason'] : '')?->label() ?? '',
+                    ])],
                     default => ['circle-x', $t('cancelled')],
                 };
                 $reason = $event->type === 'cancelled' && is_string($data['reason'] ?? null) ? $data['reason'] : null;
@@ -99,6 +108,12 @@ final readonly class EntitlementJournal implements JournalSource
         usort($all, fn (JournalEntry $a, JournalEntry $b): int => $b->at <=> $a->at);
 
         return array_slice($all, 0, $limit);
+    }
+
+    /** « le ven. 25 déc. » ou « du 4 au 6 janv. ». */
+    private static function closureDates(mixed $first, mixed $last): string
+    {
+        return is_string($first) && is_string($last) ? CloseBranch::between(CarbonImmutable::parse($first), CarbonImmutable::parse($last)) : '';
     }
 
     /**

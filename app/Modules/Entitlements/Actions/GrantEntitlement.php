@@ -26,6 +26,8 @@ use Illuminate\Support\Facades\DB;
  * seul le début « à la suite » de ce que le client a déjà payé est accepté. La reprise d'un
  * ancien système garde ses dates.
  *
+ * Un abonnement qui couvre une fermeture exceptionnelle déjà notée recule d'autant.
+ *
  * Une découverte ne se vend qu'une fois par personne, et seulement à qui n'a encore jamais
  * eu d'abonnement ni de carnet.
  */
@@ -38,6 +40,7 @@ final readonly class GrantEntitlement
         private BranchRules $rules,
         private BranchToday $today,
         private OfferHolders $holders,
+        private ApplyClosuresToRight $closures,
     ) {}
 
     public function handle(GrantInput $input, ?int $by = null): Entitlement
@@ -79,6 +82,11 @@ final readonly class GrantEntitlement
                 'data' => ['offer' => $offer->code, 'starts_on' => $input->startsOn->toDateString(), 'source' => $input->source->value],
                 'created_by' => $by,
             ]);
+
+            // Une fermeture déjà notée qu'il couvre (Noël…) : il gagne les mêmes jours que les autres.
+            if ($input->source !== EntitlementSource::Import) {
+                $this->closures->handle($entitlement, $by);
+            }
 
             event(new EntitlementGranted($entitlement->id, $input->personId, $input->branchId, $offer->publicId, $offer->code));
 

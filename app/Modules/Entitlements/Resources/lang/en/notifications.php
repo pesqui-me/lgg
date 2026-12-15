@@ -65,5 +65,10 @@ return [
             'title' => 'At the desk: :client (access blocked)',
             'body' => ':reason. :by is waiting for you at the desk. Unblock from their page if it is sorted.',
         ],
+        'branch_closed' => [
+            'label' => 'Exceptional closure',
+            'title' => 'Gym closed :dates',
+            'body' => ':reason · recorded by :by. :effect',
+        ],
     ],
 ];
