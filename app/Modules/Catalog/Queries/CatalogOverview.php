@@ -7,11 +7,10 @@ namespace App\Modules\Catalog\Queries;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Models\Offer;
-use App\Modules\Catalog\Models\OfferDuration;
 use App\Modules\Catalog\Models\OfferPrice;
 use App\Modules\Catalog\Presenters\OfferTerms;
+use App\Modules\Catalog\Presenters\PriceRow;
 use App\Support\I18n\Translate;
-use App\Support\Money\Money;
 use Illuminate\Support\Str;
 
 /**
@@ -22,6 +21,11 @@ use Illuminate\Support\Str;
 final readonly class CatalogOverview
 {
     public const array FILTERS = ['all', 'membership', 'pass', 'single', 'trial', 'draft', 'archived'];
+
+    public function __construct(
+        private BranchToday $today,
+        private OfferFigures $figures,
+    ) {}
 
     /**
      * @return array{
@@ -68,9 +72,18 @@ final readonly class CatalogOverview
             $shown = $shown->filter(fn (Offer $offer): bool => $this->matches($offer, $needle));
         }
 
+        $day = $branchId !== null ? $this->today->day($branchId) : null;
+        $figures = $this->figures->handle($shown->pluck('public_id', 'id')->all(), $branchId !== null ? [$branchId] : []);
+
         return [
             'chips' => $chips,
-            'cards' => array_values($shown->map(fn (Offer $offer): array => $this->card($offer, $branchId, $locale))->all()),
+            'cards' => array_values($shown->map(fn (Offer $offer): array => [
+                ...$this->card($offer, $branchId, $day, $locale),
+                'figures' => isset($figures[$offer->public_id]) ? [
+                    'active' => $figures[$offer->public_id]['usage']->active,
+                    'sales' => $figures[$offer->public_id]['sales']->count,
+                ] : null,
+            ])->all()),
             'total' => $counts['all'],
         ];
     }
@@ -78,7 +91,7 @@ final readonly class CatalogOverview
     /**
      * @return array<string, mixed>
      */
-    private function card(Offer $offer, ?int $branchId, string $locale): array
+    private function card(Offer $offer, ?int $branchId, ?string $day, string $locale): array
     {
         /** @var array<int, OfferPrice> $prices */
         $prices = [];
@@ -88,11 +101,12 @@ final readonly class CatalogOverview
             }
         }
 
+        $day ??= now()->toDateString();
         // Prix d'un mois de cette offre dans la succursale : la base de l'économie affichée.
         $oneMonth = null;
         foreach ($offer->durations as $duration) {
             if (OfferTerms::months($duration->duration_value, $duration->duration_unit) === 1 && isset($prices[$duration->id])) {
-                $oneMonth = $prices[$duration->id]->price;
+                $oneMonth = $prices[$duration->id]->priceOn($day);
             }
         }
 
@@ -102,7 +116,13 @@ final readonly class CatalogOverview
             $price = $prices[$duration->id] ?? null;
             $available = $price !== null && $price->is_available;
             $sold = $sold || $available;
-            $rows[] = $this->row($offer, $duration, $available ? $price->price : null, $oneMonth, $locale);
+            $rows[] = [
+                ...PriceRow::present($offer, $duration, $available ? $price->priceOn($day) : null, $oneMonth, $locale),
+                'next' => $available && $price->hasPendingAfter($day) ? Translate::text('catalog::catalog.list.next_price', [
+                    'date' => OfferTerms::day((string) $price->next_from?->toDateString(), $locale),
+                    'price' => $price->nextPrice()?->format($locale) ?? '',
+                ], $locale) : null,
+            ];
         }
 
         $status = match (true) {
@@ -138,38 +158,6 @@ final readonly class CatalogOverview
             'badges' => $badges,
             'archived' => $offer->deleted_at !== null,
             'draft' => $offer->status === OfferStatus::Draft,
-        ];
-    }
-
-    /**
-     * @return array{label: string, code: string, price: string|null, perMonth: string|null, saving: int}
-     */
-    private function row(Offer $offer, OfferDuration $duration, ?Money $price, ?Money $oneMonth, string $locale): array
-    {
-        $label = OfferTerms::durationLabel($offer->kind, $duration->duration_value, $duration->duration_unit, $duration->sessions, $locale);
-        if ($label === '') {
-            $label = Translate::text('catalog::catalog.list.single_row', [], $locale);
-        }
-
-        $perMonth = null;
-        $saving = 0;
-        $months = OfferTerms::months($duration->duration_value, $duration->duration_unit);
-        if ($price !== null && $offer->kind === OfferKind::Membership && $months !== null && $months > 1) {
-            $monthly = OfferTerms::perMonth($price, $months);
-            $perMonth = Translate::text('catalog::catalog.list.per_month', ['amount' => $monthly->format($locale)], $locale);
-            $saving = $oneMonth !== null ? OfferTerms::saving($monthly, $oneMonth) : 0;
-        }
-        if ($price !== null && $offer->kind === OfferKind::Pass && $duration->sessions !== null && $duration->sessions > 1) {
-            $each = Money::of(intdiv(2 * $price->amountMinor + $duration->sessions, 2 * $duration->sessions), $price->currency);
-            $perMonth = Translate::text('catalog::catalog.list.per_session', ['amount' => $each->format($locale)], $locale);
-        }
-
-        return [
-            'label' => $label,
-            'code' => $duration->code,
-            'price' => $price?->format($locale),
-            'perMonth' => $perMonth,
-            'saving' => $saving,
         ];
     }
 

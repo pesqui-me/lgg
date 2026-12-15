@@ -31,6 +31,7 @@ return [
     ],
     'desk' => [
         'title' => 'Neuer Verkauf',
+        'next_price' => ':price ab :date',
         'pick_branch' => 'Wählen Sie zuerst oben eine Filiale: Ein Verkauf gehört immer zu einer Filiale.',
         'client' => 'Kunde',
         'find_client' => 'Kunden suchen',

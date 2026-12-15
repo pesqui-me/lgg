@@ -31,6 +31,7 @@ return [
     ],
     'desk' => [
         'title' => 'New sale',
+        'next_price' => ':price from :date',
         'pick_branch' => 'First choose a branch in the header: a sale always belongs to a branch.',
         'client' => 'Client',
         'find_client' => 'Find the client',

@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Catalog\Enums;
+
+/**
+ * Ce qui arrive à une offre, pour son historique.
+ */
+enum OfferEventKind: string
+{
+    case Created = 'created';
+    case Published = 'published';
+    case Updated = 'updated';
+    case PriceChanged = 'price_changed';
+    case PriceScheduled = 'price_scheduled';
+    case ScheduleCancelled = 'schedule_cancelled';
+    case Archived = 'archived';
+    case Restored = 'restored';
+    case CodeLocked = 'code_locked';
+}

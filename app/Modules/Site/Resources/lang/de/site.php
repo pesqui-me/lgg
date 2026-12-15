@@ -32,6 +32,7 @@ return [
         'buy' => 'Kaufen',
         'all_clubs' => 'Zugang zu allen Clubs',
         'one_club' => 'Zugang zu :club',
+        'next_price' => 'Neuer Preis ab :date: :price',
     ],
     'club' => [
         'offers_title' => 'Angebote dieses Clubs',

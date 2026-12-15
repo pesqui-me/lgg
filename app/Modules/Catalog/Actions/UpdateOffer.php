@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Actions;
 
+use App\Modules\Catalog\Data\OfferHistoryData;
 use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
+use App\Modules\Catalog\Enums\OfferEventKind;
+use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Catalog\Models\Offer;
 use App\Modules\Catalog\Models\OfferDuration;
@@ -28,6 +31,7 @@ final readonly class UpdateOffer
         private GenerateOfferCodes $codes,
         private WriteDurationPrices $prices,
         private EnsureOfferSellable $sellable,
+        private RecordOfferEvent $history,
     ) {}
 
     /**
@@ -60,12 +64,16 @@ final readonly class UpdateOffer
             }
 
             $keptIds = array_values(array_filter(array_map(fn (?OfferDuration $d): ?int => $d?->id, $kept)));
+            $removed = [];
             foreach ($existing as $duration) {
                 if (! in_array($duration->id, $keptIds, true)) {
+                    $removed[] = OfferHistoryData::duration($duration);
                     $this->remove($duration, $locked);
                 }
             }
 
+            $locale = (string) config('app.locale');
+            $before = ['name' => $offer->name->in($locale), 'status' => $offer->status, 'rules' => OfferHistoryData::rules($offer)];
             $offer->fill($attributes);
 
             $codes = ['base' => $offer->code, 'durations' => []];
@@ -79,8 +87,11 @@ final readonly class UpdateOffer
             }
             $offer->save();
 
+            $added = [];
+            $prices = [];
             foreach ($data['durations'] as $i => $row) {
                 $duration = $kept[$i];
+                $isNew = $duration === null;
                 if ($duration === null && $locked) {
                     $duration = $this->revive($offer, $row);
                 }
@@ -98,10 +109,27 @@ final readonly class UpdateOffer
                     'sort_order' => $i,
                 ])->save();
 
-                $this->prices->handle($duration, $row['prices'], $by);
+                array_push($prices, ...$this->prices->handle($duration, $row['prices'], $by));
+                if ($isNew) {
+                    $added[] = OfferHistoryData::duration($duration);
+                }
             }
 
             $this->sellable->handle($offer);
+
+            $changes = array_filter([
+                'name' => $before['name'] !== $offer->name->in($locale) ? [$before['name'], $offer->name->in($locale)] : null,
+                'rules' => array_keys(array_diff_assoc(OfferHistoryData::rules($offer), $before['rules'])) ?: null,
+                'added' => $added ?: null,
+                'removed' => $removed ?: null,
+                'prices' => $prices ?: null,
+            ]);
+            if ($changes !== []) {
+                $this->history->handle($offer->id, OfferEventKind::Updated, $changes, $by);
+            }
+            if ($before['status'] === OfferStatus::Draft && $offer->status === OfferStatus::OnSale) {
+                $this->history->handle($offer->id, OfferEventKind::Published, [], $by);
+            }
 
             return $offer;
         });

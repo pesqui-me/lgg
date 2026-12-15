@@ -65,7 +65,7 @@
                                         <select id="f-line-{{ $i }}" wire:model.live="lines.{{ $i }}.offer" class="{{ $field }}">
                                             <option value="">—</option>
                                             @foreach ($offers as $o)
-                                                <option value="{{ $o->publicId }}">{{ $o->name }} · {{ $o->price->format($locale) }}</option>
+                                                <option value="{{ $o->publicId }}">{{ $o->name }} · {{ $o->price->format($locale) }}@if ($o->nextPrice !== null && $o->nextFrom !== null) ({{ __('sales::sales.desk.next_price', ['price' => $o->nextPrice->format($locale), 'date' => \App\Modules\Catalog\Presenters\OfferTerms::day($o->nextFrom, $locale)]) }})@endif</option>
                                             @endforeach
                                         </select>
                                     </div>

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Actions;
 
+use App\Modules\Catalog\Data\OfferHistoryData;
 use App\Modules\Catalog\Data\OfferInput;
+use App\Modules\Catalog\Enums\OfferEventKind;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Catalog\Models\Offer;
 use App\Modules\Catalog\Models\OfferDuration;
@@ -21,6 +23,7 @@ final readonly class CreateOffer
         private GenerateOfferCodes $codes,
         private WriteDurationPrices $prices,
         private EnsureOfferSellable $sellable,
+        private RecordOfferEvent $history,
     ) {}
 
     /**
@@ -44,6 +47,7 @@ final readonly class CreateOffer
                 'sort_order' => (int) Offer::withTrashed()->max('sort_order') + 1,
             ]);
 
+            $durations = [];
             foreach ($data['durations'] as $i => $row) {
                 $duration = OfferDuration::query()->create([
                     'offer_id' => $offer->id,
@@ -54,9 +58,11 @@ final readonly class CreateOffer
                     'sort_order' => $i,
                 ]);
                 $this->prices->handle($duration, $row['prices'], $by);
+                $durations[] = OfferHistoryData::duration($duration);
             }
 
             $this->sellable->handle($offer);
+            $this->history->handle($offer->id, OfferEventKind::Created, ['durations' => $durations, 'status' => $offer->status->value], $by);
 
             return $offer;
         });

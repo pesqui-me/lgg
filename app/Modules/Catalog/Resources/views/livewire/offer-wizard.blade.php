@@ -19,7 +19,11 @@
 <div class="grid gap-5">
     <header class="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div class="min-w-0">
-            <a href="{{ route('catalog.offers') }}" wire:navigate class="text-[13px] font-semibold text-brand-ink hover:underline">{{ __('catalog::catalog.list.title') }}</a>
+            @if ($editing)
+                <a href="{{ route('catalog.offers.show', $offerId) }}" wire:navigate class="text-[13px] font-semibold text-brand-ink hover:underline">{{ $w('back_to_offer') }}</a>
+            @else
+                <a href="{{ route('catalog.offers') }}" wire:navigate class="text-[13px] font-semibold text-brand-ink hover:underline">{{ __('catalog::catalog.list.title') }}</a>
+            @endif
             <h1 class="text-[34px] font-extrabold leading-none tracking-tight ng-condensed">{{ $title }}</h1>
         </div>
         @if ($step < 4)
@@ -50,18 +54,6 @@
                 @endforeach
             </ol>
         @endif
-        @if ($editing && $step < 4)
-            <div class="ml-auto flex items-center gap-2" x-data="{ ask: false }">
-                <button type="button" x-show="! ask" x-on:click="ask = true" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm px-3.5 text-[15px] font-semibold text-ink-muted hover:bg-surface-sunken hover:text-ink">
-                    <x-ui.icon name="archive" :size="18" />{{ $w('archive') }}
-                </button>
-                <div x-show="ask" x-cloak role="group" aria-label="{{ $w('archive') }}" class="flex flex-wrap items-center gap-2 rounded-sm border border-line bg-surface py-1.5 pl-3.5 pr-1.5">
-                    <span class="text-[14px] font-semibold">{{ $w('archive_confirm') }}</span>
-                    <x-ui.button variant="dark" class="h-10" wire:click="archive">{{ $w('archive') }}</x-ui.button>
-                    <x-ui.button variant="ghost" class="h-10" x-on:click="ask = false">{{ $w('cancel') }}</x-ui.button>
-                </div>
-            </div>
-        @endif
     </header>
 
     @if ($step === 4 && $done)
@@ -88,8 +80,8 @@
                 <p class="{{ $hint }}">{{ $w('done_codes_hint') }}</p>
             </div>
             <div class="flex flex-wrap gap-2.5">
-                <x-ui.button :href="route('catalog.offers')" wire:navigate class="h-12">{{ $w('done_list') }}</x-ui.button>
-                <x-ui.button variant="secondary" :href="route('catalog.offers.edit', $done['publicId'])" wire:navigate class="h-12"><x-ui.icon name="pencil" :size="18" />{{ $w('done_edit') }}</x-ui.button>
+                <x-ui.button :href="route('catalog.offers.show', $done['publicId'])" wire:navigate class="h-12">{{ $w('done_view') }}</x-ui.button>
+                <x-ui.button variant="secondary" :href="route('catalog.offers')" wire:navigate class="h-12">{{ $w('done_list') }}</x-ui.button>
                 <x-ui.button variant="ghost" class="h-12" wire:click="again"><x-ui.icon name="plus" :size="18" />{{ $w('done_again') }}</x-ui.button>
             </div>
         </section>

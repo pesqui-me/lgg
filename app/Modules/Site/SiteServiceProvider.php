@@ -17,12 +17,14 @@ use App\Modules\Site\Livewire\Studio;
 use App\Modules\Site\Models\SiteOrder;
 use App\Modules\Site\Queries\ShowcaseQuery;
 use App\Modules\Site\Queries\SiteImages;
+use App\Modules\Site\Queries\SiteOfferSales;
 use App\Modules\Site\Queries\SiteTexts;
 use App\Modules\Site\Queries\SiteTodos;
 use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Navigation\NavSection;
+use App\Support\Offers\OfferSales;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -36,8 +38,9 @@ final class SiteServiceProvider extends ServiceProvider
         $this->app->bind(Showcase::class, ShowcaseQuery::class);
     }
 
-    public function boot(Navigation $navigation, HomeRegistry $home): void
+    public function boot(Navigation $navigation, HomeRegistry $home, OfferSales $offerSales): void
     {
+        $offerSales->add(SiteOfferSales::class);
         $home->todos(SiteTodos::class);
 
         $navigation->add(

@@ -31,6 +31,7 @@ return [
     ],
     'desk' => [
         'title' => 'Nueva venta',
+        'next_price' => ':price desde el :date',
         'pick_branch' => 'Elija primero una sucursal en la cabecera: una venta siempre pertenece a una sucursal.',
         'client' => 'Cliente',
         'find_client' => 'Buscar al cliente',

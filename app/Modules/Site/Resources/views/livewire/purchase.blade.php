@@ -8,6 +8,9 @@
             <p class="mt-1 text-ink-muted">{{ OfferTerms::describe($summary->kind, $summary->durationValue, $summary->durationUnit, $summary->sessions) }}</p>
             <p class="mt-1 text-ink-muted">{{ $summary->allBranchesAccess ? __('site::site.offer.all_clubs') : __('site::site.offer.one_club', ['club' => $card->name]) }}</p>
             <p class="mt-6 text-4xl font-black tabular-nums">{{ $summary->price->format($locale) }}</p>
+            @if ($summary->nextPrice !== null && $summary->nextFrom !== null)
+                <p class="mt-1 text-sm font-semibold text-ink-muted">{{ __('site::site.offer.next_price', ['date' => OfferTerms::longDay($summary->nextFrom, $locale), 'price' => $summary->nextPrice->format($locale)]) }}</p>
+            @endif
         </div>
     </div>
 

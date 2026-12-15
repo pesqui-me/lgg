@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Livewire;
 
-use App\Modules\Catalog\Actions\ArchiveOffer;
 use App\Modules\Catalog\Actions\CreateOffer;
 use App\Modules\Catalog\Actions\UpdateOffer;
 use App\Modules\Catalog\Data\DurationInput;
@@ -75,8 +74,6 @@ final class OfferWizard extends Component
 
     public string $error = '';
 
-    public bool $confirmArchive = false;
-
     /** @var array{status: string, name: string, publicId: string, codes: list<array{label: string, code: string}>}|null */
     public ?array $done = null;
 
@@ -89,7 +86,16 @@ final class OfferWizard extends Component
             $model = Offer::query()->where('public_id', $offer)->firstOrFail();
             $this->offerId = $model->public_id;
             $this->load($model, $branches, true);
-            $this->step = 2;
+            // « Modifier » depuis l'onglet Règles de la fiche ouvre directement la 3ᵉ étape.
+            $this->step = request()->query('etape') === '3' ? 3 : 2;
+
+            return;
+        }
+
+        // « Dupliquer » depuis la fiche d'une offre.
+        $from = request()->query('depuis');
+        if (is_string($from) && $from !== '') {
+            $this->copyFrom($from, $branches);
         }
     }
 
@@ -265,7 +271,7 @@ final class OfferWizard extends Component
 
         if ($existing !== null) {
             session()->flash('catalog.notice', Translate::text('catalog::catalog.wizard.saved', ['name' => $offer->name->in()]));
-            $this->redirect(route('catalog.offers'), navigate: true);
+            $this->redirect(route('catalog.offers.show', $offer->public_id), navigate: true);
 
             return;
         }
@@ -277,18 +283,6 @@ final class OfferWizard extends Component
             'codes' => $codes,
         ];
         $this->step = 4;
-    }
-
-    public function archive(ArchiveOffer $archive): void
-    {
-        abort_unless(Gate::allows('catalog.manage_offers'), 403);
-        $offer = $this->offerId !== null ? Offer::query()->where('public_id', $this->offerId)->first() : null;
-        if ($offer === null) {
-            return;
-        }
-        $archive->handle($offer);
-        session()->flash('catalog.notice', Translate::text('catalog::catalog.wizard.archived', ['name' => $offer->name->in()]));
-        $this->redirect(route('catalog.offers'), navigate: true);
     }
 
     /** Une autre offre, depuis le début. */
