@@ -88,6 +88,7 @@ final readonly class AccessChecks implements ClientAccess
             $open = $active->first(fn (Entitlement $e): bool => $e->endsOn() === null);
             $right = $open ?? self::latest($active);
             $ends = $right?->endsOn();
+            [$then, $until] = $ends === null ? [null, null] : self::chained($here, $ends, $today);
 
             return new AccessCheck(
                 AccessVerdict::Allowed,
@@ -96,18 +97,25 @@ final readonly class AccessChecks implements ClientAccess
                 daysLeft: $ends === null ? null : (int) $today->diffInDays($ends),
                 renewOfferCode: $code,
                 renewPrice: $price,
+                thenOffer: $then,
+                thenUntil: $until,
             );
         }
 
         $paused = $here->first(fn (Entitlement $e): bool => $status($e) === EntitlementStatus::Paused);
         if ($paused !== null) {
+            $pausedEnds = $paused->endsOn();
+            [$then, $until] = $pausedEnds === null ? [null, null] : self::chained($here, $pausedEnds, $today);
+
             return new AccessCheck(
                 AccessVerdict::Paused,
                 $paused->offer_name,
-                $paused->endsOn(),
+                $pausedEnds,
                 pausedUntil: $paused->pauseOn($today)?->ends_on,
                 renewOfferCode: $code,
                 renewPrice: $price,
+                thenOffer: $then,
+                thenUntil: $until,
             );
         }
 
@@ -138,6 +146,31 @@ final readonly class AccessChecks implements ClientAccess
         }
 
         return new AccessCheck(AccessVerdict::None, renewOfferCode: $code, renewPrice: $price);
+    }
+
+    /**
+     * La suite déjà payée qui s'enchaîne sans interruption après ce dernier jour : le nom du premier
+     * abonnement qui suit et le dernier jour couvert, ou [null, null].
+     *
+     * @param  Collection<int, Entitlement>  $rights
+     * @return array{0: string|null, 1: CarbonImmutable|null}
+     */
+    private static function chained(Collection $rights, CarbonImmutable $ends, CarbonImmutable $today): array
+    {
+        $next = null;
+        $until = null;
+        $scheduled = $rights->filter(fn (Entitlement $e): bool => $e->kind === OfferKind::Membership && $e->statusOn($today) === EntitlementStatus::Scheduled)->sortBy('starts_on');
+        foreach ($scheduled as $e) {
+            $last = $until ?? $ends;
+            $eEnds = $e->endsOn();
+            if ($eEnds === null || $e->starts_on->gt($last->addDay())) {
+                break;
+            }
+            $next ??= $e->offer_name;
+            $until = $eEnds->gt($last) ? $eEnds : $last;
+        }
+
+        return [$next, $until];
     }
 
     /**

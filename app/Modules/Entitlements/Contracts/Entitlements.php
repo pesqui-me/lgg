@@ -30,4 +30,10 @@ interface Entitlements
      * vendre) ; null = sans date de fin (carnet sans durée).
      */
     public function lastDay(CarbonImmutable $startsOn, OfferKind $kind, ?int $value, ?DurationUnit $unit): ?CarbonImmutable;
+
+    /**
+     * Jusqu'à combien de jours à l'avance une prévente peut commencer dans cette succursale (au-delà,
+     * seul le début « à la suite » de ce que le client a déjà payé est accepté).
+     */
+    public function presaleDays(int $branchId): int;
 }

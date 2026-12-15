@@ -187,6 +187,21 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* Jours perdus ou gelés : hachures, pour ne jamais compter sur la couleur seule. */
+@utility ng-hatch-danger {
+    background-color: var(--ng-danger-soft);
+    background-image: repeating-linear-gradient(135deg, var(--ng-danger) 0 2px, transparent 2px 7px);
+}
+
+@utility ng-hatch {
+    background-image: repeating-linear-gradient(135deg, color-mix(in oklab, currentColor 45%, transparent) 0 2px, transparent 2px 7px);
+}
+
+/* Texte posé sur des hachures : un halo de la couleur du fond (--ng-halo) le garde lisible. */
+@utility ng-halo {
+    text-shadow: 0 0 2px var(--ng-halo, var(--ng-surface)), 0 0 3px var(--ng-halo, var(--ng-surface)), 0 0 6px var(--ng-halo, var(--ng-surface));
+}
+
 /* Code refusé : les points du code tremblent une fois. */
 @keyframes ng-shake {
     0%, 100% { transform: translateX(0); }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Site\Livewire;
 
+use App\Modules\Catalog\Contracts\Offers;
+use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
@@ -13,6 +15,8 @@ use App\Modules\Site\Actions\MarkOrderHandled;
 use App\Modules\Site\Exceptions\OrderRefused;
 use App\Modules\Site\Models\SiteOrder;
 use App\Support\I18n\Translate;
+use App\Support\Offers\HolderStanding;
+use App\Support\Offers\OfferHolders;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -81,8 +85,7 @@ final class OrderList extends Component
         $this->confirmAnyway = false;
         $match = $clients->lookalikes($order->customer_phone, $order->customer_email)[0] ?? null;
         $this->clientChoice = $match !== null ? $match->publicId : 'new';
-        $tz = $branches->timezone($order->branch_id) ?? (string) config('app.timezone');
-        $this->startsOn = CarbonImmutable::now($tz)->toDateString();
+        $this->startsOn = $this->defaultStart($order, $branches);
     }
 
     public function closeActivation(): void
@@ -94,6 +97,10 @@ final class OrderList extends Component
     {
         $this->confirmAnyway = false;
         $this->error = '';
+        $order = SiteOrder::query()->where('public_id', (string) $this->activating)->first();
+        if ($order !== null) {
+            $this->startsOn = $this->defaultStart($order, app(Branches::class));
+        }
     }
 
     public function activate(ActivateOrder $activate, bool $anyway = false): void
@@ -119,6 +126,34 @@ final class OrderList extends Component
         }
     }
 
+    /** Aujourd'hui, ou le lendemain de ce que le client a déjà payé si l'offre est un abonnement. */
+    private function defaultStart(SiteOrder $order, Branches $branches): string
+    {
+        $today = $this->today($order, $branches);
+
+        return $this->standing($order, $branches)?->nextStart($today) ?? $today;
+    }
+
+    private function today(SiteOrder $order, Branches $branches): string
+    {
+        return CarbonImmutable::now($branches->timezone($order->branch_id) ?? (string) config('app.timezone'))->toDateString();
+    }
+
+    /** Ce que la fiche choisie a déjà payé, pour une commande d'abonnement ; null sinon. */
+    private function standing(SiteOrder $order, Branches $branches): ?HolderStanding
+    {
+        if ($this->clientChoice === 'new' || ! app()->bound(OfferHolders::class)) {
+            return null;
+        }
+        $offer = app(Offers::class)->find($order->offer_public_id, $order->branch_id, app()->getLocale());
+        $client = app(Clients::class)->find($this->clientChoice);
+        if ($offer === null || $offer->kind !== OfferKind::Membership || $client === null) {
+            return null;
+        }
+
+        return app(OfferHolders::class)->standing($client->id, $this->today($order, $branches));
+    }
+
     public function render(Branches $branches, Clients $clients): View
     {
         $term = trim($this->search);
@@ -136,6 +171,8 @@ final class OrderList extends Component
             ->get();
 
         $current = $this->activating !== null ? $orders->firstWhere('public_id', $this->activating) : null;
+        $standing = $current !== null ? $this->standing($current, $branches) : null;
+        $today = $current !== null ? $this->today($current, $branches) : '';
 
         return view('site::livewire.orders', [
             'orders' => $orders,
@@ -145,6 +182,10 @@ final class OrderList extends Component
             'branchNames' => $branches->names(),
             'timezones' => collect($branches->directory())->mapWithKeys(fn ($b): array => [$b->id => $b->timezone])->all(),
             'locale' => app()->getLocale(),
+            // Un abonnement d'un client déjà couvert commence à la suite : rien ne se perd.
+            'chain' => $standing?->nextStart($today),
+            'chainOffer' => $standing?->lastOffer,
+            'lost' => $standing !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->startsOn) === 1 ? $standing->overlapFrom($this->startsOn) : 0,
         ])->title(Translate::text('site::site.orders.title'));
     }
 }

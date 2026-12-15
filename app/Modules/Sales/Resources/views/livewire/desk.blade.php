@@ -42,6 +42,9 @@
                                     @endif
                                 </p>
                                 <p class="mt-0.5 text-[14px] text-ink-muted"><span class="font-mono">{{ $client->code }}</span>@if ($status) · <span class="{{ $statusTones[$status->tone] ?? 'text-ink-muted' }}">{{ $status->label }}</span>@endif</p>
+                                @if ($standing?->coveredUntil && $standing->lastOffer)
+                                    <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.start.covered', ['offer' => $standing->lastOffer, 'date' => \App\Modules\Catalog\Presenters\OfferTerms::day($standing->coveredUntil, $locale)]) }}</p>
+                                @endif
                             </div>
                             @unless ($sale)
                                 <button type="button" wire:click="clearClient" class="shrink-0 text-sm font-bold text-brand-ink hover:underline">{{ __('sales::sales.desk.change_client') }}</button>
@@ -151,6 +154,115 @@
                             </div>
                         </section>
                     @endif
+
+                    {{-- Commence : à la suite par défaut ; ce que coûte chaque autre choix se voit avant d'encaisser. --}}
+                    @if ($activeLine && $activeLine['quote'] && $activeLine['dated'])
+                        @php
+                            $al = $activeLine;
+                            $offerName = $al['quote']->offer->name;
+                            $d = fn (string $day): string => \Carbon\CarbonImmutable::parse($day)->settings(['locale' => $locale])->isoFormat('ddd D MMM');
+                            $card = 'ng-press grid min-w-0 content-start gap-1 rounded-md border-2 p-3 text-left';
+                            $on = 'border-ink bg-brand-soft/50';
+                            $off = 'border-line bg-surface hover:border-line-control';
+                            $sketch = \App\Modules\Sales\Presenters\StartSketch::of($standing, $today, $al['start'], $al['end'], $al['gap'],
+                                $standing?->lastOffer ?? __('sales::sales.desk.start.paid'),
+                                __('sales::sales.desk.start.sketch_next', ['offer' => $offerName, 'from' => $d($al['start']), 'to' => $al['end'] ? $d($al['end']) : ''])) ;
+                            $tooFar = $al['max'] !== null && $al['start'] > $al['max'];
+                            $inPast = $al['start'] < $today;
+                        @endphp
+                        <section aria-labelledby="start-title" wire:key="start-{{ $al['index'] }}" x-data class="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-3.5 sm:p-4">
+                            <p id="start-title" class="text-[15px] font-extrabold">{{ __('sales::sales.desk.start.title') }}@if (count($ticket) > 1) <span class="font-semibold text-ink-muted">· {{ $offerName }}</span>@endif</p>
+                            <div role="group" aria-labelledby="start-title" class="relative grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                @if ($al['after'])
+                                    <button type="button" wire:click="startAfter({{ $al['index'] }})" aria-pressed="{{ $al['afterOn'] ? 'true' : 'false' }}" class="{{ $card }} {{ $al['afterOn'] ? $on : $off }}">
+                                        <span class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                            <span class="text-[15px] font-extrabold leading-tight">{{ __('sales::sales.desk.start.after', ['date' => $d($al['after'])]) }}</span>
+                                            <span class="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success">{{ __('sales::sales.desk.start.advised') }}</span>
+                                        </span>
+                                        <span class="text-[13px] text-ink-muted">{{ $standing?->lastOffer ? __('sales::sales.desk.start.after_hint', ['offer' => $standing->lastOffer]) : __('sales::sales.desk.start.after_hint_plain') }}</span>
+                                    </button>
+                                @endif
+                                <button type="button" wire:click="startToday({{ $al['index'] }})" aria-pressed="{{ $al['today'] ? 'true' : 'false' }}" class="{{ $card }} {{ $al['today'] ? $on : $off }}">
+                                    <span class="text-[15px] font-extrabold leading-tight">{{ __('sales::sales.desk.start_now') }}</span>
+                                    @if ($al['lostToday'] > 0)
+                                        <span class="text-[13px] font-semibold text-danger">{{ trans_choice('sales::sales.desk.start.today_lost', $al['lostToday'], ['count' => $al['lostToday']]) }}</span>
+                                    @else
+                                        <span class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.start.today_hint') }}</span>
+                                    @endif
+                                </button>
+                                <button type="button" x-on:click="$refs.day.showPicker ? $refs.day.showPicker() : $refs.day.focus()" aria-pressed="{{ $al['custom'] ? 'true' : 'false' }}" class="{{ $card }} {{ $al['custom'] ? $on : $off }}">
+                                    <span class="flex items-center gap-1.5 text-[15px] font-extrabold leading-tight"><x-ui.icon name="calendar" :size="16" />{{ $al['custom'] ? __('sales::sales.desk.start_on_day', ['date' => $d($al['start'])]) : __('sales::sales.desk.start_other') }}</span>
+                                    <span class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.start.other_hint', ['date' => $d((string) $al['max'])]) }}</span>
+                                </button>
+                                <input type="date" x-ref="day" wire:model.live="lines.{{ $al['index'] }}.startsOn" min="{{ $today }}" max="{{ $al['max'] }}" tabindex="-1" aria-label="{{ __('sales::sales.desk.start_other') }}"
+                                       class="pointer-events-none absolute size-px opacity-0">
+                            </div>
+
+                            @if ($sketch && ($standing?->coverage !== [] || $al['start'] !== $today))
+                                {{-- Schéma : déjà payé (gris), nouvel abonnement (orange), jours perdus ou non couverts, aujourd'hui. --}}
+                                <div class="relative mt-1 h-[4.25rem]" aria-hidden="true">
+                                    @foreach ($sketch['paid'] as $bar)
+                                        <span class="absolute top-0 flex h-6 min-w-0 items-center overflow-hidden rounded-xs bg-line px-2 text-[12px] font-bold whitespace-nowrap text-ink [--ng-halo:var(--ng-line)]" style="left: {{ $bar['left'] }}%; width: {{ $bar['width'] }}%"><span class="relative z-10 truncate ng-halo">{{ $bar['label'] }}</span></span>
+                                    @endforeach
+                                    @foreach ($sketch['lost'] as $bar)
+                                        <span class="absolute top-0 h-6 rounded-xs border-2 border-danger ng-hatch-danger" style="left: {{ $bar['left'] }}%; width: {{ $bar['width'] }}%"></span>
+                                    @endforeach
+                                    @if ($sketch['gap'])
+                                        <span class="absolute top-[2.25rem] h-6 rounded-xs border-2 border-dashed border-warning bg-warning-soft" style="left: {{ $sketch['gap']['left'] }}%; width: {{ $sketch['gap']['width'] }}%"></span>
+                                    @endif
+                                    <span class="absolute top-[2.25rem] flex h-6 min-w-0 items-center overflow-hidden rounded-xs bg-brand px-2 text-[12px] font-bold whitespace-nowrap text-on-brand [--ng-halo:var(--ng-brand)]" style="left: {{ $sketch['next']['left'] }}%; width: {{ $sketch['next']['width'] }}%"><span class="relative z-10 truncate ng-halo">{{ $sketch['next']['label'] }}</span></span>
+                                    <span class="absolute -top-1 bottom-0 z-[1] w-0.5 bg-ink" style="left: {{ $sketch['today'] }}%"></span>
+                                </div>
+                            @endif
+
+                            @if ($inPast)
+                                <div role="alert" class="flex items-start gap-2.5 rounded-sm border border-danger bg-danger-soft px-3.5 py-3 text-[14px]">
+                                    <x-ui.icon name="circle-alert" :size="18" class="mt-0.5 text-danger" />
+                                    <p class="font-bold text-danger">{{ __('sales::sales.errors.start_in_past') }}</p>
+                                </div>
+                            @elseif ($tooFar)
+                                <div role="alert" class="flex items-start gap-2.5 rounded-sm border border-danger bg-danger-soft px-3.5 py-3 text-[14px]">
+                                    <x-ui.icon name="circle-alert" :size="18" class="mt-0.5 text-danger" />
+                                    <p class="font-bold text-danger">{{ __('sales::sales.desk.start.too_far', ['date' => $d((string) $al['max'])]) }}</p>
+                                </div>
+                            @elseif ($al['lost'] > 0)
+                                <div role="alert" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-2 rounded-sm border border-danger bg-danger-soft px-3.5 py-3 text-[14px]">
+                                    <x-ui.icon name="circle-alert" :size="18" class="mt-0.5 text-danger" />
+                                    <div class="min-w-0">
+                                        <p class="font-extrabold text-danger">{{ trans_choice('sales::sales.desk.start.lost_title', $al['lost'], ['count' => $al['lost'], 'name' => $client?->name ?? '']) }}</p>
+                                        <p class="mt-0.5">{{ __('sales::sales.desk.start.lost_text', ['from' => $d($al['start']), 'to' => $d((string) $standing?->coveredUntil)]) }}</p>
+                                    </div>
+                                    @if ($al['after'])
+                                        <div class="col-start-2">
+                                            <button type="button" wire:click="startAfter({{ $al['index'] }})" class="ng-press inline-flex min-h-10 items-center rounded-sm border border-line-control bg-surface px-3.5 py-1.5 text-left text-[14px] leading-snug font-bold hover:border-ink">{{ __('sales::sales.desk.start.use_after', ['date' => $d($al['after'])]) }}</button>
+                                        </div>
+                                    @endif
+                                </div>
+                            @elseif ($al['afterOn'])
+                                <div class="flex items-start gap-2.5 rounded-sm border border-success/40 bg-success-soft px-3.5 py-3 text-[14px]">
+                                    <x-ui.icon name="check" :size="18" class="mt-0.5 text-success" />
+                                    <div class="min-w-0">
+                                        <p class="font-extrabold text-success">{{ __('sales::sales.desk.start.none_lost') }}</p>
+                                        <p class="mt-0.5">{{ $al['end'] ? __('sales::sales.desk.start.none_lost_text', ['offer' => $offerName, 'from' => $d($al['start']), 'to' => $d($al['end'])]) : __('sales::sales.desk.start.none_lost_open', ['offer' => $offerName, 'from' => $d($al['start'])]) }}</p>
+                                    </div>
+                                </div>
+                            @elseif ($al['gap'] && ($standing?->coverage ?? []) !== [])
+                                @php $gapDays = (int) \Carbon\CarbonImmutable::parse($al['gap'][0])->diffInDays(\Carbon\CarbonImmutable::parse($al['gap'][1])) + 1; @endphp
+                                <div role="status" class="flex items-start gap-2.5 rounded-sm border border-warning bg-warning-soft px-3.5 py-3 text-[14px]">
+                                    <x-ui.icon name="circle-alert" :size="18" class="mt-0.5 text-warning" />
+                                    <div class="min-w-0">
+                                        <p class="font-extrabold">{{ trans_choice('sales::sales.desk.start.gap_title', $gapDays, ['count' => $gapDays, 'name' => $client?->name ?? '']) }}</p>
+                                        <p class="mt-0.5">{{ __('sales::sales.desk.start.gap_text', ['from' => $d($al['gap'][0]), 'to' => $d($al['gap'][1])]) }}</p>
+                                    </div>
+                                </div>
+                            @elseif ($al['start'] > $today)
+                                <div role="status" class="flex items-start gap-2.5 rounded-sm border border-line bg-info-soft px-3.5 py-3 text-[14px]">
+                                    <x-ui.icon name="calendar-clock" :size="18" class="mt-0.5 text-info" />
+                                    <p class="min-w-0">{{ __('sales::sales.desk.start.presale_text', ['date' => $d($al['start'])]) }}</p>
+                                </div>
+                            @endif
+                        </section>
+                    @endif
                 @endif
             </div>
 
@@ -194,25 +306,14 @@
                                 </div>
 
                                 @if ($q && $row['dated'])
-                                    <div role="group" aria-label="{{ __('sales::sales.desk.starts_on') }}" x-data class="relative flex">
-                                        <div class="flex w-full rounded-sm border border-line-control bg-surface p-0.5">
-                                            <button type="button" wire:click="startToday({{ $row['index'] }})" aria-pressed="{{ $row['today'] ? 'true' : 'false' }}" @class([$seg, 'bg-ink text-ink-inverse' => $row['today'], 'hover:bg-surface-sunken' => ! $row['today']])>{{ __('sales::sales.desk.start_now') }}</button>
-                                            @if ($row['after'])
-                                                <button type="button" wire:click="startOn({{ $row['index'] }}, '{{ $row['after'] }}')" aria-pressed="{{ $row['afterOn'] ? 'true' : 'false' }}" @class([$seg, 'bg-ink text-ink-inverse' => $row['afterOn'], 'hover:bg-surface-sunken' => ! $row['afterOn']])>{{ __('sales::sales.desk.start_after', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($row['after'], $locale)]) }}</button>
-                                            @endif
-                                            <button type="button" x-on:click="$refs.day.showPicker ? $refs.day.showPicker() : $refs.day.focus()" aria-pressed="{{ $row['custom'] ? 'true' : 'false' }}"
-                                                    @class([$seg, 'inline-flex flex-none items-center justify-center gap-1.5 px-2.5', 'bg-ink text-ink-inverse' => $row['custom'], 'hover:bg-surface-sunken' => ! $row['custom']])>
-                                                <x-ui.icon name="calendar" :size="15" class="shrink-0" />
-                                                @if ($row['custom'])
-                                                    {{ __('sales::sales.desk.start_on_day', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($row['startsOn'], $locale)]) }}
-                                                @else
-                                                    <span class="sr-only">{{ __('sales::sales.desk.start_other') }}</span>
-                                                @endif
-                                            </button>
-                                        </div>
-                                        <input type="date" x-ref="day" wire:model.live="lines.{{ $row['index'] }}.startsOn" tabindex="-1" aria-label="{{ __('sales::sales.desk.start_other') }}"
-                                               class="pointer-events-none absolute bottom-0 right-0 size-px opacity-0">
-                                    </div>
+                                    {{-- Le début se choisit dans « Commence » ; ici, ce qu'il coûte, d'un coup d'œil. --}}
+                                    @if ($row['lost'] > 0)
+                                        <p class="-mt-1 flex items-center gap-1.5 text-[13px] font-bold text-danger"><x-ui.icon name="circle-alert" :size="14" />{{ trans_choice('sales::sales.desk.start.lost_short', $row['lost'], ['count' => $row['lost']]) }}</p>
+                                    @elseif ($row['afterOn'])
+                                        <p class="-mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-success"><x-ui.icon name="check" :size="14" />{{ __('sales::sales.desk.start.after_short') }}</p>
+                                    @elseif ($row['gap'])
+                                        <p class="-mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-warning"><x-ui.icon name="calendar-clock" :size="14" />{{ __('sales::sales.desk.start.presale_short', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($row['start'], $locale)]) }}</p>
+                                    @endif
                                 @endif
 
                                 @if ($q)

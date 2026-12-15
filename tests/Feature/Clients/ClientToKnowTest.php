@@ -259,15 +259,15 @@ describe('fiche', function (): void {
         app(GrantEntitlement::class)->handle(new GrantInput($this->awa->id, $this->monthly->public_id, $this->branch->id, CarbonImmutable::parse('2026-11-14')));
 
         Livewire::actingAs($this->reception)->test(ClientEntitlements::class, ['personId' => $this->awa->id])
-            ->assertSee(['Formule en cours', 'Mensuel musculation', 'du 14 nov. 2026 au 13 déc. 2026'])
-            ->assertSee(['27 jours sur 30', 'Aucune formule déjà payée pour la suite.', 'Formule passée (1)'])
+            ->assertSee(['Abonnements', 'Mensuel musculation', 'du sam. 14 nov. au dim. 13 déc.'])
+            ->assertSee(['27 jours sur 30', '4 jours restants, aujourd\'hui compris', 'rien de payé pour la suite', 'Formule passée (1)'])
             ->assertSeeHtml('aria-valuenow="27"');
 
         // Une formule déjà payée pour la suite : plus d'avertissement.
         app(GrantEntitlement::class)->handle(new GrantInput($this->awa->id, $this->monthly->public_id, $this->branch->id, CarbonImmutable::parse('2026-12-14')));
         Livewire::actingAs($this->reception)->test(ClientEntitlements::class, ['personId' => $this->awa->id])
-            ->assertSee(['du 14 déc. 2026 au 13 janv. 2027', 'À venir'])
-            ->assertDontSee('Aucune formule déjà payée pour la suite.');
+            ->assertSee(['du 14 déc. 2026 au 13 janv. 2027, déjà payé, à venir', 'ensuite Mensuel musculation · 1 mois, déjà payé'])
+            ->assertDontSee('rien de payé pour la suite');
     });
 
     it('dit « aucune formule en cours » quand il n\'y a que du passé', function (): void {

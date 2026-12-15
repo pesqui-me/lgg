@@ -14,14 +14,16 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Met un abonnement en pause : la date de fin recule d'autant. Durée minimale et quota
- * de jours par droit réglables par succursale ; pas de pause dans le passé ni de chevauchement.
+ * Met un abonnement en pause : la date de fin recule d'autant, et les abonnements déjà payés
+ * qui suivent aussi. Durée minimale et quota de jours par droit réglables par succursale ; pas
+ * de pause dans le passé ni de chevauchement.
  */
 final readonly class PauseEntitlement
 {
     public function __construct(
         private Settings $settings,
         private BranchToday $today,
+        private ShiftFollowing $shift,
     ) {}
 
     public function handle(Entitlement $entitlement, CarbonImmutable $startsOn, int $days, ?string $reason = null, ?int $by = null): EntitlementPause
@@ -56,6 +58,7 @@ final readonly class PauseEntitlement
         }
 
         return DB::transaction(function () use ($entitlement, $startsOn, $endsOn, $days, $reason, $by): EntitlementPause {
+            $oldEnd = $entitlement->endsOn();
             $pause = EntitlementPause::query()->create([
                 'entitlement_id' => $entitlement->id,
                 'starts_on' => $startsOn->toDateString(),
@@ -70,6 +73,10 @@ final readonly class PauseEntitlement
                 'created_by' => $by,
             ]);
             $entitlement->unsetRelation('pauses');
+            // Les abonnements déjà payés « à la suite » reculent d'autant.
+            if ($oldEnd !== null) {
+                $this->shift->handle($entitlement, $oldEnd, $by);
+            }
 
             return $pause;
         });

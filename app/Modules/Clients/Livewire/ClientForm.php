@@ -135,6 +135,10 @@ final class ClientForm extends Component
     #[On('client-documents-changed')]
     public function refreshDocuments(): void {}
 
+    /** Un abonnement a été mis en pause, repris, commencé, annulé ou ajouté : le statut se redessine. */
+    #[On('client-entitlements-changed')]
+    public function refreshEntitlements(): void {}
+
     public function unpin(string $noteId, PinClientNote $pin): void
     {
         abort_unless(Gate::allows('clients.manage'), 403);
@@ -331,7 +335,7 @@ final class ClientForm extends Component
                 ? Translate::text('clients::clients.erase.banner_unknown', ['date' => $erasedOn])
                 : Translate::text('clients::clients.erase.banner', ['date' => $erasedOn, 'who' => $eraser])),
             'status' => $check === null ? null : $status,
-            'endsOn' => $check?->endsOn === null ? null : $date($check->endsOn, 'ddd D MMM'),
+            'endsOn' => $check?->endsOn === null || $check->thenUntil !== null ? null : $date($check->endsOn, 'ddd D MMM'),
             'renew' => $canSell && $check !== null && $check->renewOfferCode !== null ? route('sales.create', ['client' => $person->code, 'offre' => $check->renewOfferCode]) : null,
             'sell' => $canSell ? route('sales.create', ['client' => $person->code]) : null,
             'since' => $date($person->created_at, 'MMMM YYYY'),
