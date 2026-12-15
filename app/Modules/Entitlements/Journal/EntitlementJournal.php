@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Entitlements\Journal;
 
 use App\Modules\Entitlements\Enums\ReminderStatus;
+use App\Modules\Entitlements\Models\AccessBlock;
 use App\Modules\Entitlements\Models\EntitlementEvent;
 use App\Modules\Entitlements\Models\EntitlementGift;
 use App\Modules\Entitlements\Models\EntitlementReminder;
@@ -94,7 +95,7 @@ final readonly class EntitlementJournal implements JournalSource
             ))
             ->all();
 
-        $all = [...$events, ...array_values($answers), ...array_values($reminders), ...$this->gifts($personId, $limit)];
+        $all = [...$events, ...array_values($answers), ...array_values($reminders), ...$this->gifts($personId, $limit), ...$this->blocks($personId, $limit)];
         usort($all, fn (JournalEntry $a, JournalEntry $b): int => $b->at <=> $a->at);
 
         return array_slice($all, 0, $limit);
@@ -127,6 +128,29 @@ final readonly class EntitlementJournal implements JournalSource
                 $lines[] = new JournalEntry($gift->withdrawn_at, 'rights', 'undo-2', $say('gift_withdrawn'), null);
             } elseif ($gift->decided_at !== null) {
                 $lines[] = new JournalEntry($gift->decided_at, 'rights', 'circle-x', $say('gift_refused'), $gift->decided_by, detail: $gift->refusal);
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Les accès bloqués (avec le motif) et débloqués.
+     *
+     * @return list<JournalEntry>
+     */
+    private function blocks(int $personId, int $limit): array
+    {
+        $lines = [];
+        $blocks = AccessBlock::query()->withoutGlobalScope('branch')
+            ->where('person_id', $personId)
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+        foreach ($blocks as $block) {
+            $lines[] = new JournalEntry($block->created_at, 'rights', 'ban', Translate::text('entitlements::entitlements.journal.blocked', ['reason' => $block->reason->label()]), $block->blocked_by);
+            if ($block->lifted_at !== null) {
+                $lines[] = new JournalEntry($block->lifted_at, 'rights', 'play', Translate::text('entitlements::entitlements.journal.unblocked'), $block->lifted_by);
             }
         }
 

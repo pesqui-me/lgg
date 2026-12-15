@@ -41,4 +41,32 @@ final readonly class ScanCard
         public string $infoTone = 'neutral',
         public ?string $foot = null,
     ) {}
+
+    /**
+     * La même fiche, le gérant prévenu : le conseil devient « Le gérant est prévenu » et le bouton
+     * disparaît.
+     */
+    public function alerted(string $info): self
+    {
+        return new self(
+            $this->code,
+            $this->result,
+            $this->headline,
+            $this->name,
+            $this->initials,
+            $this->subtitle,
+            $this->facts,
+            array_values(array_filter($this->actions, fn (ScanAction $a): bool => $a->call !== 'alertManager')),
+            $this->photoUrl,
+            $this->partner,
+            $this->partnerColor,
+            $this->notes,
+            $this->warnings,
+            $this->personId,
+            $this->sessions,
+            $info,
+            'success',
+            $this->foot,
+        );
+    }
 }

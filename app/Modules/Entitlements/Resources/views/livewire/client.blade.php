@@ -81,6 +81,21 @@
         </div>
     @endif
 
+    @if ($blocked)
+        {{-- Accès bloqué : le scan refuse partout, les jours continuent de compter. --}}
+        <div role="status" class="mx-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm border border-danger bg-danger-soft px-3 py-2.5 sm:mx-5">
+            <x-ui.icon name="ban" :size="18" class="shrink-0 text-danger" />
+            {{-- Base de 14rem : au téléphone, le bouton passe dessous au lieu d'écraser le texte. --}}
+            <div class="min-w-0 grow basis-56">
+                <p class="text-sm font-extrabold text-danger">{{ __('entitlements::entitlements.block.banner', ['reason' => $blocked['reason']]) }}</p>
+                <p class="text-[13px] text-ink">{{ $blocked['by'] !== null ? __('entitlements::entitlements.block.banner_by', ['who' => $blocked['by'], 'date' => $blocked['on'], 'branch' => $blocked['branch']]) : __('entitlements::entitlements.block.banner_on', ['date' => $blocked['on'], 'branch' => $blocked['branch']]) }} {{ __('entitlements::entitlements.block.days_count') }}</p>
+            </div>
+            @if ($canBlock)
+                <button type="button" wire:click="unblock" wire:loading.attr="disabled" class="ng-press inline-flex min-h-9 items-center gap-1.5 rounded-sm border border-line-control bg-surface px-3 py-1 text-sm font-bold hover:border-ink"><x-ui.icon name="play" :size="15" />{{ __('entitlements::entitlements.block.lift') }}</button>
+            @endif
+        </div>
+    @endif
+
     @if ($frise === null)
         <p class="px-4 py-5 text-ink-muted sm:px-5">{{ $entitlements->isEmpty() ? __('entitlements::entitlements.panel.none') : __('entitlements::entitlements.panel.none_current') }}</p>
     @endif
@@ -173,6 +188,9 @@
                     <p class="flex flex-wrap items-center gap-2">
                         <span class="text-[17px] font-extrabold">{{ $e->offer_name }}</span>
                         <x-ui.badge :tone="$status->tone()">{{ __('entitlements::entitlements.status.'.$status->value) }}</x-ui.badge>
+                        @if ($blocked && $live)
+                            <x-ui.badge tone="danger">{{ __('entitlements::entitlements.block.badge') }}</x-ui.badge>
+                        @endif
                         @if ($e->all_branches)
                             <x-ui.badge tone="brand">{{ __('entitlements::entitlements.panel.all_branches') }}</x-ui.badge>
                         @endif
@@ -213,8 +231,9 @@
                     @endif
                 </div>
 
-                @if ($mine && $live && ($canPause || $canCancel || $canGift))
+                @if ($live && (($mine && ($canPause || $canCancel || $canGift)) || ($canBlock && ! $blocked)))
                     <div class="flex flex-wrap gap-2">
+                        @if ($mine)
                         @if ($canPause && $status === $S::Scheduled)
                             <button type="button" wire:click="startToday('{{ $e->public_id }}')" class="{{ $btn }}"><x-ui.icon name="play" :size="15" />{{ __('entitlements::entitlements.actions.start_today') }}</button>
                         @endif
@@ -231,9 +250,27 @@
                         @if ($canCancel)
                             <button type="button" wire:click="open('{{ $e->public_id }}', 'cancel')" class="{{ $btn }} text-danger hover:border-danger"><x-ui.icon name="circle-x" :size="15" />{{ __('entitlements::entitlements.actions.cancel') }}</button>
                         @endif
+                        @endif
+                        @if ($canBlock && ! $blocked)
+                            <button type="button" wire:click="toggleBlock" aria-expanded="{{ $blockAsk ? 'true' : 'false' }}" aria-controls="block-ask" class="{{ $btn }} text-danger hover:border-danger"><x-ui.icon name="ban" :size="15" />{{ __('entitlements::entitlements.block.action') }}</button>
+                        @endif
                     </div>
                 @endif
             </div>
+
+            @if ($blockAsk && $canBlock && ! $blocked && $live)
+                {{-- Un motif choisi bloque tout de suite ; « Débloquer » le défait. --}}
+                <div id="block-ask" class="grid gap-2.5 rounded-sm border border-danger/40 bg-surface px-3.5 py-3">
+                    <p class="text-[15px] font-extrabold">{{ $firstName !== '' ? __('entitlements::entitlements.block.ask', ['name' => $firstName]) : __('entitlements::entitlements.block.ask_plain') }}</p>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach ($blockReasons as $r)
+                            <button type="button" wire:key="block-{{ $r->value }}" wire:click="block('{{ $r->value }}')" wire:loading.attr="disabled" class="ng-press inline-flex min-h-10 items-center rounded-sm border border-line-control bg-surface px-3 py-1.5 text-sm font-bold hover:border-danger hover:text-danger">{{ $r->label() }}</button>
+                        @endforeach
+                        <button type="button" wire:click="toggleBlock" class="ng-press inline-flex min-h-10 items-center rounded-sm px-3 py-1.5 text-sm font-semibold text-ink-muted hover:text-ink">{{ __('entitlements::entitlements.block.keep') }}</button>
+                    </div>
+                    <p class="text-[13px] text-ink-muted">{{ __('entitlements::entitlements.block.hint') }}</p>
+                </div>
+            @endif
 
             @if ($e->countsSessions())
                 @php

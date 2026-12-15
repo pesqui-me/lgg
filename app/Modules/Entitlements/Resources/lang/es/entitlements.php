@@ -117,6 +117,10 @@ return [
         'gift_request_closed' => 'Esta solicitud ya tiene respuesta.',
         'gift_refusal_long' => '300 caracteres como máximo.',
         'rules_gift' => 'Los días que regala el gerente van de 0 a :limit por mes.',
+        'block_already' => 'El acceso de este cliente ya está bloqueado.',
+        'block_lifted' => 'Este acceso ya está desbloqueado.',
+        'block_no_client' => 'Cliente no encontrado.',
+        'blocked' => 'Acceso bloqueado por el gerente: no puede entrar.',
     ],
     'home' => [
         'figure_members' => 'Abonados',
@@ -270,6 +274,7 @@ return [
         'sessions' => '{0} bono vacío|{1} queda 1 sesión|[2,*] quedan :count sesiones',
         'exhausted' => 'bono agotado',
         'single' => 'sesión del día',
+        'blocked' => 'acceso bloqueado: :reason',
     ],
     'journal' => [
         'granted' => ':offer, desde el :date',
@@ -288,6 +293,8 @@ return [
         'gift_requested' => '{1} Pedido a la dirección: 1 día regalado en :offer · :reason|[2,*] Pedido a la dirección: :count días regalados en :offer · :reason',
         'gift_refused' => '{1} La dirección rechazó 1 día regalado en :offer|[2,*] La dirección rechazó :count días regalados en :offer',
         'gift_withdrawn' => '{1} Solicitud de 1 día regalado retirada (:offer)|[2,*] Solicitud de :count días regalados retirada (:offer)',
+        'blocked' => 'Acceso bloqueado: :reason',
+        'unblocked' => 'Acceso desbloqueado',
     ],
     'erase' => [
         'running' => 'Abono :offer en curso o por empezar: deténgalo o reembólselo primero.',
@@ -412,7 +419,7 @@ return [
         'gift_hint_none' => 'En 0, cada solicitud de días regalados le llega a usted.',
         'gift_aria' => 'Días que el gerente regala solo, por cliente y por mes',
         'gift_days' => 'días',
-        'manager_can' => 'Pausar (excepción médica incluida), aceptar una solicitud de pausa, devolver una sesión.',
+        'manager_can' => 'Pausar (excepción médica incluida), aceptar una solicitud de pausa, devolver una sesión, bloquear y desbloquear el acceso.',
         'manager_cannot' => 'Solo la dirección: anular un abono, regalar una fórmula entera (venta a 0 F en caja).',
     ],
     'member' => [
@@ -630,6 +637,16 @@ return [
                     'hint' => 'Dentro de su límite mensual',
                     'note' => 'Con el motivo y quién los regaló. También quedan en el historial de cada cliente.',
                 ],
+                'access_blocked' => [
+                    'label' => 'Acceso bloqueado por el gerente',
+                    'hint' => 'Tarjeta prestada, comportamiento, impago',
+                    'note' => 'Con el motivo y quién lo bloqueó. El bloqueo y su levantamiento quedan en el historial del cliente.',
+                ],
+                'blocked_at_desk' => [
+                    'label' => 'Cliente bloqueado en recepción',
+                    'hint' => 'Recepción pulsa «Avisar al gerente»',
+                    'note' => 'Una notificación urgente, como máximo una cada 10 minutos para el mismo cliente. El enlace abre su ficha para desbloquear.',
+                ],
             ],
             'no_client_short' => 'Sin mensaje al cliente',
             'cell_on' => 'Avisado: clic para desactivar',
@@ -682,5 +699,28 @@ return [
         'refuse_go' => 'Rechazar la solicitud',
         'withdraw' => 'Retirar la solicitud',
         'reason_detail' => ':reason: :detail',
+    ],
+    'block' => [
+        'action' => 'Bloquear el acceso',
+        'ask' => '¿Bloquear el acceso de :name, por qué motivo?',
+        'ask_plain' => '¿Bloquear el acceso, por qué motivo?',
+        'hint' => 'Sus abonos no cambian: los días siguen contando. El escaneo rechaza la entrada y muestra el motivo en recepción, en todas las sucursales.',
+        'keep' => 'Cancelar',
+        'badge' => 'Acceso bloqueado',
+        'banner' => 'Acceso bloqueado: :reason',
+        'banner_by' => 'Por :who el :date en :branch.',
+        'banner_on' => 'El :date en :branch.',
+        'days_count' => 'Los días siguen contando; el escaneo rechaza la entrada.',
+        'lift' => 'Desbloquear el acceso',
+        'reasons' => [
+            'lent_card' => 'Tarjeta prestada',
+            'behaviour' => 'Comportamiento',
+            'unpaid' => 'Impago',
+        ],
+        'advice' => [
+            'lent_card' => 'Su tarjeta la usó otra persona. Verifique la foto y avise al gerente para desbloquear.',
+            'behaviour' => 'El gerente suspendió sus entradas. No lo deje entrar y avise al gerente.',
+            'unpaid' => 'Hay un pago pendiente. Véalo con el cliente y avise al gerente para desbloquear.',
+        ],
     ],
 ];

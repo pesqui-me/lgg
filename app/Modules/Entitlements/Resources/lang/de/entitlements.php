@@ -117,6 +117,10 @@ return [
         'gift_request_closed' => 'Diese Anfrage ist schon beantwortet.',
         'gift_refusal_long' => 'Höchstens 300 Zeichen.',
         'rules_gift' => 'Die von der Leitung geschenkten Tage liegen zwischen 0 und :limit pro Monat.',
+        'block_already' => 'Der Zutritt dieses Kunden ist bereits gesperrt.',
+        'block_lifted' => 'Dieser Zutritt ist bereits freigegeben.',
+        'block_no_client' => 'Kunde nicht gefunden.',
+        'blocked' => 'Zutritt von der Leitung gesperrt: kein Einlass.',
     ],
     'home' => [
         'figure_members' => 'Mitglieder',
@@ -270,6 +274,7 @@ return [
         'sessions' => '{0} Karte leer|{1} noch 1 Einheit|[2,*] noch :count Einheiten',
         'exhausted' => 'Karte aufgebraucht',
         'single' => 'Tageseinheit',
+        'blocked' => 'Zutritt gesperrt: :reason',
     ],
     'journal' => [
         'granted' => ':offer, ab :date',
@@ -288,6 +293,8 @@ return [
         'gift_requested' => '{1} Anfrage an die Geschäftsleitung: 1 geschenkter Tag auf :offer · :reason|[2,*] Anfrage an die Geschäftsleitung: :count geschenkte Tage auf :offer · :reason',
         'gift_refused' => '{1} Die Geschäftsleitung hat 1 geschenkten Tag auf :offer abgelehnt|[2,*] Die Geschäftsleitung hat :count geschenkte Tage auf :offer abgelehnt',
         'gift_withdrawn' => '{1} Anfrage für 1 geschenkten Tag zurückgezogen (:offer)|[2,*] Anfrage für :count geschenkte Tage zurückgezogen (:offer)',
+        'blocked' => 'Zutritt gesperrt: :reason',
+        'unblocked' => 'Zutritt freigegeben',
     ],
     'erase' => [
         'running' => 'Mitgliedschaft :offer läuft oder beginnt bald: zuerst beenden oder erstatten.',
@@ -412,7 +419,7 @@ return [
         'gift_hint_none' => 'Bei 0 kommt jede Anfrage auf geschenkte Tage zu Ihnen.',
         'gift_aria' => 'Tage, die die Leitung allein schenkt, pro Kunde und Monat',
         'gift_days' => 'Tage',
-        'manager_can' => 'Pausieren (auch medizinische Ausnahme), Pausenanfragen annehmen, eine Einheit zurückgeben.',
+        'manager_can' => 'Pausieren (medizinische Ausnahme inbegriffen), Pausenanfragen annehmen, eine Einheit zurückgeben, den Zutritt sperren und freigeben.',
         'manager_cannot' => 'Nur Geschäftsleitung: eine Mitgliedschaft stornieren, ein ganzes Angebot verschenken (Verkauf zu 0 F an der Kasse).',
     ],
     'member' => [
@@ -630,6 +637,16 @@ return [
                     'hint' => 'Innerhalb der Monatsgrenze',
                     'note' => 'Mit Grund und wer sie geschenkt hat. Sie bleiben auch im Verlauf jedes Kunden.',
                 ],
+                'access_blocked' => [
+                    'label' => 'Zutritt von der Leitung gesperrt',
+                    'hint' => 'Karte verliehen, Verhalten, unbezahlt',
+                    'note' => 'Mit Grund und wer gesperrt hat. Sperre und Freigabe bleiben in der Kundenhistorie.',
+                ],
+                'blocked_at_desk' => [
+                    'label' => 'Gesperrter Kunde am Empfang',
+                    'hint' => 'Der Empfang tippt auf „Leitung rufen“',
+                    'note' => 'Eine dringende Benachrichtigung, höchstens alle 10 Minuten für denselben Kunden. Der Link öffnet die Akte zum Freigeben.',
+                ],
             ],
             'no_client_short' => 'Keine Nachricht an den Kunden',
             'cell_on' => 'Benachrichtigt: zum Ausschalten klicken',
@@ -682,5 +699,28 @@ return [
         'refuse_go' => 'Anfrage ablehnen',
         'withdraw' => 'Anfrage zurückziehen',
         'reason_detail' => ':reason: :detail',
+    ],
+    'block' => [
+        'action' => 'Zutritt sperren',
+        'ask' => 'Zutritt für :name sperren, aus welchem Grund?',
+        'ask_plain' => 'Zutritt sperren, aus welchem Grund?',
+        'hint' => 'Die Abos bleiben unverändert: die Tage laufen weiter. Der Scan verweigert den Zutritt und zeigt den Grund am Empfang, in allen Filialen.',
+        'keep' => 'Abbrechen',
+        'badge' => 'Zutritt gesperrt',
+        'banner' => 'Zutritt gesperrt: :reason',
+        'banner_by' => 'Von :who am :date in :branch.',
+        'banner_on' => 'Am :date in :branch.',
+        'days_count' => 'Die Tage laufen weiter; der Scan verweigert den Zutritt.',
+        'lift' => 'Zutritt freigeben',
+        'reasons' => [
+            'lent_card' => 'Karte verliehen',
+            'behaviour' => 'Verhalten',
+            'unpaid' => 'Unbezahlt',
+        ],
+        'advice' => [
+            'lent_card' => 'Die Karte wurde von jemand anderem benutzt. Foto prüfen, dann die Leitung zum Freigeben rufen.',
+            'behaviour' => 'Die Leitung hat den Zutritt ausgesetzt. Nicht hereinlassen und die Leitung rufen.',
+            'unpaid' => 'Eine Zahlung steht aus. Mit dem Kunden klären, dann die Leitung zum Freigeben rufen.',
+        ],
     ],
 ];

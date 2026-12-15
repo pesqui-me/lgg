@@ -55,5 +55,15 @@ return [
             'title' => '赠送天数被拒绝：:client',
             'body' => '管理层未批准为 :offer 申请的 :days 天。留言见客户记录。',
         ],
+        'access_blocked' => [
+            'label' => '店长禁止入场',
+            'title' => '禁止入场：:client',
+            'body' => ':reason · 由 :by 操作。解除前扫码将拒绝入场。',
+        ],
+        'blocked_at_desk' => [
+            'label' => '被禁止的客户在前台',
+            'title' => '前台：:client（已禁止入场）',
+            'body' => ':reason。:by 在前台等您。如已解决，请在客户页面解除限制。',
+        ],
     ],
 ];

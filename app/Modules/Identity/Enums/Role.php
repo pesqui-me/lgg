@@ -50,6 +50,7 @@ enum Role: string
                 Permission::ClientsCoachNotes,
                 Permission::EntitlementsView,
                 Permission::EntitlementsGift,
+                Permission::EntitlementsBlock,
                 Permission::EntitlementsPause,
                 Permission::EntitlementsEnter,
                 Permission::EntitlementsUndoEntry,

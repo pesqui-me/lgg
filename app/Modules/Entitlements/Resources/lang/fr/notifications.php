@@ -55,5 +55,15 @@ return [
             'title' => 'Jours offerts refusés : :client',
             'body' => 'La direction ne donne pas les :days j demandés sur :offer. Son mot est dans l\'historique du client.',
         ],
+        'access_blocked' => [
+            'label' => 'Accès bloqué par le gérant',
+            'title' => 'Accès bloqué : :client',
+            'body' => ':reason · par :by. Le scan refuse ses entrées jusqu\'au déblocage.',
+        ],
+        'blocked_at_desk' => [
+            'label' => 'Client bloqué à l\'accueil',
+            'title' => 'À l\'accueil : :client (accès bloqué)',
+            'body' => ':reason. :by vous attend à l\'accueil. Débloquez depuis sa fiche si c\'est réglé.',
+        ],
     ],
 ];

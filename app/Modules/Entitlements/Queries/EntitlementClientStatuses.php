@@ -41,6 +41,7 @@ final readonly class EntitlementClientStatuses implements ClientStatuses
         $date = fn (?CarbonImmutable $d): string => $d?->settings(['locale' => app()->getLocale()])->isoFormat('D MMM YYYY') ?? '';
 
         return match ($check->verdict) {
+            AccessVerdict::Blocked => new ClientStatus(Translate::text('entitlements::entitlements.status_line.blocked', ['reason' => (string) $check->block?->reason]), 'danger'),
             AccessVerdict::Allowed => $check->single
                 ? new ClientStatus(Translate::text('entitlements::entitlements.status_line.single'), 'success')
                 : ($check->sessionsLeft !== null

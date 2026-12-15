@@ -63,6 +63,7 @@ return [
             'sessions' => '{0} Bono vacío|{1} 1 sesión|[2,*] :count sesiones',
             'exhausted' => 'Bono agotado',
             'single' => 'Sesión del día',
+            'blocked' => 'Acceso bloqueado',
         ],
         'pre_waiting' => '{1} 1 preinscripción espera en recepción|[2,*] :count preinscripciones esperan en recepción',
         'pre_all' => 'Verlas todas',

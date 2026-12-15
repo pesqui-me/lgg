@@ -24,6 +24,7 @@
     $infoTone = fn (string $tone): string => match ($tone) {
         'warning' => 'border-brand bg-brand-soft text-ink',
         'success' => 'border-success bg-success-soft text-ink',
+        'danger' => 'border-danger bg-danger-soft text-ink',
         default => 'border-line bg-surface-sunken text-ink',
     };
 @endphp

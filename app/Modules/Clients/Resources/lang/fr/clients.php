@@ -63,6 +63,7 @@ return [
             'sessions' => '{0} Carnet vide|{1} 1 séance|[2,*] :count séances',
             'exhausted' => 'Carnet terminé',
             'single' => 'Séance du jour',
+            'blocked' => 'Accès bloqué',
         ],
         'pre_waiting' => '{1} 1 pré-inscription attend l\'accueil|[2,*] :count pré-inscriptions attendent l\'accueil',
         'pre_all' => 'Les voir toutes',

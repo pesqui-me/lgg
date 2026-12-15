@@ -20,7 +20,7 @@ final readonly class EntitlementErasureCheck implements ErasureCheck
     public function blockers(int $personId): array
     {
         $check = $this->access->for([$personId], null)[$personId] ?? null;
-        if ($check === null || in_array($check->verdict, [AccessVerdict::None, AccessVerdict::Expired], true)) {
+        if ($check === null || in_array($check->rights(), [AccessVerdict::None, AccessVerdict::Expired], true)) {
             return [];
         }
 

@@ -30,6 +30,11 @@ final readonly class ReminderGrid
 
     public const string GIFT_REQUESTED = 'gift_requested';
 
+    /** Accès bloqué par le gérant, et client bloqué qui se présente à l'accueil. */
+    public const string ACCESS_BLOCKED = 'access_blocked';
+
+    public const string BLOCKED_AT_DESK = 'blocked_at_desk';
+
     /**
      * Lignes pour l'équipe seule (pas de message au client), avec leur règle de notification.
      *
@@ -39,6 +44,8 @@ final readonly class ReminderGrid
         self::PAUSE_REQUESTED => self::PAUSE_REQUESTED_RULE,
         self::GIFT_REQUESTED => 'entitlements.gift_requested.direction',
         self::DAYS_GIFTED => 'entitlements.days_gifted.direction',
+        self::ACCESS_BLOCKED => 'entitlements.access_blocked.direction',
+        self::BLOCKED_AT_DESK => 'entitlements.blocked_at_desk.manager',
     ];
 
     public function __construct(
@@ -63,6 +70,8 @@ final readonly class ReminderGrid
             ReminderKind::PassLow->value,
             self::GIFT_REQUESTED,
             self::DAYS_GIFTED,
+            self::ACCESS_BLOCKED,
+            self::BLOCKED_AT_DESK,
         ];
     }
 

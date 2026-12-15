@@ -13,6 +13,7 @@ use App\Modules\Shell\Data\ScanCard;
 use App\Modules\Shell\Data\ScanFact;
 use App\Modules\Shell\Enums\ScanResult;
 use App\Support\Branches\BranchContext;
+use App\Support\Clients\AccessAlerts;
 use App\Support\Clients\AccessCheck;
 use App\Support\Clients\AccessVerdict;
 use App\Support\Clients\ClientAccess;
@@ -90,10 +91,15 @@ final readonly class ScanLookup
             $this->clients->documentWarnings($client->id),
             $client->id,
             self::dots($check->sessionsTotal, $check->sessionsLeft),
-            $paused ? $t('info.paused') : null,
-            'neutral',
+            match (true) {
+                $check->block !== null => $check->block->advice,
+                $paused => $t('info.paused'),
+                default => null,
+            },
+            $check->block !== null ? 'danger' : 'neutral',
             match ($check->verdict) {
                 AccessVerdict::Exhausted => $t('foot.exhausted'),
+                AccessVerdict::Blocked => $t('foot.blocked'),
                 default => null,
             },
         );
@@ -247,6 +253,7 @@ final readonly class ScanLookup
         $key = 'shell::shell.scan.refused.';
 
         return match ($check->verdict) {
+            AccessVerdict::Blocked => Translate::text($key.'blocked'),
             AccessVerdict::Allowed => Translate::text('shell::shell.scan.allowed'),
             AccessVerdict::Paused => Translate::text($key.'paused', ['date' => self::day($check->pausedUntil)]),
             AccessVerdict::Exhausted => Translate::text($key.'exhausted'),
@@ -264,6 +271,12 @@ final readonly class ScanLookup
         $label = fn (string $key): string => Translate::text('shell::shell.scan.facts.'.$key);
 
         $facts = match ($check->verdict) {
+            // Le motif, puis qui a bloqué et quand : l'accueil sait qui appeler.
+            AccessVerdict::Blocked => $check->block === null ? [] : [
+                new ScanFact($label('block_reason'), $check->block->reason, 'danger'),
+                new ScanFact($label('blocked_on'), self::day($check->block->since)),
+                ...($check->block->by === null ? [] : [new ScanFact($label('blocked_by'), $check->block->by)]),
+            ],
             AccessVerdict::Allowed => $check->sessionsLeft !== null
                 ? self::sessionFacts($check->sessionsLeft, (int) $check->sessionsTotal, $check->endsOn, $check->sessionsLeft <= self::SOON ? 'warning' : 'neutral')
                 : ($check->daysLeft === null
@@ -286,7 +299,8 @@ final readonly class ScanLookup
             AccessVerdict::None => [],
         };
 
-        if ($client->since !== null) {
+        // Bloqué : trois faits sur le blocage, l'ancienneté attendra.
+        if ($client->since !== null && $check->verdict !== AccessVerdict::Blocked) {
             $facts[] = new ScanFact($label('since'), $client->since->settings(['locale' => app()->getLocale()])->isoFormat('MMM YYYY'));
         }
 
@@ -301,6 +315,9 @@ final readonly class ScanLookup
      */
     private function actions(AccessCheck $check, ClientCard $client, bool $resume = false, bool $renewFirst = false): array
     {
+        if ($check->verdict === AccessVerdict::Blocked) {
+            return $this->blockedActions($client);
+        }
         $actions = [];
         if ($resume) {
             $actions[] = new ScanAction(Translate::text('shell::shell.scan.entry.resume_enter'), 'play', null, true, call: 'resumeAndEnter');
@@ -318,6 +335,24 @@ final readonly class ScanLookup
         }
         if ($canSell) {
             $actions[] = new ScanAction(Translate::text('shell::shell.scan.actions.sell'), 'shopping-bag', route('sales.create', ['client' => $client->code]));
+        }
+
+        return $actions;
+    }
+
+    /**
+     * Accès bloqué : prévenir le gérant d'abord, puis la fiche. Ni « Renouveler » ni « Entrer ».
+     *
+     * @return list<ScanAction>
+     */
+    private function blockedActions(ClientCard $client): array
+    {
+        $actions = [];
+        if ($this->context->id() !== null && app()->bound(AccessAlerts::class)) {
+            $actions[] = new ScanAction(Translate::text('shell::shell.scan.actions.alert_manager'), 'bell-ring', null, true, call: 'alertManager');
+        }
+        if (Route::has('clients.show') && Gate::allows('clients.view')) {
+            $actions[] = new ScanAction(Translate::text('shell::shell.scan.actions.open'), 'user', route('clients.show', $client->publicId), $actions === []);
         }
 
         return $actions;

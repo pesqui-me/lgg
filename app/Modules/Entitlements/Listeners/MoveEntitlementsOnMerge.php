@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Entitlements\Listeners;
 
 use App\Modules\Clients\Events\ClientsMerged;
+use App\Modules\Entitlements\Models\AccessBlock;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Modules\Entitlements\Models\EntitlementEvent;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Les droits d'un doublon fusionné passent sur la fiche gardée, avec ses venues, ses demandes
- * de pause, ses réponses aux relances, ses rappels et ses jours offerts.
+ * de pause, ses réponses aux relances, ses rappels, ses jours offerts et ses blocages d'accès.
  */
 final class MoveEntitlementsOnMerge
 {
@@ -43,6 +44,8 @@ final class MoveEntitlementsOnMerge
             EntitlementReminder::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
                 ->update(['person_id' => $event->keptId]);
             EntitlementGift::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
+                ->update(['person_id' => $event->keptId]);
+            AccessBlock::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
                 ->update(['person_id' => $event->keptId]);
         });
     }
