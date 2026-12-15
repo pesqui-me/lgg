@@ -7,6 +7,7 @@ namespace App\Modules\Shell\Queries;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Clients\Data\PreRegistrationCard;
+use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Shell\Data\ScanAction;
 use App\Modules\Shell\Data\ScanCard;
 use App\Modules\Shell\Data\ScanFact;
@@ -15,6 +16,9 @@ use App\Support\Branches\BranchContext;
 use App\Support\Clients\AccessCheck;
 use App\Support\Clients\AccessVerdict;
 use App\Support\Clients\ClientAccess;
+use App\Support\Clients\ClientEntries;
+use App\Support\Clients\ClientEntry;
+use App\Support\Clients\ClientSegment;
 use App\Support\I18n\Translate;
 use App\Support\Ui\Initials;
 use Carbon\CarbonImmutable;
@@ -37,6 +41,7 @@ final readonly class ScanLookup
     public function __construct(
         private Clients $clients,
         private BranchContext $context,
+        private Branches $branches,
     ) {}
 
     /** Le code tel qu'une douchette ou une caméra le rend, sans espaces autour. */
@@ -45,7 +50,11 @@ final readonly class ScanLookup
         return mb_strtoupper(trim(mb_substr($raw, 0, self::MAX_LENGTH)));
     }
 
-    public function lookup(string $raw): ScanCard
+    /**
+     * La fiche d'un code lu. Avec l'entrée que le scan vient de noter, la fiche dit ce qui a été
+     * compté (« Entrée · 1 séance comptée »), ce qui reste et comment l'annuler.
+     */
+    public function lookup(string $raw, ?ClientEntry $entry = null): ScanCard
     {
         $code = self::normalize($raw);
         $client = $code === '' ? null : ($this->clients->find($code) ?? $this->clients->find((string) preg_replace('/[\s-]+/', '', $code)));
@@ -56,8 +65,14 @@ final readonly class ScanLookup
         }
 
         $check = $this->check($client->id);
+        if ($entry !== null && $entry->personId === $client->id) {
+            return $this->entered($code, $client, $check, $entry);
+        }
+
         $refused = $check->verdict !== AccessVerdict::Allowed;
+        $paused = $check->verdict === AccessVerdict::Paused && $this->canEnter() && Gate::allows('entitlements.pause');
         $subtitle = implode(' · ', array_filter([$client->code, $check->offerName]));
+        $t = fn (string $key, array $replace = []): string => Translate::text('shell::shell.scan.entry.'.$key, $replace);
 
         return new ScanCard(
             $code,
@@ -67,13 +82,122 @@ final readonly class ScanLookup
             Initials::of($client->name),
             $subtitle,
             $this->facts($check, $client),
-            $this->actions($check, $client),
+            $this->actions($check, $client, resume: $paused),
             $client->photoUrl,
             $client->convention?->name,
             $client->convention?->color,
             $this->clients->toKnow($client->id),
             $this->clients->documentWarnings($client->id),
+            $client->id,
+            self::dots($check->sessionsTotal, $check->sessionsLeft),
+            $paused ? $t('info.paused') : null,
+            'neutral',
+            match ($check->verdict) {
+                AccessVerdict::Exhausted => $t('foot.exhausted'),
+                default => null,
+            },
         );
+    }
+
+    /** La fiche juste après l'entrée : ce qui est compté, ce qui reste, et le conseil du moment. */
+    private function entered(string $code, ClientCard $client, AccessCheck $check, ClientEntry $entry): ScanCard
+    {
+        $t = fn (string $key, array $replace = []): string => Translate::text('shell::shell.scan.entry.'.$key, $replace);
+        $timezone = $this->context->id() === null ? (string) config('app.timezone') : ($this->branches->timezone((int) $this->context->id()) ?? (string) config('app.timezone'));
+        $time = fn (CarbonImmutable $at): string => $at->setTimezone($timezone)->format('H:i');
+        $label = fn (string $key): string => Translate::text('shell::shell.scan.facts.'.$key);
+        $subtitle = implode(' · ', array_filter([$client->code, $entry->offerName]));
+        $dots = self::dots($entry->sessionsTotal, $entry->sessionsLeft);
+        $left = (int) $entry->sessionsLeft;
+
+        if ($entry->undoneAt !== null) {
+            return new ScanCard(
+                $code,
+                ScanResult::Undone,
+                $entry->counted ? $t('undone_session') : $t('undone'),
+                $client->name,
+                Initials::of($client->name),
+                $subtitle,
+                actions: $this->actions($check, $client),
+                photoUrl: $client->photoUrl,
+                partner: $client->convention?->name,
+                partnerColor: $client->convention?->color,
+                personId: $client->id,
+                sessions: $dots,
+                info: $entry->counted ? trans_choice('shell::shell.scan.entry.info.given_back', $left, ['count' => $left]) : null,
+            );
+        }
+
+        $ending = ! $entry->counted && $check->daysLeft !== null && $check->thenUntil === null && $check->daysLeft <= ClientSegment::ENDING_DAYS;
+        $facts = $entry->counted
+            ? self::sessionFacts($left, (int) $entry->sessionsTotal, $entry->validUntil, $left <= self::SOON ? 'warning' : 'neutral')
+            : $this->facts($check, $client);
+        $info = match (true) {
+            $entry->counted && $left === 0 => $t('info.last'),
+            $entry->counted && $left <= 2 => trans_choice('shell::shell.scan.entry.info.few', $left, ['count' => $left]),
+            $ending => trans_choice('shell::shell.scan.entry.info.ending', (int) $check->daysLeft, ['count' => (int) $check->daysLeft]),
+            default => null,
+        };
+        $undo = $entry->undoable() && $this->canEnter();
+        $actions = $this->actions($check, $client, renewFirst: ($entry->counted && $left <= 2) || $ending);
+        if ($undo) {
+            array_unshift($actions, new ScanAction($entry->counted ? $t('undo_session') : $t('undo_entry'), 'undo-2', null, call: 'undoEntry'));
+        }
+
+        return new ScanCard(
+            $code,
+            ScanResult::Allowed,
+            $entry->repeat ? $t('repeat', ['time' => $time($entry->enteredAt)]) : ($entry->counted ? $t('counted') : $t('entered')),
+            $client->name,
+            Initials::of($client->name),
+            $subtitle,
+            $facts,
+            $actions,
+            $client->photoUrl,
+            $client->convention?->name,
+            $client->convention?->color,
+            $this->clients->toKnow($client->id),
+            $this->clients->documentWarnings($client->id),
+            $client->id,
+            $dots,
+            $info,
+            $info === null ? 'neutral' : 'warning',
+            match (true) {
+                $entry->counted && $undo => $t('foot.undo', ['time' => $time($entry->undoUntil)]),
+                $ending && $check->endsOn !== null => $t('foot.renew', ['date' => self::day($check->endsOn->addDay())]),
+                default => null,
+            },
+        );
+    }
+
+    /**
+     * Les séances restantes (« 3 sur 10 ») et, s'il y en a une, la date de fin du carnet.
+     *
+     * @return list<ScanFact>
+     */
+    private static function sessionFacts(int $left, int $total, ?CarbonImmutable $until, string $tone): array
+    {
+        $label = fn (string $key): string => Translate::text('shell::shell.scan.facts.'.$key);
+        $facts = [new ScanFact($label('sessions_left'), Translate::text('shell::shell.scan.entry.of', ['left' => $left, 'total' => $total]), $tone)];
+        if ($until !== null) {
+            $facts[] = new ScanFact($label('valid_until'), self::day($until));
+        }
+
+        return $facts;
+    }
+
+    private function canEnter(): bool
+    {
+        return $this->context->id() !== null && Gate::allows('entitlements.enter') && app()->bound(ClientEntries::class);
+    }
+
+    /**
+     * @return array{total: int, left: int}|null
+     */
+    private static function dots(?int $total, ?int $left): ?array
+    {
+        // Au-delà de 30 séances, des points ne se lisent plus : le chiffre suffit.
+        return $total === null || $left === null || $total > 30 ? null : ['total' => $total, 'left' => $left];
     }
 
     private function check(int $personId): AccessCheck
@@ -125,6 +249,7 @@ final readonly class ScanLookup
         return match ($check->verdict) {
             AccessVerdict::Allowed => Translate::text('shell::shell.scan.allowed'),
             AccessVerdict::Paused => Translate::text($key.'paused', ['date' => self::day($check->pausedUntil)]),
+            AccessVerdict::Exhausted => Translate::text($key.'exhausted'),
             AccessVerdict::Elsewhere => Translate::text($key.'elsewhere', ['branch' => (string) $check->elsewhere]),
             AccessVerdict::Scheduled => Translate::text($key.'scheduled', ['date' => self::day($check->startsOn)]),
             AccessVerdict::Expired => trans_choice($key.'expired', (int) $check->daysAgo, ['count' => (int) $check->daysAgo]),
@@ -139,12 +264,15 @@ final readonly class ScanLookup
         $label = fn (string $key): string => Translate::text('shell::shell.scan.facts.'.$key);
 
         $facts = match ($check->verdict) {
-            AccessVerdict::Allowed => $check->daysLeft === null
+            AccessVerdict::Allowed => $check->sessionsLeft !== null
+                ? self::sessionFacts($check->sessionsLeft, (int) $check->sessionsTotal, $check->endsOn, $check->sessionsLeft <= self::SOON ? 'warning' : 'neutral')
+                : ($check->daysLeft === null
                 ? []
                 : [
                     new ScanFact($label('days_left'), (string) $check->daysLeft, $check->daysLeft <= self::SOON ? 'warning' : 'neutral'),
                     new ScanFact($label('ends'), self::day($check->endsOn)),
-                ],
+                ]),
+            AccessVerdict::Exhausted => self::sessionFacts(0, (int) $check->sessionsTotal, $check->endsOn, 'danger'),
             AccessVerdict::Paused => [
                 new ScanFact($label('paused_until'), self::day($check->pausedUntil), 'warning'),
                 new ScanFact($label('ends'), self::day($check->endsOn)),
@@ -165,16 +293,25 @@ final readonly class ScanLookup
         return $facts;
     }
 
-    /** @return list<ScanAction> */
-    private function actions(AccessCheck $check, ClientCard $client): array
+    /**
+     * Les gestes sous la fiche. $resume : « Reprendre aujourd'hui et entrer » passe en premier ;
+     * $renewFirst : renouveler est le geste du moment (dernières séances, fin proche).
+     *
+     * @return list<ScanAction>
+     */
+    private function actions(AccessCheck $check, ClientCard $client, bool $resume = false, bool $renewFirst = false): array
     {
         $actions = [];
+        if ($resume) {
+            $actions[] = new ScanAction(Translate::text('shell::shell.scan.entry.resume_enter'), 'play', null, true, call: 'resumeAndEnter');
+        }
         $canSell = Route::has('sales.create') && Gate::allows('sales.sell');
-        if ($canSell && $check->renewOfferCode !== null) {
+        $refused = $check->verdict !== AccessVerdict::Allowed;
+        if ($canSell && $check->renewOfferCode !== null && ($refused || $renewFirst || $check->sessionsLeft === null)) {
             $label = $check->renewPrice === null
                 ? Translate::text('shell::shell.scan.actions.renew_plain')
                 : Translate::text('shell::shell.scan.actions.renew', ['price' => $check->renewPrice->format(app()->getLocale())]);
-            $actions[] = new ScanAction($label, 'refresh-cw', route('sales.create', ['client' => $client->code, 'offre' => $check->renewOfferCode]), true);
+            $actions[] = new ScanAction($label, 'refresh-cw', route('sales.create', ['client' => $client->code, 'offre' => $check->renewOfferCode]), ! $resume);
         }
         if (Route::has('clients.show') && Gate::allows('clients.view')) {
             $actions[] = new ScanAction(Translate::text('shell::shell.scan.actions.open'), 'user', route('clients.show', $client->publicId), $actions === []);

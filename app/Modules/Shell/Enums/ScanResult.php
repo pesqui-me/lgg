@@ -14,4 +14,6 @@ enum ScanResult: string
     case Unknown = 'unknown';
     /** Pré-inscription faite sur le téléphone : à reprendre à l'accueil. */
     case Pending = 'pending';
+    /** L'entrée vient d'être annulée : la séance du carnet est rendue. */
+    case Undone = 'undone';
 }

@@ -17,11 +17,15 @@ use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Models\Entitlement;
+use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Modules\Entitlements\Queries\ClientTimeline;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
 use App\Support\Branches\BranchContext;
+use App\Support\Clients\ClientEntries;
+use App\Support\Clients\EntrySource;
 use Carbon\CarbonImmutable;
+use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -29,10 +33,11 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * Panneau « Abonnements » de la fiche client : la frise (avant, en cours, en pause, déjà payé),
- * le détail de l'abonnement choisi et ses gestes (pause, reprise, commencer aujourd'hui,
- * annulation), les carnets, puis l'historique. Les gestes ne portent que sur les droits de la
- * succursale choisie (scope de succursale).
+ * Panneau « Abonnements » de la fiche client : la frise (avant, en cours, en pause, déjà payé,
+ * venues), le détail de l'abonnement choisi et ses gestes (pause, reprise, commencer aujourd'hui,
+ * annulation), les carnets et leurs séances, puis l'historique. Le bouton « Entrée » note une
+ * venue sans carte, comme un scan. Les gestes ne portent que sur les droits de la succursale
+ * choisie (scope de succursale).
  */
 final class ClientEntitlements extends Component
 {
@@ -60,6 +65,9 @@ final class ClientEntitlements extends Component
     public string $reason = '';
 
     public string $error = '';
+
+    /** L'entrée que le bouton « Entrée » vient de noter, pour l'annuler dans les 15 minutes. */
+    public ?string $lastEntry = null;
 
     public function mount(int $personId, BranchContext $context, Clients $clients): void
     {
@@ -121,6 +129,55 @@ final class ClientEntitlements extends Component
         $this->attempt(fn () => $start->handle($entitlement, $confirm, $this->actorId()));
     }
 
+    /** « Entrée » sans carte : même règle qu'au scan (abonnement d'abord, sinon une séance de carnet). */
+    public function enter(ClientEntries $entries, BranchContext $context): void
+    {
+        abort_unless(Gate::allows('entitlements.enter') && $context->id() !== null, 403);
+        $this->error = '';
+        $this->close();
+        try {
+            $this->lastEntry = $entries->enter($this->personId, (int) $context->id(), EntrySource::Desk, $this->actorId())->id;
+        } catch (DomainException $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+        $this->changed();
+    }
+
+    /**
+     * Annule une entrée : seul dans les 15 minutes ; après, le gérant rend la séance avec un motif
+     * (le formulaire s'ouvre d'abord).
+     */
+    public function undoEntry(string $entryId, ClientEntries $entries): void
+    {
+        $entry = $entries->find($entryId);
+        abort_if($entry === null || $entry->personId !== $this->personId, 404);
+        $late = ! $entry->undoable();
+        abort_unless(Gate::allows($late ? 'entitlements.undo_entry' : 'entitlements.enter'), 403);
+        if ($late && ($this->openAction !== 'undo' || $this->openId !== $entryId)) {
+            $this->openId = $entryId;
+            $this->openAction = 'undo';
+            $this->reason = '';
+            $this->error = '';
+
+            return;
+        }
+        if ($late) {
+            $this->validate(['reason' => ['required', 'string', 'min:3', 'max:300']]);
+        }
+        $this->error = '';
+        try {
+            $entries->undo($entryId, $this->actorId(), $late ? $this->reason : null);
+        } catch (DomainException $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+        $this->close();
+        $this->changed();
+    }
+
     public function close(): void
     {
         $this->openId = null;
@@ -150,17 +207,31 @@ final class ClientEntitlements extends Component
         $this->attempt(fn () => $cancel->handle($entitlement, $this->reason, $this->actorId()));
     }
 
-    public function render(Branches $branches, Offers $offers, BranchContext $context, Settings $settings, ClientTimeline $timeline, StartEntitlementToday $start): View
+    public function render(Branches $branches, Offers $offers, BranchContext $context, Settings $settings, ClientTimeline $timeline, StartEntitlementToday $start, ClientEntries $entries): View
     {
-        $list = Entitlement::query()->withoutGlobalScope('branch')->with('pauses')
+        $list = Entitlement::withSessionsUsed(Entitlement::query()->withoutGlobalScope('branch'))
+            ->with(['pauses', 'entries' => fn ($q) => $q->orderByDesc('entered_at')->orderByDesc('id')])
             ->where('person_id', $this->personId)
             ->orderByDesc('starts_on')->orderByDesc('id')
             ->get();
         $branchId = $this->branchId === '' ? null : (int) $this->branchId;
         $today = app(BranchToday::class);
         $todayFor = fn (int $id): CarbonImmutable => $today->handle($id);
+        $zones = [];
+        $local = function (EntitlementEntry $entry) use ($branches, &$zones): CarbonImmutable {
+            $zones[$entry->branch_id] ??= $branches->timezone($entry->branch_id) ?? (string) config('app.timezone');
+
+            return $entry->entered_at->setTimezone($zones[$entry->branch_id]);
+        };
+        $visits = $list->flatMap(fn (Entitlement $e) => $e->entries)
+            ->filter(fn (EntitlementEntry $entry): bool => ! $entry->isUndone())
+            ->map(fn (EntitlementEntry $entry): CarbonImmutable => CarbonImmutable::parse($local($entry)->toDateString()))
+            ->all();
+        $visits = array_values($visits);
         $locale = app()->getLocale();
-        $frise = $timeline->for($list, $todayFor, $locale);
+        $frise = $timeline->for($list, $todayFor, $locale, $visits);
+        $here = $context->id();
+        $canEnter = $here !== null && Gate::allows('entitlements.enter');
         $chosen = $list->firstWhere('public_id', $this->selected)
             ?? $list->firstWhere('public_id', $frise['current'] ?? '')
             ?? $list->first(fn (Entitlement $e): bool => $e->kind === OfferKind::Pass && $e->cancelled_at === null && $e->statusOn($todayFor($e->branch_id)) !== EntitlementStatus::Expired)
@@ -181,6 +252,15 @@ final class ClientEntitlements extends Component
             'canCancel' => Gate::allows('entitlements.cancel'),
             'pauseMax' => fn (int $id): int => (int) $settings->get('entitlements.pause_max_days', $id),
             'locale' => app()->getLocale(),
+            'canEnter' => $canEnter,
+            'enterable' => $canEnter && $list->contains(fn (Entitlement $e): bool => $e->cancelled_at === null
+                && ($e->branch_id === $here || $e->all_branches)
+                && $e->statusOn($todayFor($e->branch_id)) === EntitlementStatus::Active
+                && (! $e->countsSessions() || (int) $e->sessionsLeft() > 0)),
+            'canUndoLate' => Gate::allows('entitlements.undo_entry'),
+            'last' => $this->lastEntry === null ? null : $entries->find($this->lastEntry),
+            'local' => $local,
+            'zone' => $here === null ? (string) config('app.timezone') : ($branches->timezone($here) ?? (string) config('app.timezone')),
         ]);
     }
 
@@ -211,11 +291,17 @@ final class ClientEntitlements extends Component
         try {
             $action();
             $this->close();
-            // L'en-tête de la fiche (statut, « Puis … ») et le journal se redessinent.
-            $this->dispatch('client-entitlements-changed');
+            $this->changed();
         } catch (EntitlementRefused $e) {
             $this->error = $e->getMessage();
         }
+    }
+
+    private function changed(): void
+    {
+        // L'en-tête de la fiche (statut, « Puis … »), le journal et les entrées du jour se redessinent.
+        $this->dispatch('client-entitlements-changed');
+        $this->dispatch('entry-changed');
     }
 
     private function actorId(): ?int

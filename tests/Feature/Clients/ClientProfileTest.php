@@ -163,11 +163,11 @@ describe('journal', function (): void {
 
         expect(array_column(app(ClientJournalFeed::class)->rows($this->awa, ClientJournalFeed::NOTES, 20), 'kind'))->toBe(['notes'])
             ->and(array_column(app(ClientJournalFeed::class)->rows($this->awa, 'rights', 20), 'kind'))->toBe(['rights', 'rights', 'rights'])
-            ->and(app(ClientJournalFeed::class)->filters())->toBe(['all', 'notes', 'rights', 'sales', 'record']);
+            ->and(app(ClientJournalFeed::class)->filters())->toBe(['all', 'notes', 'rights', 'visits', 'sales', 'record']);
 
         // Le coach ne voit pas les ventes : ni le filtre, ni les lignes.
         $this->actingAs($this->coach);
-        expect(app(ClientJournalFeed::class)->filters())->toBe(['all', 'notes', 'rights', 'record'])
+        expect(app(ClientJournalFeed::class)->filters())->toBe(['all', 'notes', 'rights', 'visits', 'record'])
             ->and(array_column(app(ClientJournalFeed::class)->rows($this->awa, ClientJournalFeed::ALL, 20), 'kind'))->not->toContain('sales');
     });
 

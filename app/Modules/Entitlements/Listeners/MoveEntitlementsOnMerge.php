@@ -6,11 +6,12 @@ namespace App\Modules\Entitlements\Listeners;
 
 use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Entitlements\Models\Entitlement;
+use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Modules\Entitlements\Models\EntitlementEvent;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Les droits d'un doublon fusionné passent sur la fiche gardée.
+ * Les droits d'un doublon fusionné passent sur la fiche gardée, avec ses venues.
  */
 final class MoveEntitlementsOnMerge
 {
@@ -28,6 +29,8 @@ final class MoveEntitlementsOnMerge
                         'created_by' => $event->by,
                     ]);
                 });
+            EntitlementEntry::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
+                ->update(['person_id' => $event->keptId]);
         });
     }
 }

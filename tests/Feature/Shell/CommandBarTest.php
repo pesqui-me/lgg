@@ -160,12 +160,16 @@ describe('statut d\'accès des clients en une ligne', function (): void {
         expect(app(ClientStatuses::class)->for([$sika->id], $this->branchB)[$sika->id]->label)->toBe('actif, 21 jours');
     });
 
-    it('ne compte ni les séances à l\'unité ni les droits annulés', function (): void {
+    it('dit « séance du jour » pour une séance à l\'unité, et ne compte pas les droits annulés', function (): void {
         $noe = commandClient('Noé', '+229 01 97 00 00 07');
         commandRight($noe, '2026-12-10', offer: $this->single->public_id);
         app(CancelEntitlement::class)->handle(commandRight($this->awa, '2026-12-01'), 'Erreur de saisie');
 
-        expect(app(ClientStatuses::class)->for([$noe->id, $this->awa->id], $this->branchA))->toBe([])
+        $statuses = app(ClientStatuses::class)->for([$noe->id, $this->awa->id], $this->branchA);
+
+        expect(array_keys($statuses))->toBe([$noe->id])
+            ->and($statuses[$noe->id]->label)->toBe('séance du jour')
+            ->and($statuses[$noe->id]->tone)->toBe('success')
             ->and(app(ClientStatuses::class)->for([], $this->branchA))->toBe([]);
     });
 });
