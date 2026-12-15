@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Le paiement de la commande est encaissé : on la marque payée et on envoie le reçu.
+ * Le paiement de la commande est encaissé (ou rien n'est dû : découverte offerte) : on la marque
+ * payée et on envoie le reçu.
  * Sans effet si elle l'est déjà. Une commande payée au prix d'une promotion y prend sa place,
  * même si la limite vient d'être atteinte : le client a déjà payé.
  */
@@ -20,7 +21,7 @@ final readonly class MarkOrderPaid
 {
     public function __construct(private Offers $offers) {}
 
-    public function handle(string $orderPublicId, string $paymentPublicId): ?SiteOrder
+    public function handle(string $orderPublicId, ?string $paymentPublicId): ?SiteOrder
     {
         $order = DB::transaction(function () use ($orderPublicId, $paymentPublicId): ?SiteOrder {
             $order = SiteOrder::query()->where('public_id', $orderPublicId)->lockForUpdate()->first();

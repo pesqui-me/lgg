@@ -114,7 +114,7 @@ final class OfferWizard extends Component
             $this->kind = $family->value;
             $this->rows = $this->presets($family);
             $this->allowPause = true;
-            $this->isPublic = $family !== OfferKind::Trial;
+            $this->isPublic = true;
             $this->conventionId = '';
         }
         $this->error = '';

@@ -17,7 +17,7 @@
         </div>
     </div>
 
-    @if ($error !== '')
+    @if ($error !== '' && ! $confirmAnyway)
         <x-ui.alert tone="danger">{{ $error }}</x-ui.alert>
     @endif
 
@@ -71,6 +71,15 @@
                                         <p class="text-sm text-ink-muted">{{ __('site::site.orders.activation.lookalikes') }}</p>
                                     @endif
                                 </fieldset>
+                                @if ($confirmAnyway)
+                                    {{-- Promotion « nouveaux clients » et ancien client : l'accueil voit l'écart et décide. --}}
+                                    <div role="alert" class="grid gap-3 rounded-sm border border-warning bg-warning-soft p-3.5 text-sm">
+                                        <p class="font-semibold">{{ $error }}</p>
+                                        <div class="flex flex-wrap gap-2">
+                                            <x-ui.button type="button" variant="secondary" wire:click="activate(true)" wire:loading.attr="disabled">{{ __('site::site.orders.activation.anyway') }}</x-ui.button>
+                                        </div>
+                                    </div>
+                                @endif
                                 <div class="grid gap-3 sm:grid-cols-[12rem_auto_auto] sm:items-end sm:justify-start">
                                     <x-ui.input name="startsOn" type="date" wire:model="startsOn" :label="__('site::site.orders.activation.starts_on')" />
                                     <x-ui.button type="submit" wire:loading.attr="disabled">{{ __('site::site.orders.activation.confirm') }}</x-ui.button>

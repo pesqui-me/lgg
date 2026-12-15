@@ -18,5 +18,7 @@ final readonly class OrderRequest
         public string $locale,
         /** Code promo donné sur le site (« NOEL26 »). */
         public ?string $promoCode = null,
+        /** Le contact est déjà client : pas de promotion « nouveaux clients ». */
+        public bool $returning = false,
     ) {}
 }

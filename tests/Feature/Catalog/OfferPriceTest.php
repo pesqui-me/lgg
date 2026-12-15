@@ -216,6 +216,9 @@ it('annonce le prix à venir à la caisse et sur le site', function (): void {
     Livewire::actingAs($cashier)->test(SaleDesk::class)
         ->assertSee($next.' dès le 1 janv.');
 
-    $this->get('/clubs/a?lang=fr')->assertOk()->assertSee('Nouveau prix dès le 1 janvier 2027 : '.$next);
-    $this->get('/clubs/b?lang=fr')->assertOk()->assertDontSee('Nouveau prix');
+    // La carte de l'offre l'annonce, sa page le détaille avec le prix à garder.
+    $this->get('/clubs/a?lang=fr')->assertOk()->assertSee('Nouveaux prix dès le 1 janvier 2027');
+    $this->get(route('site.purchase', ['club' => 'a', 'offer' => $one->public_id]).'?lang=fr')->assertOk()
+        ->assertSee('Nouveau prix le 1 janvier 2027 : '.$next.'. Achetez avant pour garder');
+    $this->get('/clubs/b?lang=fr')->assertOk()->assertDontSee('Nouveaux prix');
 });

@@ -9,11 +9,13 @@ use App\Modules\Catalog\Actions\ReleasePromotionUses;
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\OfferSummary;
 use App\Modules\Catalog\Data\PriceQuote;
-use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
+use App\Modules\Catalog\Enums\PromotionAudience;
 use App\Modules\Catalog\Enums\PromotionState;
+use App\Modules\Catalog\Models\Offer;
 use App\Modules\Catalog\Models\OfferPrice;
 use App\Modules\Catalog\Models\OfferPromotion;
+use App\Modules\Catalog\Models\OfferRate;
 use App\Modules\Catalog\Presenters\OfferTerms;
 use App\Modules\Catalog\Presenters\PromotionTerms;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,16 +57,16 @@ final readonly class OfferDirectory implements Offers
         return $offer === null ? null : ($this->best->quotes([$offer], $personId, $locale, BestPrice::DESK, $promoCode)[0] ?? null);
     }
 
-    public function publicQuotes(int $branchId, ?string $locale = null, ?string $promoCode = null): array
+    public function publicQuotes(int $branchId, ?string $locale = null, ?string $promoCode = null, bool $returning = false): array
     {
-        return $this->best->quotes($this->publicForBranch($branchId, $locale), null, $locale, BestPrice::SITE, $promoCode);
+        return $this->best->quotes($this->publicForBranch($branchId, $locale), null, $locale, BestPrice::SITE, $promoCode, $returning);
     }
 
-    public function publicQuote(string $publicId, int $branchId, ?string $locale = null, ?string $promoCode = null): ?PriceQuote
+    public function publicQuote(string $publicId, int $branchId, ?string $locale = null, ?string $promoCode = null, bool $returning = false): ?PriceQuote
     {
         $offer = $this->findPublic($publicId, $branchId, $locale);
 
-        return $offer === null ? null : ($this->best->quotes([$offer], null, $locale, BestPrice::SITE, $promoCode)[0] ?? null);
+        return $offer === null ? null : ($this->best->quotes([$offer], null, $locale, BestPrice::SITE, $promoCode, $returning)[0] ?? null);
     }
 
     public function promoCode(string $code, int $branchId, bool $online, ?string $locale = null): ?string
@@ -97,6 +99,28 @@ final readonly class OfferDirectory implements Offers
     public function releasePromotions(string $reference): void
     {
         app(ReleasePromotionUses::class)->handle($reference);
+    }
+
+    public function isForNewClients(string $promotionPublicId): bool
+    {
+        return OfferPromotion::query()
+            ->where('public_id', $promotionPublicId)
+            ->where('audience', PromotionAudience::NewClients->value)
+            ->exists();
+    }
+
+    public function reservedRates(string $offerPublicId, ?string $locale = null): array
+    {
+        $offer = Offer::query()->where('public_id', $offerPublicId)->with('rates')->first();
+        if ($offer === null || $offer->rates->isEmpty()) {
+            return [];
+        }
+        $conventions = $this->best->conventionNames();
+
+        return array_values(array_unique($offer->rates
+            ->map(fn (OfferRate $rate): string => $this->best->name($rate, $conventions, $locale))
+            ->filter(fn (string $name): bool => $name !== '')
+            ->all()));
     }
 
     public function forBranch(int $branchId, ?string $locale = null): array
@@ -141,8 +165,9 @@ final readonly class OfferDirectory implements Offers
     }
 
     /**
-     * Ce que le site peut vendre : ni la découverte (vendue au comptoir, où l'on vérifie qu'elle est
-     * la première), ni une offre réservée à une convention, ni une offre « comptoir seulement ».
+     * Ce que le site peut vendre : ni une offre réservée à une convention, ni une offre « comptoir
+     * seulement ». La découverte s'y vend : la commande vérifie qu'elle est la première, puis
+     * l'accueil à l'activation.
      *
      * @param  Builder<OfferPrice>  $query
      * @return Builder<OfferPrice>
@@ -151,8 +176,7 @@ final readonly class OfferDirectory implements Offers
     {
         return $query->whereHas('offer', fn (Builder $q) => $q
             ->where('is_public', true)
-            ->whereNull('convention_id')
-            ->where('kind', '!=', OfferKind::Trial->value));
+            ->whereNull('convention_id'));
     }
 
     /**

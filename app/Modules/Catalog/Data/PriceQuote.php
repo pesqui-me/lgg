@@ -22,6 +22,8 @@ final readonly class PriceQuote
      * @param  list<string>  $blocked  tarifs plus bas refusés faute de pièce à jour, avec la raison
      * @param  string|null  $promotion  identifiant public de la promotion appliquée
      * @param  string|null  $until  dernier jour de la promotion appliquée (AAAA-MM-JJ)
+     * @param  bool  $newClientsOnly  la promotion appliquée est réservée aux nouveaux clients : sur le site,
+     *                                sans fiche, elle se vérifie à la commande puis à l'accueil
      */
     public function __construct(
         public OfferSummary $offer,
@@ -32,6 +34,7 @@ final readonly class PriceQuote
         public array $blocked = [],
         public ?string $promotion = null,
         public ?string $until = null,
+        public bool $newClientsOnly = false,
     ) {}
 
     public static function public(OfferSummary $offer): self

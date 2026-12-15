@@ -8,7 +8,6 @@ use App\Modules\Catalog\Data\OfferHistoryData;
 use App\Modules\Catalog\Data\PromotionInput;
 use App\Modules\Catalog\Enums\OfferEventKind;
 use App\Modules\Catalog\Enums\OfferKind;
-use App\Modules\Catalog\Enums\PromotionAudience;
 use App\Modules\Catalog\Enums\PromotionDiscount;
 use App\Modules\Catalog\Enums\PromotionState;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
@@ -62,10 +61,11 @@ final readonly class SavePromotion
         if ($branchIds === []) {
             throw InvalidOffer::because('promo_branches_required', 'branches');
         }
-        // Les nouveaux clients se vérifient sur la fiche, au comptoir : en ligne, la personne n'en a pas encore.
-        $onSite = $input->onSite && $input->audience !== PromotionAudience::NewClients;
+        // « Nouveaux clients » : au comptoir, la fiche le dit ; en ligne, la commande compare le téléphone
+        // et l'e-mail aux clients connus, puis l'activation vérifie la fiche retenue.
+        $onSite = $input->onSite;
         if (! $input->atDesk && ! $onSite) {
-            throw InvalidOffer::because($input->onSite ? 'promo_new_online' : 'promo_channels_required', 'channels');
+            throw InvalidOffer::because('promo_channels_required', 'channels');
         }
 
         [$percent, $amount] = $this->discount($input, $durations, $branchIds);

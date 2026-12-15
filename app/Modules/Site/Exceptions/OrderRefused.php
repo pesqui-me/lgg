@@ -9,8 +9,17 @@ use DomainException;
 
 final class OrderRefused extends DomainException
 {
-    public static function because(string $reason): self
+    /** La raison, pour que l'écran réagisse (retirer le code, proposer « Activer quand même »). */
+    public string $reason = '';
+
+    /**
+     * @param  array<string, string|int>  $replace
+     */
+    public static function because(string $reason, array $replace = []): self
     {
-        return new self(Translate::text('site::site.errors.'.$reason));
+        $refused = new self(Translate::text('site::site.errors.'.$reason, $replace));
+        $refused->reason = $reason;
+
+        return $refused;
     }
 }

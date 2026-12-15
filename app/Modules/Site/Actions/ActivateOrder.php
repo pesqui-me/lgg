@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Site\Actions;
 
+use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Entitlements\Contracts\Entitlements;
@@ -11,6 +12,8 @@ use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementSource;
 use App\Modules\Site\Exceptions\OrderRefused;
 use App\Modules\Site\Models\SiteOrder;
+use App\Support\Money\Money;
+use App\Support\Offers\OfferHolders;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -23,14 +26,16 @@ final readonly class ActivateOrder
     public function __construct(
         private Clients $clients,
         private Entitlements $entitlements,
+        private Offers $offers,
     ) {}
 
     /**
      * @param  string|null  $clientRef  code ou identifiant public d'une fiche existante ; null = créer la fiche
+     * @param  bool  $grantAnyway  l'accueil accorde quand même une promotion « nouveaux clients » à un ancien client
      *
      * @throws OrderRefused
      */
-    public function handle(SiteOrder $order, ?string $clientRef, CarbonImmutable $startsOn, ?int $by = null): SiteOrder
+    public function handle(SiteOrder $order, ?string $clientRef, CarbonImmutable $startsOn, ?int $by = null, bool $grantAnyway = false): SiteOrder
     {
         if (! $order->isPaid()) {
             throw OrderRefused::because('not_paid');
@@ -39,10 +44,13 @@ final readonly class ActivateOrder
             throw OrderRefused::because('already_activated');
         }
 
-        return DB::transaction(function () use ($order, $clientRef, $startsOn, $by): SiteOrder {
+        return DB::transaction(function () use ($order, $clientRef, $startsOn, $by, $grantAnyway): SiteOrder {
             $client = $clientRef !== null ? $this->clients->find($clientRef) : $this->clients->register($this->fromOrder($order), $by);
             if ($client === null) {
                 throw OrderRefused::because('unknown_client');
+            }
+            if ($clientRef !== null && ! $grantAnyway) {
+                $this->checkNewClientPromotion($order, $client->id);
             }
 
             $entitlementId = $this->entitlements->grant(new GrantInput(
@@ -63,6 +71,29 @@ final readonly class ActivateOrder
 
             return $order;
         });
+    }
+
+    /**
+     * Une promotion « nouveaux clients » prise en ligne par quelqu'un qui a déjà eu un abonnement ou
+     * un carnet : l'accueil le voit, avec l'écart, et décide (encaisser l'écart, ou accorder).
+     *
+     * @throws OrderRefused
+     */
+    private function checkNewClientPromotion(SiteOrder $order, int $personId): void
+    {
+        $rule = (string) $order->price_rule;
+        if (! str_starts_with($rule, 'promo:') || ! app()->bound(OfferHolders::class)) {
+            return;
+        }
+        if (! $this->offers->isForNewClients(substr($rule, strlen('promo:')))) {
+            return;
+        }
+        if (app(OfferHolders::class)->standing($personId, CarbonImmutable::now()->toDateString())->isNew) {
+            return;
+        }
+        $gap = Money::of(max(0, (int) $order->list_price_minor - $order->amount->amountMinor), $order->amount->currency->code);
+
+        throw OrderRefused::because('promo_former_client', ['label' => (string) $order->price_label, 'gap' => $gap->format(app()->getLocale())]);
     }
 
     /** Le nom saisi sur le site est en un seul champ : premier mot = prénom, le reste = nom. */

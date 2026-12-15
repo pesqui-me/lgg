@@ -41,9 +41,10 @@ final readonly class BestPrice
      * @param  list<OfferSummary>  $offers  durées en vente ici, au prix public du jour
      * @param  int|null  $personId  null = un client qui ne fait valoir ni convention ni pièce
      * @param  string|null  $code  code promo donné par le client
+     * @param  bool  $returning  sur le site : ce contact est déjà client, pas de promotion « nouveaux clients »
      * @return list<PriceQuote> les durées que ce client peut acheter, chacune à son meilleur prix
      */
-    public function quotes(array $offers, ?int $personId, ?string $locale = null, string $channel = self::DESK, ?string $code = null): array
+    public function quotes(array $offers, ?int $personId, ?string $locale = null, string $channel = self::DESK, ?string $code = null, bool $returning = false): array
     {
         if ($offers === []) {
             return [];
@@ -51,7 +52,7 @@ final readonly class BestPrice
         $eligibility = $personId !== null && app()->bound(ClientEligibility::class)
             ? app(ClientEligibility::class)->of($personId)
             : new Eligibility;
-        $context = new PromotionContext($personId, $channel, self::normalizeCode($code), $this->today->days());
+        $context = new PromotionContext($personId, $channel, self::normalizeCode($code), $this->today->days(), $returning ? false : null);
 
         $durations = OfferDuration::query()
             ->whereIn('public_id', array_map(fn (OfferSummary $o): string => $o->publicId, $offers))
@@ -81,7 +82,7 @@ final readonly class BestPrice
     private function best(OfferSummary $summary, OfferDuration $duration, Eligibility $eligibility, Collection $promotions, PromotionContext $context, ?string $locale): PriceQuote
     {
         $currency = $summary->price->currency->code;
-        /** @var list<array{rule: string, label: string, price: Money, promotion?: string, until?: string}> $allowed */
+        /** @var list<array{rule: string, label: string, price: Money, promotion?: string, until?: string, newOnly?: bool}> $allowed */
         $allowed = [];
         /** @var list<array{label: string, price: Money, why: string, max: int|null}> $missed */
         $missed = [];
@@ -129,18 +130,20 @@ final readonly class BestPrice
 
                 continue;
             }
-            if ($promotion->audience === PromotionAudience::NewClients) {
-                // Sur le site, la personne n'a pas encore de fiche : la promotion se donne au comptoir.
-                if ($context->personId === null) {
+            $newOnly = $promotion->audience === PromotionAudience::NewClients;
+            if ($newOnly) {
+                // Sans fiche, au comptoir, on ne sait pas : on choisit d'abord le client. Sur le site,
+                // la personne se dit nouvelle : la commande le vérifie, puis l'accueil à l'activation.
+                if ($context->personId === null && $context->channel !== self::SITE) {
                     continue;
                 }
-                if (! $context->isNewClient()) {
+                if (($context->personId !== null || $context->known !== null) && ! $context->isNewClient()) {
                     $missed[] = ['label' => $label, 'price' => $new, 'why' => 'new', 'max' => null];
 
                     continue;
                 }
             }
-            $allowed[] = ['rule' => 'promo:'.$promotion->public_id, 'label' => $label, 'price' => $new, 'promotion' => $promotion->public_id, 'until' => $promotion->ends_on->toDateString()];
+            $allowed[] = ['rule' => 'promo:'.$promotion->public_id, 'label' => $label, 'price' => $new, 'promotion' => $promotion->public_id, 'until' => $promotion->ends_on->toDateString(), 'newOnly' => $newOnly];
         }
 
         $winner = null;
@@ -178,7 +181,7 @@ final readonly class BestPrice
         }
         $won = $allowed[$winner];
 
-        return new PriceQuote($summary, $price, $won['rule'], $won['label'], $declined, $blocked, $won['promotion'] ?? null, $won['until'] ?? null);
+        return new PriceQuote($summary, $price, $won['rule'], $won['label'], $declined, $blocked, $won['promotion'] ?? null, $won['until'] ?? null, $won['newOnly'] ?? false);
     }
 
     /**

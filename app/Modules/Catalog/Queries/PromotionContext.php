@@ -22,10 +22,15 @@ final class PromotionContext
         public readonly string $channel,
         public readonly ?string $code,
         public readonly array $days,
+        /** Sur le site, sans fiche : null = la personne se dit nouvelle ; false = on sait qu'elle ne l'est pas. */
+        public readonly ?bool $known = null,
     ) {}
 
     public function isNewClient(): bool
     {
+        if ($this->known !== null) {
+            return $this->known;
+        }
         if ($this->personId === null) {
             return false;
         }

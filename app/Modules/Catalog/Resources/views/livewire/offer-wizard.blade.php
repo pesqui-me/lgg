@@ -301,7 +301,8 @@
                                 <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-success-soft text-success"><x-ui.icon name="sparkles" :size="15" /></span>
                                 <p><span class="block text-[15px] font-bold">{{ $w('trial_rule') }}</span><span class="block text-[13px] text-ink-muted">{{ $w('trial_rule_hint') }}</span></p>
                             </div>
-                        @elseif ($conventionId !== '')
+                        @endif
+                        @if ($conventionId !== '')
                             <div class="flex items-start gap-3.5 p-4">
                                 <span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink-muted"><x-ui.icon name="globe" :size="15" /></span>
                                 <p><span class="block text-[15px] font-bold">{{ $w('site_reserved') }}</span><span class="block text-[13px] text-ink-muted">{{ $w('site_reserved_hint') }}</span></p>
@@ -383,7 +384,7 @@
                             @endforelse
                         </div>
                     </div>
-                    @if ($isPublic && $kind !== 'trial' && $conventionId === '')
+                    @if ($isPublic && $conventionId === '')
                         <p class="mt-1 text-[12px] font-bold uppercase tracking-[.06em] text-ink-muted">{{ $w('preview_site') }}</p>
                         <div class="rounded-md bg-[#141413] p-5 text-white">
                             <p class="text-[12px] font-bold uppercase tracking-[.08em] text-brand">{{ $kindEnum ? \App\Modules\Catalog\Presenters\OfferTerms::kind($kindEnum) : '' }}</p>

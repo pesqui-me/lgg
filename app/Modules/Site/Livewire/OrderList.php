@@ -43,6 +43,9 @@ final class OrderList extends Component
 
     public string $startsOn = '';
 
+    /** La promotion « nouveaux clients » ne colle pas à cette fiche : l'accueil peut l'accorder quand même. */
+    public bool $confirmAnyway = false;
+
     public function mount(): void
     {
         abort_unless(Gate::allows('site.view_orders'), 403);
@@ -75,6 +78,7 @@ final class OrderList extends Component
             return;
         }
         $this->activating = $order->public_id;
+        $this->confirmAnyway = false;
         $match = $clients->lookalikes($order->customer_phone, $order->customer_email)[0] ?? null;
         $this->clientChoice = $match !== null ? $match->publicId : 'new';
         $tz = $branches->timezone($order->branch_id) ?? (string) config('app.timezone');
@@ -86,7 +90,13 @@ final class OrderList extends Component
         $this->activating = null;
     }
 
-    public function activate(ActivateOrder $activate): void
+    public function updatedClientChoice(): void
+    {
+        $this->confirmAnyway = false;
+        $this->error = '';
+    }
+
+    public function activate(ActivateOrder $activate, bool $anyway = false): void
     {
         abort_unless(Gate::allows('site.view_orders'), 403);
         $this->error = '';
@@ -98,9 +108,13 @@ final class OrderList extends Component
 
         try {
             $id = auth()->id();
-            $activate->handle($order, $this->clientChoice === 'new' ? null : $this->clientChoice, CarbonImmutable::parse($this->startsOn), is_int($id) ? $id : null);
+            $activate->handle($order, $this->clientChoice === 'new' ? null : $this->clientChoice, CarbonImmutable::parse($this->startsOn), is_int($id) ? $id : null, $anyway && $this->confirmAnyway);
             $this->activating = null;
-        } catch (OrderRefused|EntitlementRefused|ClientRefused $e) {
+            $this->confirmAnyway = false;
+        } catch (OrderRefused $e) {
+            $this->error = $e->getMessage();
+            $this->confirmAnyway = $e->reason === 'promo_former_client';
+        } catch (EntitlementRefused|ClientRefused $e) {
             $this->error = $e->getMessage();
         }
     }

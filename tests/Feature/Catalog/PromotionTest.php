@@ -162,7 +162,6 @@ describe('enregistrer une promotion', function (): void {
             [['durations' => []], 'Choisissez au moins un prix.'],
             [['branchIds' => []], 'Choisissez au moins une succursale.'],
             [['atDesk' => false, 'onSite' => false], 'Choisissez au comptoir, sur le site, ou les deux.'],
-            [['audience' => PromotionAudience::NewClients, 'atDesk' => false], 'se donne au comptoir'],
             [['value' => '0'], 'de 1 à 99 %'],
             [['value' => '100'], 'rend l\'offre gratuite'],
             [['discount' => PromotionDiscount::Amount, 'value' => 'cinq'], 'Indiquez le montant de la remise.'],
@@ -306,13 +305,16 @@ describe('le meilleur prix', function (): void {
             ->and($offers->publicQuotes($this->branchA, 'fr')[0]->price->amountMinor)->toBe(12000);
     });
 
-    it('réserve une promotion « nouveaux clients » au comptoir, à qui n\'a encore rien acheté', function (): void {
+    it('réserve une promotion « nouveaux clients » à qui n\'a encore rien acheté, au comptoir et en ligne', function (): void {
         $promo = promoSave($this, ['audience' => PromotionAudience::NewClients]);
 
-        expect($promo->on_site)->toBeFalse()
+        expect($promo->on_site)->toBeTrue()
             ->and(promoQuote($this, 1, $this->gildas->id)?->price->amountMinor)->toBe(12000)
-            // En ligne, la personne n'a pas de fiche : prix public.
-            ->and(app(Offers::class)->publicQuote(promoDuration($this, 1), $this->branchA, 'fr')?->price->amountMinor)->toBe(15000);
+            // En ligne, la personne est inconnue tant qu'elle n'a pas commandé : la promotion s'affiche,
+            // la commande vérifie ensuite son téléphone et son e-mail.
+            ->and(app(Offers::class)->publicQuote(promoDuration($this, 1), $this->branchA, 'fr')?->newClientsOnly)->toBeTrue()
+            ->and(app(Offers::class)->publicQuote(promoDuration($this, 1), $this->branchA, 'fr')?->price->amountMinor)->toBe(12000)
+            ->and(app(Offers::class)->publicQuote(promoDuration($this, 1), $this->branchA, 'fr', returning: true)?->price->amountMinor)->toBe(15000);
 
         // Gildas achète son 3 mois : il n'est plus un nouveau client, et l'accueil sait pourquoi.
         promoSell($this, $this->gildas, 3, 40500);

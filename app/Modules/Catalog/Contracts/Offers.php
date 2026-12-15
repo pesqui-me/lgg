@@ -56,14 +56,16 @@ interface Offers
 
     /**
      * Les durées en vente sur le site, au prix en ligne : prix public ou promotion en cours pour
-     * tout le monde (un code promo donné en ouvre une de plus).
+     * tout le monde (un code promo donné en ouvre une de plus). Une promotion « nouveaux clients »
+     * s'y affiche (vérifiée à la commande puis à l'accueil), sauf pour un contact déjà client
+     * ($returning).
      *
      * @return list<PriceQuote>
      */
-    public function publicQuotes(int $branchId, ?string $locale = null, ?string $promoCode = null): array;
+    public function publicQuotes(int $branchId, ?string $locale = null, ?string $promoCode = null, bool $returning = false): array;
 
     /** Le prix en ligne de cette durée, ou null si elle n'est pas en vente sur le site ici. */
-    public function publicQuote(string $publicId, int $branchId, ?string $locale = null, ?string $promoCode = null): ?PriceQuote;
+    public function publicQuote(string $publicId, int $branchId, ?string $locale = null, ?string $promoCode = null, bool $returning = false): ?PriceQuote;
 
     /**
      * La promotion de ce code, si elle s'applique aujourd'hui dans la succursale (au comptoir ou
@@ -84,4 +86,15 @@ interface Offers
 
     /** Une vente remboursée rend ses places de promotion. */
     public function releasePromotions(string $reference): void;
+
+    /** La promotion est réservée aux nouveaux clients (vérifié à l'activation d'une commande en ligne). */
+    public function isForNewClients(string $promotionPublicId): bool;
+
+    /**
+     * Les tarifs réservés d'une offre, par leur nom (« Ministère de la Justice », « Étudiants ») : le
+     * site les annonce, ils s'appliquent à l'accueil sur justificatif.
+     *
+     * @return list<string>
+     */
+    public function reservedRates(string $offerPublicId, ?string $locale = null): array;
 }
