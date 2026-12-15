@@ -47,7 +47,8 @@ final readonly class EntitlementJournal implements JournalSource
                 $offer = (string) $event->getAttribute('offer_name');
                 $t = fn (string $key, array $replace = []): string => Translate::text('entitlements::entitlements.journal.'.$key, $replace + ['offer' => $offer]);
                 [$icon, $text] = match ($event->type) {
-                    'granted' => ['calendar-clock', $t('granted', ['date' => $day($data['starts_on'] ?? null)])],
+                    // Repris de l'ancien logiciel (fichier importé par la direction) : dit tel quel.
+                    'granted' => ['calendar-clock', $t(($data['source'] ?? null) === 'import' ? 'imported' : 'granted', ['date' => $day($data['starts_on'] ?? null)])],
                     'paused' => ['pause', trans_choice('entitlements::entitlements.journal.paused', (int) ($data['days'] ?? 0), ['count' => (int) ($data['days'] ?? 0), 'from' => $day($data['from'] ?? null), 'to' => $day($data['to'] ?? null), 'offer' => $offer])],
                     'resumed' => ['refresh-cw', $t('resumed')],
                     // Décalé par la pause ou la reprise de l'abonnement qu'il suit.

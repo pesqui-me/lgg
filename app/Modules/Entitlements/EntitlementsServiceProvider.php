@@ -32,6 +32,7 @@ use App\Modules\Entitlements\Livewire\ClientEntitlements;
 use App\Modules\Entitlements\Livewire\ClientGiftRequests;
 use App\Modules\Entitlements\Livewire\ClientPauseRequests;
 use App\Modules\Entitlements\Livewire\ClientTransfer;
+use App\Modules\Entitlements\Livewire\EntitlementImportPage;
 use App\Modules\Entitlements\Livewire\EntitlementRulesSettings;
 use App\Modules\Entitlements\Livewire\HomeEntries;
 use App\Modules\Entitlements\Livewire\HomeRenewals;
@@ -198,6 +199,9 @@ final class EntitlementsServiceProvider extends ServiceProvider
 
         Livewire::addComponent(name: 'entitlements.rules', class: EntitlementRulesSettings::class);
         Livewire::addComponent(name: 'entitlements.closures', class: BranchClosures::class);
+        // Reprendre les abonnements de l'ancien logiciel (Réglages, direction seule).
+        Livewire::addComponent(name: 'entitlements.import', class: EntitlementImportPage::class);
+        $navigation->add(new NavItem('entitlements-import', 'entitlements::entitlements.import.nav', 'settings.entitlements-import', 'file-spreadsheet', ['entitlements.import'], NavSection::Settings, 29, description: 'entitlements::entitlements.import.nav_description'));
         $navigation->add(new NavItem('entitlements-rules', 'entitlements::entitlements.rules.nav', 'settings.entitlements', 'calendar-clock', ['entitlements.manage_rules'], NavSection::Settings, 28, description: 'entitlements::entitlements.rules.nav_description'));
 
         // Règles des abonnements, par succursale (Réglages › Abonnements, direction seule).
