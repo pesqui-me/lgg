@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Entitlements\Journal;
 
+use App\Modules\Entitlements\Enums\ReminderStatus;
 use App\Modules\Entitlements\Models\EntitlementEvent;
+use App\Modules\Entitlements\Models\EntitlementReminder;
 use App\Modules\Entitlements\Models\RenewalResponse;
 use App\Support\Clients\JournalEntry;
 use App\Support\Clients\JournalSource;
@@ -69,7 +71,28 @@ final readonly class EntitlementJournal implements JournalSource
             ))
             ->all();
 
-        $all = [...$events, ...array_values($answers)];
+        // Les rappels automatiques : partis, ou pas d'e-mail pour les recevoir.
+        $reminders = EntitlementReminder::query()->withoutGlobalScope('branch')
+            ->with('entitlement')
+            ->where('person_id', $personId)
+            ->whereIn('status', [ReminderStatus::Sent->value, ReminderStatus::NoEmail->value])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (EntitlementReminder $r): JournalEntry => new JournalEntry(
+                $r->sent_at ?? $r->created_at,
+                'rights',
+                'mail',
+                Translate::text('entitlements::entitlements.journal.'.($r->status === ReminderStatus::Sent ? 'reminder_sent' : 'reminder_no_email'), [
+                    'offer' => $r->entitlement->offer_name,
+                    'moment' => Translate::text('entitlements::entitlements.reminders.moments.'.$r->kind->value),
+                ]),
+                null,
+            ))
+            ->all();
+
+        $all = [...$events, ...array_values($answers), ...array_values($reminders)];
         usort($all, fn (JournalEntry $a, JournalEntry $b): int => $b->at <=> $a->at);
 
         return array_slice($all, 0, $limit);

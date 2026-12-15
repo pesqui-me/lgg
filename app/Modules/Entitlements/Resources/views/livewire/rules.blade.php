@@ -1,4 +1,4 @@
-{{-- Réglages › Abonnements (direction) : règles de pause, de renouvellement en ligne et de prévente, par succursale. Chaque
+{{-- Réglages › Abonnements (direction) : règles de pause, de renouvellement en ligne, de prévente, et qui est prévenu, par succursale. Chaque
      changement s'enregistre aussitôt. À droite, ce que l'accueil verra dans « Mettre en pause ». --}}
 @php
     $t = fn (string $key, array $replace = []): string => __('entitlements::entitlements.rules.'.$key, $replace);
@@ -6,6 +6,9 @@
     $knob = 'pointer-events-none inline-block size-5 translate-x-1 rounded-full bg-white shadow-sm transition-transform group-aria-checked:translate-x-6';
     $section = 'grid grid-cols-1 content-start gap-4 rounded-md border border-line bg-surface p-4 sm:p-5';
     $row = 'flex items-start gap-3.5 border-t border-line pt-4';
+    $g = fn (string $key, array $replace = []): string => __('entitlements::entitlements.reminders.grid.'.$key, $replace);
+    // Téléphone : le moment sur toute la largeur, les quatre cases dessous avec leur nom ; plus large : un tableau.
+    $cols = 'grid grid-cols-4 gap-x-1 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_repeat(4,4.75rem)] sm:gap-y-0';
 @endphp
 <div class="grid grid-cols-1 gap-6">
     <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -152,5 +155,87 @@
                 <p class="border-t border-line pt-3 text-[13px] text-ink-muted">{{ $t('preview_hint') }}</p>
             </aside>
         </div>
+
+        {{-- Qui est prévenu, et quand : le client par e-mail, l'équipe dans NOGYM. Une case = un clic. --}}
+        <section aria-labelledby="rules-who" class="{{ $section }}" x-data="{ sel: @js($grid[0]['row'] ?? '') }">
+            <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div class="grid max-w-[70ch] gap-1">
+                    <h2 id="rules-who" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="bell-ring" :size="18" />{{ $g('title') }}</h2>
+                    <p class="text-[14px] text-ink-muted">{{ $g('intro') }}</p>
+                </div>
+                @if ($canAllRules)
+                    <a href="{{ route('notifications.rules') }}" wire:navigate class="ng-press inline-flex min-h-9 items-center gap-1.5 rounded-sm px-2 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken">
+                        {{ $g('all_rules') }}<x-ui.icon name="arrow-right" :size="15" />
+                    </a>
+                @endif
+            </div>
+            <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                <div role="table" aria-labelledby="rules-who" class="grid min-w-0">
+                    <div role="row" class="{{ $cols }} hidden items-end border-b border-line pb-2 text-[12px] font-bold uppercase tracking-[.04em] text-ink-muted sm:grid">
+                        <span role="columnheader" class="px-2">{{ $g('when') }}</span>
+                        @foreach (\App\Modules\Entitlements\Queries\ReminderGrid::WHO as $who)
+                            <span role="columnheader" class="text-center">{{ $g('who.'.$who) }}</span>
+                        @endforeach
+                    </div>
+                    @foreach ($grid as $line)
+                        <div role="row" wire:key="who-{{ $line['row'] }}" class="{{ $cols }} items-center rounded-sm border-b border-line py-2 sm:py-1.5"
+                             :class="sel === @js($line['row']) ? 'bg-brand-soft/50' : ''">
+                            <button type="button" role="rowheader" x-on:click="sel = @js($line['row'])" :aria-current="(sel === @js($line['row'])).toString()"
+                                    class="col-span-4 min-h-11 rounded-sm px-2 py-1 text-left hover:bg-surface-sunken sm:col-span-1">
+                                <span class="block text-[15px] font-bold leading-snug">{{ $g('rows.'.$line['row'].'.label') }}</span>
+                                <span class="block text-[13px] text-ink-muted">{{ $g('rows.'.$line['row'].'.hint') }}</span>
+                            </button>
+                            @foreach ($line['state'] as $who => $on)
+                                <span role="cell" class="flex flex-col items-center gap-0.5">
+                                    @if ($on === null)
+                                        <span class="inline-flex size-10 items-center justify-center text-ink-muted" title="{{ $g('no_client_short') }}">—<span class="sr-only">{{ $g('no_client_short') }}</span></span>
+                                    @else
+                                        <button type="button" wire:click="notify(@js($line['row']), @js($who))" x-on:click="sel = @js($line['row'])"
+                                                aria-pressed="{{ $on ? 'true' : 'false' }}"
+                                                aria-label="{{ $g('who.'.$who) }} : {{ $g('rows.'.$line['row'].'.label') }}"
+                                                title="{{ $on ? $g('cell_on') : $g('cell_off') }}"
+                                                wire:loading.attr="disabled" wire:target="notify" @disabled($who !== 'client' && ! $canTeam)
+                                                @class([
+                                                    'ng-press inline-flex size-10 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed',
+                                                    'bg-ink text-ink-inverse hover:bg-[#3a3a37]' => $on,
+                                                    'border-[1.5px] border-dashed border-line-control text-ink-muted/0 hover:border-ink-muted hover:text-ink-muted' => ! $on,
+                                                ])>
+                                            <x-ui.icon :name="$who === 'client' ? 'mail' : 'check'" :size="16" :stroke="2" />
+                                        </button>
+                                    @endif
+                                    <span class="text-[11px] font-semibold text-ink-muted sm:hidden" aria-hidden="true">{{ $g('who.'.$who) }}</span>
+                                </span>
+                            @endforeach
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="grid content-start gap-3 rounded-md border border-dashed border-line-control bg-surface-sunken/50 p-4 xl:sticky xl:top-4">
+                    @foreach ($grid as $line)
+                        <div wire:key="who-preview-{{ $line['row'] }}" x-show="sel === @js($line['row'])" @if (! $loop->first) x-cloak @endif class="grid gap-3">
+                            <h3 class="text-[12px] font-bold uppercase tracking-[.06em] text-ink-muted">{{ $g('preview_title') }} · {{ $g('rows.'.$line['row'].'.label') }}</h3>
+                            @if ($line['preview'] !== null && $line['state']['client'] === true)
+                                @php($mail = $line['preview'])
+                                <div class="grid gap-2 rounded-sm border border-line bg-surface p-3.5 text-[14px]">
+                                    <p class="flex items-start gap-2 font-extrabold"><x-ui.icon name="mail" :size="16" class="mt-0.5 shrink-0" />{{ $mail->subject }}</p>
+                                    <p>{{ $mail->greeting }}</p>
+                                    @foreach ($mail->lines as $text)
+                                        <p>{{ $text }}</p>
+                                    @endforeach
+                                    @if ($mail->button !== null)
+                                        <span class="inline-flex w-fit items-center rounded-sm bg-ink px-3 py-1.5 text-[13px] font-bold text-ink-inverse">{{ $mail->button }}</span>
+                                    @endif
+                                    <p class="text-ink-muted">{{ $mail->sign }} {{ $mail->club }}</p>
+                                </div>
+                            @else
+                                <p class="text-[14px] text-ink-muted">{{ $line['preview'] === null ? $g('no_client') : $g('client_off') }}</p>
+                            @endif
+                            <p class="text-[13px]"><span class="font-bold">{{ $g('good_to_know') }}</span> {{ $g('rows.'.$line['row'].'.note') }}</p>
+                        </div>
+                    @endforeach
+                    <p class="border-t border-line pt-3 text-[13px] text-ink-muted">{{ $g('footer') }}</p>
+                </div>
+            </div>
+        </section>
     @endif
 </div>

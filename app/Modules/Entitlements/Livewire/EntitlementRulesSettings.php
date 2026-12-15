@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Entitlements\Livewire;
 
 use App\Modules\Entitlements\Actions\CopyEntitlementRules;
+use App\Modules\Entitlements\Actions\SwitchReminder;
 use App\Modules\Entitlements\Actions\UpdateEntitlementRules;
 use App\Modules\Entitlements\Data\PauseRules;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Queries\BranchRules;
+use App\Modules\Entitlements\Queries\ReminderGrid;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Data\BranchCard;
 use App\Support\Branches\BranchContext;
@@ -29,6 +31,9 @@ use Livewire\Component;
 final class EntitlementRulesSettings extends Component
 {
     private const string ABILITY = 'entitlements.manage_rules';
+
+    /** Les colonnes de l'équipe changent des règles de notification. */
+    private const string TEAM_ABILITY = 'notifications.manage_branch_rules';
 
     public ?int $branchId = null;
 
@@ -87,6 +92,31 @@ final class EntitlementRulesSettings extends Component
         $this->save($branch, $next, $rules->presaleDays($branch->id), $update);
     }
 
+    /**
+     * Une case de « Qui est prévenu, et quand » : le client (e-mail) ou un rôle de l'équipe.
+     */
+    public function notify(string $row, string $who, ReminderGrid $grid, SwitchReminder $switch, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        abort_unless(in_array($row, ReminderGrid::rows(), true) && in_array($who, ReminderGrid::WHO, true), 404);
+        abort_unless($who === 'client' || Gate::allows(self::TEAM_ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $now = $grid->state($row, $branch->id)[$who] ?? null;
+        abort_if($now === null, 404);
+
+        $this->reset('notice', 'error');
+        try {
+            $switch->handle($branch->id, $row, $who, ! $now, $this->actorId());
+        } catch (EntitlementRefused $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+        $this->notice = Translate::text('entitlements::entitlements.reminders.grid.'.($now ? 'off_' : 'on_').($who === 'client' ? 'client' : 'team'), [
+            'who' => Translate::text('entitlements::entitlements.reminders.grid.who.'.$who),
+        ]);
+    }
+
     public function copy(CopyEntitlementRules $copy, Branches $branches, BranchContext $context): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
@@ -109,11 +139,12 @@ final class EntitlementRulesSettings extends Component
         ]);
     }
 
-    public function render(BranchRules $rules, Branches $branches, BranchContext $context): View
+    public function render(BranchRules $rules, Branches $branches, BranchContext $context, ReminderGrid $grid): View
     {
         $list = $this->branches($branches, $context);
         $branch = collect($list)->firstWhere('id', $this->branchId) ?? ($list[0] ?? null);
         $pause = $branch instanceof BranchCard ? $rules->pause($branch->id) : null;
+        $paymentsOn = $branch instanceof BranchCard && app()->bound(OnlineRenewals::class) && app(OnlineRenewals::class)->available($branch->id);
 
         return view('entitlements::livewire.rules', [
             'branches' => $list,
@@ -122,7 +153,13 @@ final class EntitlementRulesSettings extends Component
             'presale' => $branch instanceof BranchCard ? $rules->presaleDays($branch->id) : null,
             'renewOnline' => $branch instanceof BranchCard && $rules->renewOnline($branch->id),
             // Sans paiement en ligne actif, le bouton « Renouveler » ne s'affiche pas : on le dit.
-            'paymentsOn' => $branch instanceof BranchCard && app()->bound(OnlineRenewals::class) && app(OnlineRenewals::class)->available($branch->id),
+            'paymentsOn' => $paymentsOn,
+            // Qui est prévenu, et quand : aperçu des e-mails avec le lien de renouvellement s'il existe.
+            'grid' => $branch instanceof BranchCard
+                ? $grid->for($branch->id, $branch->name, app()->getLocale(), $paymentsOn && $rules->renewOnline($branch->id))
+                : [],
+            'canTeam' => Gate::allows(self::TEAM_ABILITY),
+            'canAllRules' => Gate::allows('notifications.manage_rules') || Gate::allows(self::TEAM_ABILITY),
             'others' => $branch instanceof BranchCard ? $this->others($branch, $branches) : [],
             'limit' => BranchRules::LIMIT,
         ])->title(Translate::text('entitlements::entitlements.rules.title'));

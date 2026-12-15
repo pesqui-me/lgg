@@ -8,8 +8,11 @@ use App\Modules\Clients\Events\ClientErased;
 use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Clients\Support\ClientPanels;
 use App\Modules\Clients\Support\MemberPagePanels;
+use App\Modules\Entitlements\Console\SendRemindersCommand;
 use App\Modules\Entitlements\Contracts\Entitlements;
+use App\Modules\Entitlements\Enums\ReminderKind;
 use App\Modules\Entitlements\Events\PauseRequested;
+use App\Modules\Entitlements\Events\RemindersReached;
 use App\Modules\Entitlements\Journal\EntitlementErasureCheck;
 use App\Modules\Entitlements\Journal\EntitlementJournal;
 use App\Modules\Entitlements\Journal\EntryJournal;
@@ -104,6 +107,19 @@ final class EntitlementsServiceProvider extends ServiceProvider
                     Importance::Action,
                 ),
             ]),
+            // Moments de relance (passage des rappels automatiques) : une liste par moment.
+            ...array_map(fn (ReminderKind $kind): EventDefinition => new EventDefinition(
+                $kind->eventKey(), RemindersReached::class, 'entitlements', ['count', 'clients'], ['count'], defaultRules: [
+                    new Rule(
+                        $kind->ruleCode(),
+                        $kind->eventKey(),
+                        [Recipient::role(in_array($kind, [ReminderKind::PauseEnds, ReminderKind::PassLow], true) ? 'reception' : 'manager')],
+                        [Channel::InApp],
+                        // La veille de la fin : le client seul, par défaut (le gérant l'a vu 7 jours avant).
+                        active: $kind !== ReminderKind::EndsTomorrow,
+                    ),
+                ],
+            ), ReminderKind::cases()),
         );
         $journal->add('rights', EntitlementJournal::class, 'entitlements.view', 'calendar-clock');
         // Les venues ont leur filtre ; dans « Tout », elles cacheraient les notes et les achats.
@@ -135,6 +151,14 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $registry->declare(new SettingDefinition(BranchRules::RENEW_ONLINE, SettingType::Boolean, true, SettingScope::Branch));
         // Préventes : un début choisi jusqu'à tant de jours ; au-delà, seul « à la suite » est possible.
         $registry->declare(new SettingDefinition(BranchRules::PRESALE, SettingType::Integer, 30, SettingScope::Branch, 1, BranchRules::LIMIT));
+        // Rappels automatiques au client, par e-mail : chaque moment s'éteint à part.
+        foreach (ReminderKind::cases() as $kind) {
+            $registry->declare(new SettingDefinition($kind->setting(), SettingType::Boolean, true, SettingScope::Branch));
+        }
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SendRemindersCommand::class]);
+        }
 
         Event::listen(ClientsMerged::class, MoveEntitlementsOnMerge::class);
         // Effacement d'un client : refusé tant qu'un abonnement court ; ses motifs de pause partent.

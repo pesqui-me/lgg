@@ -50,6 +50,9 @@
                         <div class="min-w-0 flex-[1_1_16rem]">
                             <p class="text-base font-extrabold"><a href="{{ $row['client'] }}" wire:navigate class="hover:underline">{{ $row['name'] }}</a> · <span class="font-semibold">{{ $row['back'] }}</span></p>
                             <p class="mt-0.5 text-sm text-ink-muted">{{ $row['meta'] }}</p>
+                            @if ($row['auto'])
+                                <p @class(['mt-1 flex items-center gap-1.5 text-[13px]', 'font-semibold text-warning' => $row['auto']['warn'], 'text-ink-muted' => ! $row['auto']['warn']])><x-ui.icon name="mail" :size="15" class="shrink-0" />{{ $row['auto']['text'] }}</p>
+                            @endif
                         </div>
                         @if ($canResume)
                             <button type="button" wire:click="resume('{{ $row['id'] }}')" wire:loading.attr="disabled" wire:target="resume('{{ $row['id'] }}')" class="{{ $btn }} border border-line-control bg-surface hover:bg-surface-sunken">
@@ -127,8 +130,15 @@
                             </div>
                         </div>
 
-                        @if ($row['due'])
-                            <p class="flex items-center gap-1.5 px-4 pb-3 text-[13px] font-semibold text-warning sm:pl-[4.75rem]"><x-ui.icon name="bell-ring" :size="15" class="shrink-0" />{{ $row['due'] }}</p>
+                        @if ($row['due'] || $row['auto'])
+                            <div class="grid gap-1 px-4 pb-3 sm:pl-[4.75rem]">
+                                @if ($row['due'])
+                                    <p class="flex items-center gap-1.5 text-[13px] font-semibold text-warning"><x-ui.icon name="bell-ring" :size="15" class="shrink-0" />{{ $row['due'] }}</p>
+                                @endif
+                                @if ($row['auto'])
+                                    <p @class(['flex items-center gap-1.5 text-[13px]', 'font-semibold text-warning' => $row['auto']['warn'], 'text-ink-muted' => ! $row['auto']['warn']])><x-ui.icon name="mail" :size="15" class="shrink-0" />{{ $row['auto']['text'] }}</p>
+                                @endif
+                            </div>
                         @endif
 
                         @if ($writing === $row['id'])
@@ -222,6 +232,34 @@
                     @endif
                     <p class="mt-3.5 text-[13px] text-ink-muted">{{ $r('reasons_hint') }}</p>
                 </section>
+
+                @if ($auto !== null)
+                    {{-- Les rappels partis seuls : ici, il ne reste que les relances à faire à la main. --}}
+                    <section aria-labelledby="auto-title" class="rounded-md border border-line bg-surface px-[18px] py-4">
+                        <h2 id="auto-title" class="flex items-center gap-2 text-[17px] font-extrabold"><x-ui.icon name="mail" :size="17" />{{ $r('auto.title') }}</h2>
+                        @if ($auto['total'] === 0 && $auto['no_email'] === 0)
+                            <p class="mt-2 text-sm text-ink-muted">{{ $r('auto.none') }}</p>
+                        @else
+                            <p class="mt-2 text-[13px] text-ink-muted">{{ $r('auto.week') }}</p>
+                            <ul class="mt-2 grid gap-1.5 text-sm">
+                                @foreach (['ends', 'pauses', 'passes'] as $group)
+                                    <li class="flex items-baseline justify-between gap-3"><span>{{ $r('auto.groups.'.$group) }}</span><span class="font-extrabold ng-tabular">{{ $auto[$group] }}</span></li>
+                                @endforeach
+                            </ul>
+                            @if ($auto['no_email'] > 0)
+                                <p class="mt-3 flex items-start gap-1.5 rounded-sm bg-warning-soft px-2.5 py-2 text-[13px] font-semibold text-warning">
+                                    <x-ui.icon name="circle-alert" :size="15" class="mt-px shrink-0" />{{ trans_choice('entitlements::entitlements.renewals.auto.no_email_count', $auto['no_email'], ['count' => $auto['no_email']]) }}
+                                </p>
+                            @endif
+                        @endif
+                        <p class="mt-3 text-[13px] text-ink-muted">{{ $r('auto.hint') }}</p>
+                        @if ($canRules)
+                            <a href="{{ route('settings.entitlements') }}" wire:navigate class="ng-press mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-sm text-[13px] font-bold text-brand-ink hover:underline">
+                                {{ $r('auto.settings') }}<x-ui.icon name="arrow-right" :size="15" />
+                            </a>
+                        @endif
+                    </section>
+                @endif
             </aside>
         @endif
     </div>

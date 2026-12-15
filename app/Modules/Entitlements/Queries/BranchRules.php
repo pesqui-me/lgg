@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Entitlements\Queries;
 
 use App\Modules\Entitlements\Data\PauseRules;
+use App\Modules\Entitlements\Enums\ReminderKind;
 use App\Modules\Organization\Contracts\Settings;
 
 /**
@@ -55,6 +56,25 @@ final readonly class BranchRules
     public function renewOnline(int $branchId): bool
     {
         return (bool) $this->settings->get(self::RENEW_ONLINE, $branchId);
+    }
+
+    /** Le client reçoit-il ce rappel automatique dans cette succursale ? */
+    public function reminds(ReminderKind $kind, int $branchId): bool
+    {
+        return (bool) $this->settings->get($kind->setting(), $branchId);
+    }
+
+    /**
+     * @return array<string, bool> par moment (ReminderKind::value)
+     */
+    public function reminders(int $branchId): array
+    {
+        $on = [];
+        foreach (ReminderKind::cases() as $kind) {
+            $on[$kind->value] = $this->reminds($kind, $branchId);
+        }
+
+        return $on;
     }
 
     public function presaleDays(int $branchId): int
