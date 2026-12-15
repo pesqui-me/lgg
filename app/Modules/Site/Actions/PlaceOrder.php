@@ -15,8 +15,8 @@ use App\Modules\Site\Models\SiteOrder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Enregistre la commande au prix du jour et ouvre le paiement en ligne. Renvoie la commande et
- * l'adresse de la page de paiement.
+ * Enregistre la commande au prix en ligne du jour (promotion comprise) et ouvre le paiement en
+ * ligne. Renvoie la commande et l'adresse de la page de paiement.
  */
 final readonly class PlaceOrder
 {
@@ -36,19 +36,24 @@ final readonly class PlaceOrder
     public function handle(OrderRequest $request): array
     {
         $branch = $this->branches->findByCode($request->branchCode);
-        $offer = $branch === null ? null : $this->offers->findPublic($request->offerPublicId, $branch->id, $request->locale);
-        if ($branch === null || $offer === null) {
+        // Le prix en ligne du jour : prix public ou promotion en cours (le code promo en ouvre une).
+        $quote = $branch === null ? null : $this->offers->publicQuote($request->offerPublicId, $branch->id, $request->locale, $request->promoCode);
+        if ($branch === null || $quote === null) {
             throw OrderRefused::because('offer_unavailable');
         }
+        $offer = $quote->offer;
 
-        return DB::transaction(function () use ($request, $branch, $offer): array {
+        return DB::transaction(function () use ($request, $branch, $offer, $quote): array {
             $order = SiteOrder::query()->create([
                 'code' => $this->uniqueCode(),
                 'branch_id' => $branch->id,
                 'offer_public_id' => $offer->publicId,
                 'offer_code' => $offer->code,
                 'offer_name' => mb_substr($offer->name, 0, 190),
-                'amount' => $offer->price,
+                'amount' => $quote->price,
+                'list_price_minor' => $offer->price->amountMinor,
+                'price_rule' => $quote->rule,
+                'price_label' => $quote->isReduced() ? mb_substr($quote->label, 0, 190) : null,
                 'customer_name' => trim($request->name),
                 'customer_email' => mb_strtolower(trim($request->email)),
                 'customer_phone' => trim($request->phone),
@@ -58,7 +63,7 @@ final readonly class PlaceOrder
             try {
                 $payment = $this->payments->start(new NewPayment(
                     $branch->id,
-                    $offer->price,
+                    $quote->price,
                     $offer->name.' — '.$branch->name,
                     'site_order',
                     $order->public_id,

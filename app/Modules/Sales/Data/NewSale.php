@@ -21,5 +21,7 @@ final readonly class NewSale
         public int $discountMinor = 0,
         public ?string $discountReason = null,
         public ?string $note = null,
+        /** Code promo donné par le client (« NOEL26 »). */
+        public ?string $promoCode = null,
     ) {}
 }

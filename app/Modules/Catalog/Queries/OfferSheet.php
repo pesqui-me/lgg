@@ -8,6 +8,7 @@ use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferEventKind;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
+use App\Modules\Catalog\Enums\PromotionDiscount;
 use App\Modules\Catalog\Enums\RateAudience;
 use App\Modules\Catalog\Models\Offer;
 use App\Modules\Catalog\Models\OfferDuration;
@@ -16,6 +17,7 @@ use App\Modules\Catalog\Models\OfferPrice;
 use App\Modules\Catalog\Models\OfferRate;
 use App\Modules\Catalog\Presenters\OfferTerms;
 use App\Modules\Catalog\Presenters\PriceRow;
+use App\Modules\Catalog\Presenters\PromotionTerms;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Clients\ClientEligibility;
@@ -38,6 +40,7 @@ final readonly class OfferSheet
         private BranchToday $today,
         private StaffDirectory $staff,
         private BestPrice $best,
+        private PromotionBoard $promotions,
     ) {}
 
     /**
@@ -66,6 +69,7 @@ final readonly class OfferSheet
             'figures' => $this->figureTiles($offer, $branchIds, $names, $locale),
             'columns' => array_map(fn (int $id): array => ['id' => $id, 'name' => $names[$id] ?? '#'.$id], $columns),
             ...$this->grid($offer, $columns, $days, $names, $locale),
+            'promotions' => $this->promotions->forOffer($offer, $locale),
             'schedules' => $this->schedules($offer, $days, $names, $locale),
             'rates' => $this->rates($offer, $days, $conventions, $locale),
             'reservedTo' => $offer->convention_id !== null ? ($conventions[$offer->convention_id] ?? Translate::text('catalog::catalog.rates.convention_ended', [], $locale)) : '',
@@ -302,6 +306,8 @@ final readonly class OfferSheet
 
         $grid = [];
         $signatures = [];
+        // Une promotion en cours se lit dans la grille : prix barré, prix promotionnel, son nom.
+        $shown = $this->promotions->shown(array_values(array_map(fn (OfferDuration $d): int => $d->id, $offer->durations->all())));
         foreach ($offer->durations as $duration) {
             $cells = [];
             foreach ($columns as $branchId) {
@@ -309,10 +315,12 @@ final readonly class OfferSheet
                 $day = $days[$branchId] ?? $this->today->day($branchId);
                 $now = $price?->priceOn($day);
                 $per = PriceRow::per($offer, $duration, $now, $oneMonth[$branchId] ?? null, $locale);
+                $promo = $now !== null && $price->is_available ? $this->promotions->discounted($shown, $duration->id, $branchId, $day, $now, $locale) : null;
                 $cells[] = [
-                    'price' => $now?->format($locale),
-                    'per' => $per['perMonth'],
-                    'saving' => $per['saving'],
+                    'price' => ($promo['price'] ?? $now)?->format($locale),
+                    'promo' => $promo !== null ? ['was' => $now->format($locale), 'name' => $promo['name']] : null,
+                    'per' => $promo === null ? $per['perMonth'] : null,
+                    'saving' => $promo === null ? $per['saving'] : 0,
                     'next' => $price !== null && $price->hasPendingAfter($day)
                         ? Translate::text('catalog::catalog.page.next_line', ['date' => OfferTerms::day((string) $price->next_from?->toDateString(), $locale), 'price' => $price->nextPrice()?->format($locale) ?? ''], $locale)
                         : null,
@@ -456,6 +464,7 @@ final readonly class OfferSheet
                         'list' => $this->lines($offer->kind, $this->lineData($data), $names, $locale, false),
                     ]),
                 OfferEventKind::RateRemoved => $h('rate_removed', ['name' => (string) ($data['name'] ?? '')]),
+                OfferEventKind::PromotionAdded, OfferEventKind::PromotionChanged, OfferEventKind::PromotionStopped => $this->promotionText($offer, $event->kind, $data, $locale),
             };
             $items[] = [
                 'date' => $date($event->created_at),
@@ -463,7 +472,8 @@ final readonly class OfferSheet
                 'who' => $event->staff_id !== null ? ($who[$event->staff_id] ?? '') : '',
                 'tone' => match ($event->kind) {
                     OfferEventKind::PriceChanged, OfferEventKind::PriceScheduled, OfferEventKind::RateAdded, OfferEventKind::RateChanged => 'brand',
-                    OfferEventKind::RateRemoved => 'muted',
+                    OfferEventKind::PromotionAdded, OfferEventKind::PromotionChanged => 'brand',
+                    OfferEventKind::RateRemoved, OfferEventKind::PromotionStopped => 'muted',
                     OfferEventKind::CodeLocked, OfferEventKind::Published, OfferEventKind::Restored => 'success',
                     OfferEventKind::Created, OfferEventKind::Archived, OfferEventKind::ScheduleCancelled => 'muted',
                     default => 'ink',
@@ -477,6 +487,39 @@ final readonly class OfferSheet
         }
 
         return $items;
+    }
+
+    /**
+     * « Promo de Noël créée : −20 % sur 3 mois, 6 mois, du 15 déc. au 31 déc. »
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function promotionText(Offer $offer, OfferEventKind $kind, array $data, string $locale): string
+    {
+        $h = fn (string $key, array $replace = []): string => Translate::text('catalog::catalog.history.'.$key, $replace, $locale);
+        $name = (string) ($data['name'] ?? '');
+        if ($kind === OfferEventKind::PromotionStopped) {
+            return $h('promotion_stopped', ['name' => $name]);
+        }
+        $codes = is_array($data['codes'] ?? null) ? $data['codes'] : [];
+        if ($codes === []) {
+            return $h('promotion_left', ['name' => $name]);
+        }
+        $durations = OfferDuration::withTrashed()->where('offer_id', $offer->id)->get()->keyBy('code');
+        $labels = [];
+        foreach ($codes as $code) {
+            $duration = $durations->get((string) $code);
+            $labels[] = $duration instanceof OfferDuration ? PriceRow::label($offer, $duration, $locale) : (string) $code;
+        }
+        $currency = is_string($data['currency'] ?? null) ? $data['currency'] : null;
+        $amount = is_int($data['amount'] ?? null) && $currency !== null ? Money::of($data['amount'], $currency) : null;
+
+        return $h($kind === OfferEventKind::PromotionAdded ? 'promotion_added' : 'promotion_changed', [
+            'name' => $name,
+            'discount' => PromotionTerms::discount(PromotionDiscount::tryFrom((string) ($data['kind'] ?? '')) ?? PromotionDiscount::Percent, is_int($data['percent'] ?? null) ? $data['percent'] : null, $amount, $locale),
+            'list' => implode(', ', $labels),
+            'period' => PromotionTerms::period((string) ($data['from'] ?? ''), (string) ($data['to'] ?? ''), $locale),
+        ]);
     }
 
     /**

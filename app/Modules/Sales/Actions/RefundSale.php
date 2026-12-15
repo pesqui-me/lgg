@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Actions;
 
+use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Events\SaleRefunded;
@@ -23,6 +24,7 @@ final readonly class RefundSale
     public function __construct(
         private Entitlements $entitlements,
         private BranchCodes $branches,
+        private Offers $offers,
     ) {}
 
     public function handle(Sale $sale, PaymentMethod $method, string $reason, ?int $by = null): Sale
@@ -56,6 +58,8 @@ final readonly class RefundSale
                     $this->entitlements->cancel($line->entitlement_id, $reason, $by);
                 }
             }
+            // Les places prises sur une promotion limitée sont rendues.
+            $this->offers->releasePromotions($sale->public_id);
             $sale->forceFill(['refunded_at' => CarbonImmutable::now(), 'refund_reason' => $reason, 'refunded_by' => $by])->save();
 
             SaleRefunded::dispatch(

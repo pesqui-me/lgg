@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Site\Actions;
 
+use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Site\Mail\OrderReceiptMail;
 use App\Modules\Site\Models\SiteOrder;
 use Carbon\CarbonImmutable;
@@ -12,10 +13,13 @@ use Illuminate\Support\Facades\Mail;
 
 /**
  * Le paiement de la commande est encaissé : on la marque payée et on envoie le reçu.
- * Sans effet si elle l'est déjà.
+ * Sans effet si elle l'est déjà. Une commande payée au prix d'une promotion y prend sa place,
+ * même si la limite vient d'être atteinte : le client a déjà payé.
  */
 final readonly class MarkOrderPaid
 {
+    public function __construct(private Offers $offers) {}
+
     public function handle(string $orderPublicId, string $paymentPublicId): ?SiteOrder
     {
         $order = DB::transaction(function () use ($orderPublicId, $paymentPublicId): ?SiteOrder {
@@ -25,6 +29,10 @@ final readonly class MarkOrderPaid
             }
 
             $order->fill(['paid_at' => CarbonImmutable::now(), 'payment_public_id' => $paymentPublicId])->save();
+            $promotion = $order->promotionPublicId();
+            if ($promotion !== null) {
+                $this->offers->claimPromotion($promotion, $order->branch_id, null, 'order', $order->public_id, force: true);
+            }
 
             return $order;
         });

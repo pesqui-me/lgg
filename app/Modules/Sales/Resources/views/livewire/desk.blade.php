@@ -65,7 +65,7 @@
                                         <select id="f-line-{{ $i }}" wire:model.live="lines.{{ $i }}.offer" class="{{ $field }}">
                                             <option value="">—</option>
                                             @foreach ($offers as $q)
-                                                <option value="{{ $q->offer->publicId }}">{{ $q->offer->name }} · {{ $q->price->format($locale) }}@if ($q->isReduced()) ({{ __('sales::sales.desk.reduced_option') }})@elseif ($q->offer->nextPrice !== null && $q->offer->nextFrom !== null) ({{ __('sales::sales.desk.next_price', ['price' => $q->offer->nextPrice->format($locale), 'date' => \App\Modules\Catalog\Presenters\OfferTerms::day($q->offer->nextFrom, $locale)]) }})@endif</option>
+                                                <option value="{{ $q->offer->publicId }}">{{ $q->offer->name }} · {{ $q->price->format($locale) }}@if ($q->isPromotion() && $q->until !== null) ({{ __('sales::sales.desk.promo_option', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($q->until, $locale)]) }})@elseif ($q->isReduced()) ({{ __('sales::sales.desk.reduced_option') }})@elseif ($q->offer->nextPrice !== null && $q->offer->nextFrom !== null) ({{ __('sales::sales.desk.next_price', ['price' => $q->offer->nextPrice->format($locale), 'date' => \App\Modules\Catalog\Presenters\OfferTerms::day($q->offer->nextFrom, $locale)]) }})@endif</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -81,9 +81,9 @@
                                         <ul class="grid gap-1.5 sm:col-span-3" aria-label="{{ __('sales::sales.desk.price_why') }}">
                                             @if ($q->isReduced())
                                                 <li class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-sm bg-brand-soft px-2.5 py-1.5 text-[14px]">
-                                                    <x-ui.icon name="shield" :size="15" class="text-brand-ink" />
+                                                    <x-ui.icon :name="$q->isPromotion() ? 'percent' : 'shield'" :size="15" class="text-brand-ink" />
                                                     <span class="font-bold text-brand-ink">{{ $q->label }}</span>
-                                                    <span class="text-ink-muted">{{ __('sales::sales.desk.instead_of', ['price' => $q->offer->price->format($locale)]) }}</span>
+                                                    <span class="text-ink-muted">{{ __('sales::sales.desk.instead_of', ['price' => $q->offer->price->format($locale)]) }}@if ($q->isPromotion() && $q->until !== null) · {{ __('sales::sales.desk.promo_until', ['date' => \App\Modules\Catalog\Presenters\OfferTerms::day($q->until, $locale)]) }}@endif</span>
                                                     <span class="ml-auto font-bold tabular-nums text-brand-ink">−{{ $q->saving()->format($locale) }}</span>
                                                 </li>
                                             @endif
@@ -138,6 +138,26 @@
                         @endif
                         <dt class="pt-2 text-lg font-bold">{{ __('sales::sales.desk.total') }}</dt><dd class="pt-2 text-right text-lg font-bold tabular-nums">{{ $totals['total']->format($locale) }}</dd>
                     </dl>
+
+                    <div class="mt-4 grid gap-2 border-t border-line pt-4">
+                        @if ($promoCode !== '')
+                            <div class="flex items-center gap-2">
+                                <span class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 font-mono text-[14px] font-bold text-brand-ink"><x-ui.icon name="percent" :size="14" />{{ $promoCode }}</span>
+                                <button type="button" wire:click="clearCode" class="ml-auto text-sm font-semibold text-ink-muted hover:text-ink hover:underline">{{ __('sales::sales.desk.code_remove') }}</button>
+                            </div>
+                        @else
+                            {{-- Pas de formulaire imbriqué : on est déjà dans celui de la vente. Entrée applique le code, sans enregistrer la vente. --}}
+                            <div class="flex gap-2">
+                                <label for="f-code" class="sr-only">{{ __('sales::sales.desk.code') }}</label>
+                                <input id="f-code" wire:model="codeInput" wire:keydown.enter.prevent="applyCode" placeholder="{{ __('sales::sales.desk.code') }}" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                                       class="h-10 min-w-0 flex-1 rounded-sm border border-line-control bg-surface px-3 font-mono text-[14px] uppercase placeholder:font-sans placeholder:normal-case focus:border-ink focus:outline-none">
+                                <button type="button" wire:click="applyCode" class="ng-press h-10 shrink-0 rounded-sm border border-line-control bg-surface px-3 text-[14px] font-semibold hover:bg-surface-sunken" wire:loading.attr="disabled" wire:target="applyCode">{{ __('sales::sales.desk.code_apply') }}</button>
+                            </div>
+                        @endif
+                        @if ($codeMessage !== '')
+                            <p role="status" @class(['text-[13px] font-semibold', 'text-success' => $codeOk, 'text-danger' => ! $codeOk])>{{ $codeMessage }}</p>
+                        @endif
+                    </div>
 
                     <h3 class="mt-6 text-[13px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('sales::sales.desk.payments') }}</h3>
                     <div class="mt-2 grid gap-3">

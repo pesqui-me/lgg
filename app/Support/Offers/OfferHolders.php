@@ -28,4 +28,10 @@ interface OfferHolders
      * @param  list<int>  $branchIds
      */
     public function endingBetween(array $codes, string $from, string $to, array $branchIds = []): int;
+
+    /**
+     * Une personne qui n'a jamais eu d'abonnement ni de carnet : une découverte ou une séance ne
+     * compte pas, un droit annulé (vente remboursée) non plus.
+     */
+    public function isNewClient(int $personId): bool;
 }

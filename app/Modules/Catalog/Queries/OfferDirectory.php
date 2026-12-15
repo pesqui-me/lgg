@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Queries;
 
+use App\Modules\Catalog\Actions\ClaimPromotion;
+use App\Modules\Catalog\Actions\ReleasePromotionUses;
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Data\OfferSummary;
 use App\Modules\Catalog\Data\PriceQuote;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
+use App\Modules\Catalog\Enums\PromotionState;
 use App\Modules\Catalog\Models\OfferPrice;
+use App\Modules\Catalog\Models\OfferPromotion;
 use App\Modules\Catalog\Presenters\OfferTerms;
+use App\Modules\Catalog\Presenters\PromotionTerms;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -38,16 +43,60 @@ final readonly class OfferDirectory implements Offers
         return $price === null ? null : $this->present($price, $locale);
     }
 
-    public function quotesFor(int $branchId, ?int $personId, ?string $locale = null): array
+    public function quotesFor(int $branchId, ?int $personId, ?string $locale = null, ?string $promoCode = null): array
     {
-        return $this->best->quotes($this->forBranch($branchId, $locale), $personId, $locale);
+        return $this->best->quotes($this->forBranch($branchId, $locale), $personId, $locale, BestPrice::DESK, $promoCode);
     }
 
-    public function quote(string $publicId, int $branchId, ?int $personId, ?string $locale = null): ?PriceQuote
+    public function quote(string $publicId, int $branchId, ?int $personId, ?string $locale = null, ?string $promoCode = null): ?PriceQuote
     {
         $offer = $this->find($publicId, $branchId, $locale);
 
-        return $offer === null ? null : ($this->best->quotes([$offer], $personId, $locale)[0] ?? null);
+        return $offer === null ? null : ($this->best->quotes([$offer], $personId, $locale, BestPrice::DESK, $promoCode)[0] ?? null);
+    }
+
+    public function publicQuotes(int $branchId, ?string $locale = null, ?string $promoCode = null): array
+    {
+        return $this->best->quotes($this->publicForBranch($branchId, $locale), null, $locale, BestPrice::SITE, $promoCode);
+    }
+
+    public function publicQuote(string $publicId, int $branchId, ?string $locale = null, ?string $promoCode = null): ?PriceQuote
+    {
+        $offer = $this->findPublic($publicId, $branchId, $locale);
+
+        return $offer === null ? null : ($this->best->quotes([$offer], null, $locale, BestPrice::SITE, $promoCode)[0] ?? null);
+    }
+
+    public function promoCode(string $code, int $branchId, bool $online, ?string $locale = null): ?string
+    {
+        $code = BestPrice::normalizeCode($code);
+        if ($code === null) {
+            return null;
+        }
+        $day = $this->today->day($branchId);
+        $promotion = OfferPromotion::query()
+            ->where('code', $code)
+            ->whereNull('stopped_at')
+            ->whereDate('starts_on', '<=', $day)
+            ->whereDate('ends_on', '>=', $day)
+            ->where($online ? 'on_site' : 'at_desk', true)
+            ->whereHas('branches', fn (Builder $q) => $q->where('branch_id', $branchId))
+            ->withCount('uses')
+            ->first();
+
+        return $promotion !== null && $promotion->stateOn($day, (int) $promotion->uses_count) === PromotionState::Running
+            ? PromotionTerms::label($promotion, $locale)
+            : null;
+    }
+
+    public function claimPromotion(string $promotionPublicId, int $branchId, ?int $personId, string $source, string $reference, bool $force = false): void
+    {
+        app(ClaimPromotion::class)->handle($promotionPublicId, $branchId, $personId, $source, $reference, $force);
+    }
+
+    public function releasePromotions(string $reference): void
+    {
+        app(ReleasePromotionUses::class)->handle($reference);
     }
 
     public function forBranch(int $branchId, ?string $locale = null): array

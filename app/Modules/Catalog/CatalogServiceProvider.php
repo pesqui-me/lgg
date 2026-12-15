@@ -10,6 +10,8 @@ use App\Modules\Catalog\Listeners\LockCodeOnFirstSale;
 use App\Modules\Catalog\Livewire\OfferList;
 use App\Modules\Catalog\Livewire\OfferPage;
 use App\Modules\Catalog\Livewire\OfferWizard;
+use App\Modules\Catalog\Livewire\PromotionEditor;
+use App\Modules\Catalog\Livewire\PromotionList;
 use App\Modules\Catalog\Queries\OfferDirectory;
 use App\Modules\Entitlements\Events\EntitlementGranted;
 use App\Support\Navigation\Navigation;
@@ -44,6 +46,8 @@ final class CatalogServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'catalog.offer-list', class: OfferList::class);
         Livewire::addComponent(name: 'catalog.offer-wizard', class: OfferWizard::class);
         Livewire::addComponent(name: 'catalog.offer-page', class: OfferPage::class);
+        Livewire::addComponent(name: 'catalog.promotion-editor', class: PromotionEditor::class);
+        Livewire::addComponent(name: 'catalog.promotion-list', class: PromotionList::class);
 
         // Première vente d'une offre : son code est figé.
         Event::listen(EntitlementGranted::class, LockCodeOnFirstSale::class);

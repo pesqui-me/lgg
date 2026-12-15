@@ -9,6 +9,7 @@ use App\Modules\Catalog\Actions\RestoreOffer;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Catalog\Models\Offer;
 use App\Modules\Catalog\Queries\CatalogOverview;
+use App\Modules\Catalog\Queries\PromotionBoard;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
 use App\Support\I18n\Translate;
@@ -91,7 +92,7 @@ final class OfferList extends Component
         }
     }
 
-    public function render(CatalogOverview $overview, BranchContext $context, Branches $branches): View
+    public function render(CatalogOverview $overview, PromotionBoard $promotions, BranchContext $context, Branches $branches): View
     {
         $locale = app()->getLocale();
         $allowed = $this->branchIds($context, $branches);
@@ -102,6 +103,8 @@ final class OfferList extends Component
             ...$overview->handle($this->filter, $this->search, $this->branch, $locale, onSaleOnly: ! $canManage),
             'branches' => count($allowed) > 1 ? $branches->names($allowed) : [],
             'canManage' => $canManage,
+            // Les promotions à venir ou en cours, en tête : ce que l'accueil applique aujourd'hui.
+            'promotions' => $promotions->live($locale),
         ])->title(Translate::text('catalog::catalog.list.title'));
     }
 

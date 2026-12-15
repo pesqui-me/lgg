@@ -55,6 +55,16 @@ final class SaleDesk extends Component
 
     public string $note = '';
 
+    /** Code promo appliqué à la vente (vide = aucun). */
+    public string $promoCode = '';
+
+    /** Ce que l'accueil tape avant « Appliquer ». */
+    public string $codeInput = '';
+
+    public string $codeMessage = '';
+
+    public bool $codeOk = false;
+
     public string $error = '';
 
     public function mount(Clients $clients, Offers $offers, BranchContext $context, BranchClock $clock): void
@@ -90,6 +100,30 @@ final class SaleDesk extends Component
         $this->personId = null;
         $this->clientRef = '';
         $this->dropUnavailable($offers, $context);
+    }
+
+    /** Le client donne un code promo : il vaut si la promotion est en cours ici, au comptoir. */
+    public function applyCode(Offers $offers, BranchContext $context): void
+    {
+        $code = mb_strtoupper(trim($this->codeInput));
+        $branchId = $context->id();
+        if ($code === '' || $branchId === null) {
+            $this->clearCode();
+
+            return;
+        }
+        $label = $offers->promoCode($code, $branchId, false, app()->getLocale());
+        $this->codeOk = $label !== null;
+        $this->promoCode = $label !== null ? $code : '';
+        $this->codeInput = $code;
+        $this->codeMessage = $label !== null
+            ? __('sales::sales.desk.code_ok', ['label' => $label])
+            : __('sales::sales.desk.code_unknown', ['code' => $code]);
+    }
+
+    public function clearCode(): void
+    {
+        $this->reset('promoCode', 'codeInput', 'codeMessage', 'codeOk');
     }
 
     public function addLine(BranchContext $context, BranchClock $clock): void
@@ -172,6 +206,7 @@ final class SaleDesk extends Component
                 $discount,
                 $this->discountReason,
                 $this->note,
+                $this->promoCode !== '' ? $this->promoCode : null,
             ), is_int($id) ? $id : null);
         } catch (SaleRefused $e) {
             $this->error = $e->getMessage();
@@ -250,14 +285,14 @@ final class SaleDesk extends Component
     }
 
     /**
-     * Ce que ce client peut acheter ici, chacune à son meilleur prix, par durée.
+     * Ce que ce client peut acheter ici, chacune à son meilleur prix (avec le code promo donné), par durée.
      *
      * @return array<string, PriceQuote>
      */
     private function quotes(Offers $offers, int $branchId): array
     {
         $out = [];
-        foreach ($offers->quotesFor($branchId, $this->personId, app()->getLocale()) as $quote) {
+        foreach ($offers->quotesFor($branchId, $this->personId, app()->getLocale(), $this->promoCode !== '' ? $this->promoCode : null) as $quote) {
             $out[$quote->offer->publicId] = $quote;
         }
 

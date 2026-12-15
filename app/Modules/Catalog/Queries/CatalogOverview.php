@@ -8,9 +8,11 @@ use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Models\Offer;
 use App\Modules\Catalog\Models\OfferPrice;
+use App\Modules\Catalog\Models\OfferPromotion;
 use App\Modules\Catalog\Presenters\OfferTerms;
 use App\Modules\Catalog\Presenters\PriceRow;
 use App\Support\I18n\Translate;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -26,6 +28,7 @@ final readonly class CatalogOverview
         private BranchToday $today,
         private OfferFigures $figures,
         private BestPrice $best,
+        private PromotionBoard $promotions,
     ) {}
 
     /**
@@ -76,11 +79,12 @@ final readonly class CatalogOverview
         $day = $branchId !== null ? $this->today->day($branchId) : null;
         $conventions = $shown->contains(fn (Offer $o): bool => $o->convention_id !== null || $o->rates->isNotEmpty()) ? $this->best->conventionNames() : [];
         $figures = $this->figures->handle($shown->pluck('public_id', 'id')->all(), $branchId !== null ? [$branchId] : []);
+        $promotions = $this->promotions->shown(array_values($shown->flatMap(fn (Offer $o) => $o->durations->pluck('id'))->map(fn (mixed $id): int => (int) $id)->all()));
 
         return [
             'chips' => $chips,
             'cards' => array_values($shown->map(fn (Offer $offer): array => [
-                ...$this->card($offer, $branchId, $day, $conventions, $locale),
+                ...$this->card($offer, $branchId, $day, $conventions, $promotions, $locale),
                 'figures' => isset($figures[$offer->public_id]) ? [
                     'active' => $figures[$offer->public_id]['usage']->active,
                     'sales' => $figures[$offer->public_id]['sales']->count,
@@ -92,9 +96,10 @@ final readonly class CatalogOverview
 
     /**
      * @param  array<int, string>  $conventions
+     * @param  Collection<int, OfferPromotion>  $promotions
      * @return array<string, mixed>
      */
-    private function card(Offer $offer, ?int $branchId, ?string $day, array $conventions, string $locale): array
+    private function card(Offer $offer, ?int $branchId, ?string $day, array $conventions, Collection $promotions, string $locale): array
     {
         /** @var array<int, OfferPrice> $prices */
         $prices = [];
@@ -115,12 +120,22 @@ final readonly class CatalogOverview
 
         $rows = [];
         $sold = false;
+        $promoBadge = null;
         foreach ($offer->durations as $duration) {
             $price = $prices[$duration->id] ?? null;
             $available = $price !== null && $price->is_available;
             $sold = $sold || $available;
+            $now = $available ? $price->priceOn($day) : null;
+            $promo = $now !== null && $branchId !== null && $offer->deleted_at === null ? $this->promotions->discounted($promotions, $duration->id, $branchId, $day, $now, $locale) : null;
+            $row = PriceRow::present($offer, $duration, $promo['price'] ?? $now, $oneMonth, $locale);
+            if ($promo !== null) {
+                // Prix barré et prix promotionnel : l'économie par durée s'efface derrière la promotion.
+                $row['saving'] = 0;
+                $promoBadge ??= $promo['label'];
+            }
             $rows[] = [
-                ...PriceRow::present($offer, $duration, $available ? $price->priceOn($day) : null, $oneMonth, $locale),
+                ...$row,
+                'was' => $promo !== null ? $now->format($locale) : null,
                 'next' => $available && $price->hasPendingAfter($day) ? Translate::text('catalog::catalog.list.next_price', [
                     'date' => OfferTerms::day((string) $price->next_from?->toDateString(), $locale),
                     'price' => $price->nextPrice()?->format($locale) ?? '',
@@ -136,6 +151,9 @@ final readonly class CatalogOverview
         };
 
         $badges = [];
+        if ($promoBadge !== null) {
+            $badges[] = $promoBadge;
+        }
         if ($offer->convention_id !== null) {
             $badges[] = Translate::text('catalog::catalog.badges.reserved', ['name' => $conventions[$offer->convention_id] ?? Translate::text('catalog::catalog.rates.convention_ended', [], $locale)], $locale);
         } elseif (! $offer->is_public) {

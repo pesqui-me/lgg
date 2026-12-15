@@ -159,7 +159,10 @@
                                         @endif
                                         <span class="block max-sm:text-right">
                                             @if ($cell['price'] !== null)
-                                                <span class="block text-[17px] font-extrabold tabular-nums">{{ $cell['price'] }}</span>
+                                                @if ($cell['promo'] !== null)
+                                                    <span class="block text-[12px] text-ink-muted"><s class="tabular-nums">{{ $cell['promo']['was'] }}</s> · {{ $cell['promo']['name'] }}</span>
+                                                @endif
+                                                <span @class(['block text-[17px] font-extrabold tabular-nums', 'text-brand-ink' => $cell['promo'] !== null])>{{ $cell['price'] }}</span>
                                                 @if ($cell['per'] !== null)
                                                     <span class="mt-0.5 block text-[12.5px] text-ink-muted">{{ $cell['per'] }}@if ($cell['saving'] > 0) <span class="font-bold text-success">−{{ $cell['saving'] }} %</span>@endif</span>
                                                 @endif
@@ -183,6 +186,7 @@
         </section>
 
         @if ($offer['kind'] !== 'trial')
+            <div class="grid min-w-0 grid-cols-1 content-start gap-4">
             <section aria-labelledby="rates-title" class="min-w-0 rounded-md border border-line bg-surface">
                 <div class="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
                     <h2 id="rates-title" class="flex-1 text-[17px] font-extrabold">{{ $r('title') }}</h2>
@@ -230,6 +234,35 @@
                     </div>
                 @endforelse
             </section>
+
+            <section aria-labelledby="promos-title" class="min-w-0 rounded-md border border-line bg-surface">
+                <div class="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
+                    <h2 id="promos-title" class="flex-1 text-[17px] font-extrabold">{{ __('catalog::catalog.promotions.title') }}</h2>
+                    @if ($canRate)
+                        <x-ui.button variant="ghost" :href="route('catalog.promotions.create', ['offre' => $offer['publicId']])" wire:navigate class="h-10 border border-line-control px-3 text-[14px]"><x-ui.icon name="plus" :size="16" />{{ __('catalog::catalog.promotions.add') }}</x-ui.button>
+                    @endif
+                </div>
+                @forelse ($promotions as $promo)
+                    @php($promoTag = $canRate ? 'a' : 'div')
+                    <{{ $promoTag }} wire:key="promo-{{ $promo['publicId'] }}" @if ($canRate) href="{{ route('catalog.promotions.edit', $promo['publicId']) }}" wire:navigate @endif
+                        @class(['flex items-center gap-3 border-t border-line px-4 py-3 first-of-type:border-t-0 sm:px-5', 'hover:bg-surface-sunken/60' => $canRate])>
+                        <span class="min-w-0 flex-1">
+                            <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span class="text-[15px] font-extrabold">{{ $promo['name'] }}</span>
+                                <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-bold {{ $promo['tone'] }}"><span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ $promo['stateLabel'] }}</span>
+                            </span>
+                            <span class="mt-0.5 block text-[13px] text-ink-muted">{{ $promo['line'] }}</span>
+                        </span>
+                        @if ($canRate)<x-ui.icon name="chevron-right" :size="16" class="shrink-0 text-ink-muted" />@endif
+                    </{{ $promoTag }}>
+                @empty
+                    <div class="px-4 py-5 sm:px-5">
+                        <p class="text-[14px] font-semibold">{{ __('catalog::catalog.promotions.empty') }}</p>
+                        <p class="mt-1 text-[13px] text-ink-muted">{{ __('catalog::catalog.promotions.empty_hint') }}</p>
+                    </div>
+                @endforelse
+            </section>
+            </div>
         @endif
         </div>
     @elseif ($tab === 'regles')

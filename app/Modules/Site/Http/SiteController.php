@@ -23,7 +23,7 @@ final class SiteController
         $locale = app()->getLocale();
 
         // Offres mises en avant : celles du premier club, l'accueil renvoie vers chaque club.
-        $featured = $clubs === [] ? [] : array_slice($offers->publicForBranch($clubs[0]->id, $locale), 0, 3);
+        $featured = $clubs === [] ? [] : array_slice($offers->publicQuotes($clubs[0]->id, $locale), 0, 3);
 
         return view('site::pages.home', [
             'texts' => $texts,
@@ -42,7 +42,7 @@ final class SiteController
 
         return view('site::pages.club', [
             'club' => $club,
-            'offers' => $offers->publicForBranch($club->id, $locale),
+            'offers' => $offers->publicQuotes($club->id, $locale),
             'canBuy' => $payments->isAvailable((string) $settings->get('organization.currency', $club->id)),
             'locale' => $locale,
         ]);
