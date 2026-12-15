@@ -73,7 +73,7 @@ final class OfferList extends Component
             return;
         }
         try {
-            $publish->handle($offer);
+            $publish->handle($offer, $this->actorId());
             $this->notice = Translate::text('catalog::catalog.list.published', ['name' => $offer->name->in()]);
         } catch (InvalidOffer $e) {
             $this->error = $e->getMessage();
@@ -86,7 +86,7 @@ final class OfferList extends Component
         $this->reset('notice', 'error');
         $offer = Offer::onlyTrashed()->where('public_id', $publicId)->first();
         if ($offer !== null) {
-            $restore->handle($offer);
+            $restore->handle($offer, $this->actorId());
             $this->notice = Translate::text('catalog::catalog.list.restored', ['name' => $offer->name->in()]);
         }
     }
@@ -117,5 +117,12 @@ final class OfferList extends Component
         }
 
         return $context->id() !== null ? [$context->id()] : [];
+    }
+
+    private function actorId(): ?int
+    {
+        $id = auth()->id();
+
+        return is_int($id) ? $id : null;
     }
 }

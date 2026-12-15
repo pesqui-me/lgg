@@ -8,6 +8,7 @@ use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Catalog\Events\OfferPriceChanged;
 use App\Modules\Catalog\Listeners\LockCodeOnFirstSale;
 use App\Modules\Catalog\Livewire\OfferList;
+use App\Modules\Catalog\Livewire\OfferPage;
 use App\Modules\Catalog\Livewire\OfferWizard;
 use App\Modules\Catalog\Queries\OfferDirectory;
 use App\Modules\Entitlements\Events\EntitlementGranted;
@@ -18,6 +19,7 @@ use App\Support\Notifications\EventDefinition;
 use App\Support\Notifications\NotificationCatalog;
 use App\Support\Notifications\Recipient;
 use App\Support\Notifications\Rule;
+use App\Support\Offers\OfferSales;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -27,6 +29,7 @@ final class CatalogServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Offers::class, OfferDirectory::class);
+        $this->app->singleton(OfferSales::class);
     }
 
     public function boot(NotificationCatalog $catalog, Navigation $navigation): void
@@ -40,6 +43,7 @@ final class CatalogServiceProvider extends ServiceProvider
 
         Livewire::addComponent(name: 'catalog.offer-list', class: OfferList::class);
         Livewire::addComponent(name: 'catalog.offer-wizard', class: OfferWizard::class);
+        Livewire::addComponent(name: 'catalog.offer-page', class: OfferPage::class);
 
         // Première vente d'une offre : son code est figé.
         Event::listen(EntitlementGranted::class, LockCodeOnFirstSale::class);

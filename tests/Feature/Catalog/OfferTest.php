@@ -393,7 +393,7 @@ it('modifie une offre vendue sans toucher à ses codes, puis l\'archive', functi
         ->set('rows.0.prices.all', '16000')
         ->call('next')
         ->call('save', 'keep')
-        ->assertRedirect(route('catalog.offers'));
+        ->assertRedirect(route('catalog.offers.show', $offer->public_id));
 
     $offer->refresh();
     expect($offer->code)->toBe('ILLIMITE')
@@ -401,9 +401,9 @@ it('modifie une offre vendue sans toucher à ses codes, puis l\'archive', functi
         ->and($offer->name->in('en'))->toBe('Unlimited')
         ->and(OfferPrice::query()->withoutGlobalScope('branch')->where('offer_duration_id', $sold->id)->value('amount_minor'))->toBe(16000);
 
-    Livewire::actingAs($this->owner)->test('catalog.offer-wizard', ['offer' => $offer->public_id])
+    Livewire::actingAs($this->owner)->test('catalog.offer-page', ['offer' => $offer->public_id])
         ->call('archive')
-        ->assertRedirect(route('catalog.offers'));
+        ->assertSee('« Illimité Plus » est archivée.');
     expect(Offer::onlyTrashed()->count())->toBe(1);
 
     Livewire::actingAs($this->owner)->test('catalog.offer-list')

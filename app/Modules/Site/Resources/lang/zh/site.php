@@ -32,6 +32,7 @@ return [
         'buy' => '购买',
         'all_clubs' => '可进入所有门店',
         'one_club' => '可进入 :club',
+        'next_price' => ':date 起新价格：:price',
     ],
     'club' => [
         'offers_title' => '本店套餐',

@@ -9,6 +9,7 @@ use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Catalog\Models\OfferDuration;
 use App\Modules\Catalog\Models\OfferPrice;
 use App\Modules\Catalog\Presenters\OfferTerms;
+use App\Modules\Catalog\Queries\BranchToday;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
 use App\Support\Money\Money;
@@ -24,6 +25,7 @@ final readonly class SetOfferPrice
     public function __construct(
         private Branches $branches,
         private Settings $settings,
+        private BranchToday $today,
     ) {}
 
     /**
@@ -39,6 +41,10 @@ final readonly class SetOfferPrice
             ->where('offer_duration_id', $duration->id)
             ->where('branch_id', $branchId)
             ->first();
+        // Un prix programmé dont le jour est passé prend sa place avant tout changement.
+        if ($existing !== null && $existing->nextAppliesOn($this->today->day($branchId))) {
+            $existing->fill(['price' => $existing->priceOn($this->today->day($branchId)), 'next_amount_minor' => null, 'next_from' => null])->save();
+        }
 
         if ($amount === null || trim($amount) === '') {
             $existing?->delete();

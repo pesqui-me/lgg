@@ -100,7 +100,7 @@
                 @foreach ($cards as $card)
                     <article wire:key="offer-{{ $card['publicId'] }}" @class([
                         'relative flex flex-col gap-3 rounded-md border border-line bg-surface p-4 transition-shadow',
-                        'hover:border-ink-muted hover:shadow-[0_2px_10px_rgba(0,0,0,.06)]' => $canManage && ! $card['archived'],
+                        'hover:border-ink-muted hover:shadow-[0_2px_10px_rgba(0,0,0,.06)]',
                         'bg-surface-sunken/50' => $card['archived'] || $card['draft'],
                     ])>
                         <div class="flex items-center gap-2">
@@ -112,11 +112,7 @@
                         </div>
                         <div>
                             <h2 class="text-[22px] font-extrabold leading-tight tracking-tight ng-condensed">
-                                @if ($canManage && ! $card['archived'])
-                                    <a href="{{ route('catalog.offers.edit', $card['publicId']) }}" wire:navigate class="after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ink">{{ $card['name'] }}</a>
-                                @else
-                                    {{ $card['name'] }}
-                                @endif
+                                <a href="{{ route('catalog.offers.show', $card['publicId']) }}" wire:navigate class="after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ink">{{ $card['name'] }}</a>
                             </h2>
                             <p class="mt-1.5 flex min-w-0 items-center gap-1.5 text-ink-muted">
                                 <span class="shrink-0 rounded-xs bg-surface-sunken px-1.5 py-0.5 font-mono text-[12.5px] font-semibold text-ink">{{ $card['code'] }}</span>
@@ -134,11 +130,17 @@
                                         @if ($row['perMonth'])
                                             <p class="truncate text-[12px] text-ink-muted">{{ $row['perMonth'] }}@if ($row['saving'] > 0)<span class="ml-1.5 font-bold text-success">−{{ $row['saving'] }} %</span>@endif</p>
                                         @endif
+                                        @if ($row['next'])
+                                            <p class="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-brand-ink"><x-ui.icon name="calendar" :size="13" />{{ $row['next'] }}</p>
+                                        @endif
                                     </div>
                                     <p @class(['shrink-0 text-right text-[16px] font-extrabold tabular-nums whitespace-nowrap', 'text-ink-muted font-semibold text-[14px]' => $row['price'] === null])>{{ $row['price'] ?? $l('not_priced') }}</p>
                                 </li>
                             @endforeach
                         </ul>
+                        @if ($card['figures'] !== null && $card['status'] === 'on_sale')
+                            <p class="flex items-center gap-1.5 text-[13px] text-ink-muted"><x-ui.icon name="users" :size="15" />{{ $card['kind'] === 'single' ? $l('figures_single', ['sales' => $card['figures']['sales']]) : $l('figures', ['active' => $card['figures']['active'], 'sales' => $card['figures']['sales']]) }}</p>
+                        @endif
                         @if ($card['badges'] !== [])
                             <div class="flex flex-wrap gap-1.5">
                                 @foreach ($card['badges'] as $badge)

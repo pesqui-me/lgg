@@ -44,6 +44,9 @@ On stocke les **faits** (dates, événements), on **calcule** les états :
 - Droit d'accès : `starts_on`, `base_ends_on`, somme des jours de pause, `cancelled_at`
   → `EntitlementStatus` calculé (programmé, actif, en pause, expiré, épuisé, annulé).
 - Commande : payée si la somme des paiements nets ≥ total.
+- Prix d'une offre : `offer_prices` garde le prix du jour et, s'il y en a un, le prochain prix
+  (`next_amount_minor`, `next_from`). Le prix vendu se lit dans la date du jour de la succursale ;
+  la prochaine écriture du prix range un prochain prix dont le jour est passé.
 
 Un statut peut être mis en cache dans une colonne **uniquement** s'il est recalculé par
 l'Action qui change les faits, jamais par un cron.
@@ -52,7 +55,7 @@ l'Action qui change les faits, jamais par un cron.
 
 ```
 organization (1 ligne)          branches ─┬─ staff_assignments ── staff
-                                          ├─ offer_prices ── offer_durations ── offers
+                                          ├─ offer_prices ── offer_durations ── offers ── offer_events
 licence (fichier, pas une table)          ├─ cash_days
                                           ├─ access_points ── access_events ── visits
 people ─┬─ credentials (qr, barcode, badge, fingerprint_ref, face_ref)

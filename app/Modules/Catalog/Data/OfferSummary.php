@@ -35,5 +35,9 @@ final readonly class OfferSummary
         public string $durationLabel = '',
         /** L'offre permet la pause (abonnements). */
         public bool $allowPause = false,
+        /** Nouveau prix programmé, à annoncer à la caisse et sur le site. */
+        public ?Money $nextPrice = null,
+        /** Jour (AAAA-MM-JJ, succursale) où il s'applique. */
+        public ?string $nextFrom = null,
     ) {}
 }

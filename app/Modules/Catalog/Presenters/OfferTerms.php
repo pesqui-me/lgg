@@ -8,6 +8,7 @@ use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 
 /**
  * Conditions d'une offre en mots : « Accès illimité pendant 3 mois », « 10 séances, valables
@@ -77,5 +78,17 @@ final class OfferTerms
         return $value !== null && $unit !== null
             ? trans_choice('catalog::catalog.units.'.$unit->value, $value, ['count' => $value], $locale)
             : '';
+    }
+
+    /** Un jour court pour annoncer un prix : « 1 janv. ». */
+    public static function day(string $date, ?string $locale = null): string
+    {
+        return CarbonImmutable::parse($date)->settings(['locale' => $locale ?? app()->getLocale()])->isoFormat('D MMM');
+    }
+
+    /** Un jour complet : « 1 janvier 2027 ». */
+    public static function longDay(string $date, ?string $locale = null): string
+    {
+        return CarbonImmutable::parse($date)->settings(['locale' => $locale ?? app()->getLocale()])->isoFormat('D MMMM YYYY');
     }
 }

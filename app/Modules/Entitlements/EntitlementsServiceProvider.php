@@ -19,6 +19,7 @@ use App\Modules\Entitlements\Queries\AccessChecks;
 use App\Modules\Entitlements\Queries\EntitlementClientSegments;
 use App\Modules\Entitlements\Queries\EntitlementClientStatuses;
 use App\Modules\Entitlements\Queries\EntitlementFigures;
+use App\Modules\Entitlements\Queries\EntitlementOfferHolders;
 use App\Modules\Entitlements\Queries\EntitlementTodos;
 use App\Modules\Entitlements\Support\EntitlementDesk;
 use App\Modules\Organization\Data\SettingDefinition;
@@ -36,6 +37,7 @@ use App\Support\Home\HomeColumn;
 use App\Support\Home\HomeKind;
 use App\Support\Home\HomePanel;
 use App\Support\Home\HomeRegistry;
+use App\Support\Offers\OfferHolders;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -49,6 +51,7 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $this->app->bind(ClientAccess::class, AccessChecks::class);
         $this->app->bind(ClientStatuses::class, EntitlementClientStatuses::class);
         $this->app->bind(ClientSegments::class, EntitlementClientSegments::class);
+        $this->app->bind(OfferHolders::class, EntitlementOfferHolders::class);
     }
 
     public function boot(SettingsRegistry $registry, ClientPanels $panels, ClientJournal $journal, ClientErasure $erasure, HomeRegistry $home, CommandRegistry $commands): void

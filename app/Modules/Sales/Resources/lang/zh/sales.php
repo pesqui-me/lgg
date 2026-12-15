@@ -31,6 +31,7 @@ return [
     ],
     'desk' => [
         'title' => '新建销售',
+        'next_price' => ':date 起 :price',
         'pick_branch' => '请先在页头选择门店：每笔销售都属于一个门店。',
         'client' => '客户',
         'find_client' => '查找客户',

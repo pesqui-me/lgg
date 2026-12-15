@@ -12,8 +12,14 @@ use App\Modules\Catalog\Models\OfferPrice;
 use App\Modules\Catalog\Presenters\OfferTerms;
 use Illuminate\Database\Eloquent\Builder;
 
+/**
+ * Ce que chaque succursale vend aujourd'hui, au prix du jour : un prix programmé dont le jour est
+ * arrivé s'applique sans attendre qu'on le range.
+ */
 final readonly class OfferDirectory implements Offers
 {
+    public function __construct(private BranchToday $today) {}
+
     public function publicForBranch(int $branchId, ?string $locale = null): array
     {
         return $this->list($this->query($branchId)
@@ -56,9 +62,11 @@ final readonly class OfferDirectory implements Offers
      */
     private function list(Builder $query, ?string $locale): array
     {
+        $days = $this->today->days();
+
         return array_values($query->get()
             ->sortBy(fn (OfferPrice $p): string => sprintf('%05d-%s-%05d', $p->offer->sort_order, $p->offer->code, $p->duration->sort_order ?? 0))
-            ->map(fn (OfferPrice $p): OfferSummary => $this->present($p, $locale))
+            ->map(fn (OfferPrice $p): OfferSummary => $this->present($p, $locale, $days[$p->branch_id] ?? null))
             ->all());
     }
 
@@ -79,7 +87,7 @@ final readonly class OfferDirectory implements Offers
             ->with(['offer', 'duration']);
     }
 
-    private function present(OfferPrice $price, ?string $locale): OfferSummary
+    private function present(OfferPrice $price, ?string $locale, ?string $today = null): OfferSummary
     {
         $offer = $price->offer;
         $duration = $price->duration;
@@ -88,6 +96,8 @@ final readonly class OfferDirectory implements Offers
         $sessions = $duration?->sessions;
         $name = $offer->name->in($locale);
         $label = OfferTerms::durationLabel($offer->kind, $value, $unit, $sessions, $locale);
+        $today ??= $this->today->day($price->branch_id);
+        $pending = $price->hasPendingAfter($today);
 
         return new OfferSummary(
             $duration !== null ? $duration->public_id : $offer->public_id,
@@ -100,11 +110,13 @@ final readonly class OfferDirectory implements Offers
             $sessions,
             $offer->all_branches_access,
             $price->branch_id,
-            $price->price,
+            $price->priceOn($today),
             $offer->public_id,
             $name,
             $label,
             $offer->kind->canPause() && $offer->allow_pause,
+            $pending ? $price->nextPrice() : null,
+            $pending ? $price->next_from?->toDateString() : null,
         );
     }
 }

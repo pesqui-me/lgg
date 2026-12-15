@@ -19,7 +19,12 @@
                 <p class="text-sm text-ink-muted">{{ $offer->description }}</p>
             @endif
             <div class="mt-auto flex flex-wrap items-end justify-between gap-3">
-                <p class="text-3xl font-black tabular-nums">{{ $offer->price->format($locale) }}</p>
+                <div>
+                    <p class="text-3xl font-black tabular-nums">{{ $offer->price->format($locale) }}</p>
+                    @if ($offer->nextPrice !== null && $offer->nextFrom !== null)
+                        <p class="mt-1 text-sm font-semibold text-ink-muted">{{ __('site::site.offer.next_price', ['date' => OfferTerms::longDay($offer->nextFrom, $locale), 'price' => $offer->nextPrice->format($locale)]) }}</p>
+                    @endif
+                </div>
                 @if ($canBuy)
                     <a href="{{ route('site.purchase', ['club' => strtolower($club->code), 'offer' => $offer->publicId]) }}" class="inline-flex h-11 items-center rounded-sm bg-brand px-5 font-bold uppercase tracking-wide text-on-brand hover:bg-brand-strong">{{ __('site::site.offer.buy') }}</a>
                 @endif

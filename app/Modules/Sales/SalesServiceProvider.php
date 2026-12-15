@@ -21,6 +21,7 @@ use App\Modules\Sales\Livewire\SaleShow;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\SaleCommands;
 use App\Modules\Sales\Queries\SalesFigures;
+use App\Modules\Sales\Queries\SalesOfferSales;
 use App\Support\Clients\ClientAlerts;
 use App\Support\Clients\ClientErasure;
 use App\Support\Clients\ClientJournal;
@@ -38,6 +39,7 @@ use App\Support\Notifications\EventDefinition;
 use App\Support\Notifications\NotificationCatalog;
 use App\Support\Notifications\Recipient;
 use App\Support\Notifications\Rule;
+use App\Support\Offers\OfferSales;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -48,8 +50,9 @@ final class SalesServiceProvider extends ServiceProvider
         $this->app->scoped(BranchCodes::class);
     }
 
-    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientJournal $journal, ClientAlerts $alerts, ClientErasure $erasure, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands): void
+    public function boot(SettingsRegistry $registry, NotificationCatalog $catalog, ClientJournal $journal, ClientAlerts $alerts, ClientErasure $erasure, Navigation $navigation, HomeRegistry $home, CommandRegistry $commands, OfferSales $offerSales): void
     {
+        $offerSales->add(SalesOfferSales::class);
         $navigation->add(new NavItem('sales', 'sales::sales.nav', 'sales.index', 'shopping-bag', ['sales.view'], order: 20, activeRoutes: 'sales.*'));
 
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
