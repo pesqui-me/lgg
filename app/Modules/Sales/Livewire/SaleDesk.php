@@ -10,10 +10,14 @@ use App\Modules\Catalog\Data\RegistrationFee;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Contracts\Entitlements;
+use App\Modules\Identity\Contracts\StaffApprovals;
+use App\Modules\Identity\Contracts\StaffDirectory;
+use App\Modules\Identity\Exceptions\StationRefused;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Sales\Actions\RecordSale;
 use App\Modules\Sales\Data\NewSale;
 use App\Modules\Sales\Data\PaymentInput;
+use App\Modules\Sales\Data\PlanChangeQuote;
 use App\Modules\Sales\Data\SaleLineInput;
 use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Exceptions\SaleRefused;
@@ -21,6 +25,7 @@ use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\DeskCatalog;
+use App\Modules\Sales\Queries\PlanChanges;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\ClientStatuses;
 use App\Support\Money\Money;
@@ -31,6 +36,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -56,8 +62,10 @@ final class SaleDesk extends Component
     /**
      * Chaque ligne du ticket : l'offre, et son début. « follow » : l'abonnement commence à la suite
      * de ce que le client a déjà payé (le choix par défaut) ; sinon le jour choisi dans startsOn.
+     * « change » : changement de formule, l'abonnement commence aujourd'hui et remplace celui en
+     * cours, dont les jours payés restants sont déduits du prix.
      *
-     * @var list<array{offer: string, startsOn: string, follow: bool}>
+     * @var list<array{offer: string, startsOn: string, follow: bool, change: bool}>
      */
     public array $lines = [];
 
@@ -106,6 +114,20 @@ final class SaleDesk extends Component
     /** La vente enregistrée : le ticket passe en « Encaissé ». */
     public string $sold = '';
 
+    /** Changement de formule à l'accueil : le gérant choisi pour le confirmer, et son code. */
+    public string $approverId = '';
+
+    public string $approvalPin = '';
+
+    public string $approvalError = '';
+
+    /** Qui a confirmé le changement de formule (code vérifié ici), et pour quoi : client, abonnement, offre. */
+    #[Locked]
+    public ?int $approvedBy = null;
+
+    #[Locked]
+    public string $approvedFor = '';
+
     public function mount(Clients $clients, Offers $offers, BranchContext $context, BranchClock $clock): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
@@ -135,6 +157,7 @@ final class SaleDesk extends Component
         $this->clientSearch = '';
         $this->skipFee = false;
         $this->dropUnavailable($offers, $context);
+        $this->dropChange();
     }
 
     public function clearClient(Offers $offers, BranchContext $context): void
@@ -143,6 +166,7 @@ final class SaleDesk extends Component
         $this->clientRef = '';
         $this->skipFee = false;
         $this->dropUnavailable($offers, $context);
+        $this->dropChange();
     }
 
     /** Les frais d'inscription baissent le prix : comme une remise, seulement pour qui peut en faire. */
@@ -162,6 +186,9 @@ final class SaleDesk extends Component
         $this->gift = ! $this->gift;
         $this->discountPercent = '';
         $this->error = '';
+        if ($this->gift) {
+            $this->dropChange();
+        }
     }
 
     /** Une tuile : ses durées s'ouvrent ; une offre à durée unique va directement au ticket. */
@@ -239,6 +266,7 @@ final class SaleDesk extends Component
         if (isset($this->lines[$index]) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) === 1) {
             $this->lines[$index]['startsOn'] = $day;
             $this->lines[$index]['follow'] = false;
+            $this->lines[$index]['change'] = false;
         }
     }
 
@@ -253,7 +281,67 @@ final class SaleDesk extends Component
     {
         if (isset($this->lines[$index])) {
             $this->lines[$index]['follow'] = true;
+            $this->lines[$index]['change'] = false;
         }
+    }
+
+    /**
+     * « Changer de formule » : la ligne commence aujourd'hui et remplace l'abonnement en cours ; ses
+     * jours payés restants sont déduits. Une seule ligne par vente, jamais avec une formule offerte.
+     */
+    public function startChange(int $index, Offers $offers, BranchContext $context, BranchClock $clock, PlanChanges $changes): void
+    {
+        $branchId = $context->id();
+        if ($branchId === null || ! isset($this->lines[$index]) || $this->gift) {
+            return;
+        }
+        $change = $this->changeFor($index, $this->quotes($offers, $branchId), $branchId, $changes);
+        if ($change === null || ! $change->allowed()) {
+            return;
+        }
+        $today = $clock->today($branchId);
+        $lines = [];
+        foreach ($this->lines as $i => $line) {
+            $lines[] = $i === $index ? [...$line, 'startsOn' => $today, 'follow' => false, 'change' => true] : [...$line, 'change' => false];
+        }
+        $this->lines = $lines;
+    }
+
+    /** Le gérant confirme le changement de formule à l'accueil, avec son code de poste. */
+    public function approveChange(Offers $offers, BranchContext $context, PlanChanges $changes, StaffApprovals $approvals): void
+    {
+        $this->approvalError = '';
+        $branchId = $context->id();
+        $index = $this->changeIndex();
+        if ($branchId === null || $index === null || $this->personId === null) {
+            return;
+        }
+        $change = $this->changeFor($index, $this->quotes($offers, $branchId), $branchId, $changes);
+        $approverId = (int) $this->approverId;
+        if ($change === null || ! array_key_exists($approverId, $approvals->approvers($branchId, 'sales.change_plan'))) {
+            $this->approvalError = __('sales::sales.desk.change.pick_manager');
+
+            return;
+        }
+        try {
+            $approvals->approve($approverId, $this->approvalPin, $branchId, 'sales.change_plan');
+        } catch (StationRefused $e) {
+            $this->approvalError = $e->getMessage();
+            $this->approvalPin = '';
+
+            return;
+        }
+        $this->approvedBy = $approverId;
+        $this->approvedFor = $this->approvalKey($change, $index);
+        $this->approvalPin = '';
+        if ($this->error === __('sales::sales.errors.change_needs_manager')) {
+            $this->error = '';
+        }
+    }
+
+    public function clearApproval(): void
+    {
+        $this->reset('approvedBy', 'approvedFor', 'approvalPin', 'approvalError');
     }
 
     /** Le calendrier « Autre date » écrit directement dans la ligne. */
@@ -261,6 +349,7 @@ final class SaleDesk extends Component
     {
         if (preg_match('/^(\d+)\.startsOn$/', $key, $m) === 1 && isset($this->lines[(int) $m[1]])) {
             $this->lines[(int) $m[1]]['follow'] = false;
+            $this->lines[(int) $m[1]]['change'] = false;
         }
     }
 
@@ -367,7 +456,20 @@ final class SaleDesk extends Component
         }
 
         $today = app(BranchClock::class)->today($branchId);
-        $plan = $this->plan($this->quotes($offers, $branchId), $this->standing($today), $today, $branchId);
+        $quotes = $this->quotes($offers, $branchId);
+        $plan = $this->plan($quotes, $this->standing($today), $today, $branchId);
+        // À l'accueil, un changement de formule attend la confirmation du gérant, pour ce client et cette formule.
+        $changeIndex = $this->changeIndex();
+        $approvedBy = null;
+        if ($changeIndex !== null && ! Gate::allows('sales.change_plan')) {
+            $change = $this->changeFor($changeIndex, $quotes, $branchId, app(PlanChanges::class));
+            if ($change === null || $this->approvedBy === null || $this->approvedFor !== $this->approvalKey($change, $changeIndex)) {
+                $this->error = __('sales::sales.errors.change_needs_manager');
+
+                return;
+            }
+            $approvedBy = $this->approvedBy;
+        }
         foreach ($plan as $i => $row) {
             if ($this->lines[$i]['offer'] !== '' && $row['start'] < $today) {
                 $this->error = __('sales::sales.errors.start_in_past');
@@ -382,7 +484,7 @@ final class SaleDesk extends Component
                 if ($line['offer'] === '') {
                     continue;
                 }
-                $lines[] = new SaleLineInput($line['offer'], CarbonImmutable::parse($plan[$i]['start']));
+                $lines[] = new SaleLineInput($line['offer'], CarbonImmutable::parse($plan[$i]['start']), $line['change']);
             }
             $currency = $totals['currency'];
             $payments = [];
@@ -415,6 +517,7 @@ final class SaleDesk extends Component
                 $this->promoCode !== '' ? $this->promoCode : null,
                 $this->skipFee && $totals['fee'] !== null,
                 $this->gift,
+                $approvedBy,
             ), is_int($id) ? $id : null);
         } catch (SaleRefused $e) {
             $this->error = $e->getMessage();
@@ -432,12 +535,12 @@ final class SaleDesk extends Component
     /** Ticket suivant : on garde la succursale, on repart de zéro. */
     public function newSale(BranchContext $context, BranchClock $clock): void
     {
-        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift');
+        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor');
         $this->lines = [self::line('', $clock->today($context->id()))];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
 
-    public function render(Clients $clients, Offers $offers, BranchContext $context, Settings $settings, DeskCatalog $catalog, BranchClock $clock, BranchCodes $codes): View
+    public function render(Clients $clients, Offers $offers, BranchContext $context, Settings $settings, DeskCatalog $catalog, BranchClock $clock, BranchCodes $codes, PlanChanges $changes, StaffApprovals $approvals): View
     {
         $branchId = $context->id();
         $locale = app()->getLocale();
@@ -451,6 +554,19 @@ final class SaleDesk extends Component
             ? (app(ClientStatuses::class)->for([$this->personId], $branchId)[$this->personId] ?? null)
             : null;
         $sale = $this->sold !== '' ? Sale::query()->where('public_id', $this->sold)->first() : null;
+        $sale?->load('planChange');
+        // Changer de formule : ce que vaudrait l'avoir pour la ligne ouverte, et pourquoi ce n'est pas possible.
+        $change = $branchId !== null && $sale === null ? $this->changeFor($this->active, $quotes, $branchId, $changes) : null;
+        $changeIndex = $this->changeIndex();
+        $changeRefusal = match (true) {
+            $change === null => null,
+            $this->gift => 'not_with_gift',
+            $changeIndex !== null && $changeIndex !== $this->active => 'one_line',
+            default => $change->refusal,
+        };
+        $canChange = Gate::allows('sales.change_plan');
+        $needsApproval = $change !== null && $changeIndex === $this->active && ! $canChange;
+        $approved = $needsApproval && $this->approvedBy !== null && $this->approvedFor === $this->approvalKey($change, $this->active);
 
         return view('sales::livewire.desk', [
             'branchId' => $branchId,
@@ -476,6 +592,12 @@ final class SaleDesk extends Component
             'sale' => $sale,
             'saleRef' => $sale !== null ? $sale->reference($codes->code($sale->branch_id)) : '',
             'locale' => $locale,
+            'change' => $change,
+            'changeRefusal' => $changeRefusal,
+            'needsApproval' => $needsApproval,
+            'approvers' => $needsApproval && ! $approved ? $approvals->approvers($branchId, 'sales.change_plan') : [],
+            'approvedName' => $approved ? $this->staffName($this->approvedBy) : '',
+            'soldApprover' => $sale?->planChange?->approved_by !== null ? $this->staffName($sale->planChange->approved_by) : '',
         ]);
     }
 
@@ -484,7 +606,7 @@ final class SaleDesk extends Component
      * choisir le début, ce que chaque choix coûte au client (jours perdus, jours non couverts).
      *
      * @param  array<string, PriceQuote>  $quotes
-     * @return list<array{index: int, quote: PriceQuote|null, active: bool, period: string, start: string, startsOn: string, today: bool, after: string|null, afterOn: bool, custom: bool, dated: bool, end: string|null, lost: int, lostToday: int, gap: array{0: string, 1: string}|null, max: string|null}>
+     * @return list<array{index: int, quote: PriceQuote|null, active: bool, period: string, start: string, startsOn: string, today: bool, after: string|null, afterOn: bool, custom: bool, dated: bool, end: string|null, lost: int, lostToday: int, gap: array{0: string, 1: string}|null, max: string|null, change: bool}>
      */
     private function ticket(array $quotes, ?HolderStanding $standing, string $today, ?int $branchId, string $locale): array
     {
@@ -492,8 +614,8 @@ final class SaleDesk extends Component
         $rows = [];
         foreach ($this->lines as $i => $line) {
             $quote = $quotes[$line['offer']] ?? null;
-            $row = $plan[$i] ?? ['start' => $line['startsOn'], 'after' => null, 'end' => null, 'lost' => 0, 'lostToday' => 0, 'gap' => null, 'max' => null];
-            $afterOn = $row['after'] !== null && $row['start'] === $row['after'];
+            $row = $plan[$i] ?? ['start' => $line['startsOn'], 'after' => null, 'end' => null, 'lost' => 0, 'lostToday' => 0, 'gap' => null, 'max' => null, 'change' => false];
+            $afterOn = ! $row['change'] && $row['after'] !== null && $row['start'] === $row['after'];
             $rows[] = [
                 'index' => $i,
                 'quote' => $quote,
@@ -501,16 +623,17 @@ final class SaleDesk extends Component
                 'period' => $quote !== null ? $this->period($quote, $row['start'], $today, $locale) : '',
                 'start' => $row['start'],
                 'startsOn' => $line['startsOn'],
-                'today' => ! $afterOn && $row['start'] === $today,
+                'today' => ! $afterOn && ! $row['change'] && $row['start'] === $today,
                 'after' => $row['after'],
                 'afterOn' => $afterOn,
-                'custom' => ! $afterOn && $row['start'] !== $today,
+                'custom' => ! $afterOn && ! $row['change'] && $row['start'] !== $today,
                 'dated' => $quote !== null && $quote->offer->kind !== OfferKind::Single,
                 'end' => $row['end'],
                 'lost' => $row['lost'],
                 'lostToday' => $row['lostToday'],
                 'gap' => $row['gap'],
                 'max' => $row['max'],
+                'change' => $row['change'],
             ];
         }
 
@@ -523,7 +646,7 @@ final class SaleDesk extends Component
      * Pour chaque ligne : les jours déjà payés qu'elle chevauche (perdus) et le trou avant elle.
      *
      * @param  array<string, PriceQuote>  $quotes
-     * @return array<int, array{start: string, after: string|null, end: string|null, lost: int, lostToday: int, gap: array{0: string, 1: string}|null, max: string}>
+     * @return array<int, array{start: string, after: string|null, end: string|null, lost: int, lostToday: int, gap: array{0: string, 1: string}|null, max: string, change: bool}>
      */
     private function plan(array $quotes, ?HolderStanding $standing, string $today, int $branchId): array
     {
@@ -535,7 +658,13 @@ final class SaleDesk extends Component
             $quote = $quotes[$line['offer']] ?? null;
             $membership = $quote !== null && $quote->offer->kind === OfferKind::Membership;
             $after = $membership ? $coverage->nextStart($today) : null;
-            $start = $line['follow'] && $after !== null ? $after : $line['startsOn'];
+            // Changement de formule : aujourd'hui, et l'abonnement en cours s'arrête hier (aucun jour perdu).
+            $change = $membership && $line['change'];
+            $start = match (true) {
+                $change => $today,
+                $line['follow'] && $after !== null => $after,
+                default => $line['startsOn'],
+            };
             $end = $quote !== null && $quote->offer->kind !== OfferKind::Single
                 ? $entitlements->lastDay(CarbonImmutable::parse($start), $quote->offer->kind, $quote->offer->durationValue, $quote->offer->durationUnit)?->toDateString()
                 : null;
@@ -543,10 +672,11 @@ final class SaleDesk extends Component
                 'start' => $start,
                 'after' => $after,
                 'end' => $end,
-                'lost' => $membership ? $coverage->overlapFrom($start) : 0,
+                'lost' => $membership && ! $change ? $coverage->overlapFrom($start) : 0,
                 'lostToday' => $membership ? $coverage->overlapFrom($today) : 0,
                 'gap' => $membership && $start > $today ? $coverage->gapBefore($start, $today) : null,
                 'max' => $after !== null && $after > $window ? $after : $window,
+                'change' => $change,
             ];
             // Un deuxième abonnement dans le même ticket s'enchaîne sur le premier.
             if ($membership && $end !== null) {
@@ -580,11 +710,62 @@ final class SaleDesk extends Component
     }
 
     /**
-     * @return array{offer: string, startsOn: string, follow: bool}
+     * @return array{offer: string, startsOn: string, follow: bool, change: bool}
      */
     private static function line(string $offer, string $today): array
     {
-        return ['offer' => $offer, 'startsOn' => $today, 'follow' => true];
+        return ['offer' => $offer, 'startsOn' => $today, 'follow' => true, 'change' => false];
+    }
+
+    private function staffName(int $staffId): string
+    {
+        return app(StaffDirectory::class)->names([$staffId])[$staffId] ?? '';
+    }
+
+    /** La ligne qui change de formule, s'il y en a une. */
+    private function changeIndex(): ?int
+    {
+        foreach ($this->lines as $i => $line) {
+            if ($line['change']) {
+                return $i;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Le changement de formule que permettrait cette ligne (un abonnement, au prix de la ligne) ;
+     * null si ce n'est pas un abonnement ou si le client n'en a pas en cours ici.
+     *
+     * @param  array<string, PriceQuote>  $quotes
+     */
+    private function changeFor(int $index, array $quotes, int $branchId, PlanChanges $changes): ?PlanChangeQuote
+    {
+        $quote = $quotes[$this->lines[$index]['offer'] ?? ''] ?? null;
+        if ($this->personId === null || $quote === null || $quote->offer->kind !== OfferKind::Membership) {
+            return null;
+        }
+
+        return $changes->quote($this->personId, $branchId, $quote->price);
+    }
+
+    /** Ce que le gérant a confirmé : ce client, cet abonnement remplacé, cette nouvelle formule. */
+    private function approvalKey(PlanChangeQuote $change, int $index): string
+    {
+        return $this->personId.':'.$change->right->id.':'.($this->lines[$index]['offer'] ?? '');
+    }
+
+    /** Plus de changement de formule (autre client, formule offerte) : la ligne revient « à la suite ». */
+    private function dropChange(): void
+    {
+        foreach (array_keys($this->lines) as $i) {
+            if ($this->lines[$i]['change']) {
+                $this->lines[$i]['change'] = false;
+                $this->lines[$i]['follow'] = true;
+            }
+        }
+        $this->clearApproval();
     }
 
     /** « Du 15 déc. au 14 janv. », « Du 15 déc. au 14 mars · 10 séances », « Entrée aujourd'hui ». */
@@ -624,6 +805,12 @@ final class SaleDesk extends Component
             return;
         }
         $this->lines[$this->active]['offer'] = $publicId;
+        // Une autre formule : le changement se revoit (prix, accord du gérant donné pour l'ancienne).
+        if ($this->lines[$this->active]['change']) {
+            $this->lines[$this->active]['change'] = false;
+            $this->lines[$this->active]['follow'] = true;
+            $this->clearApproval();
+        }
     }
 
     /**
@@ -643,7 +830,7 @@ final class SaleDesk extends Component
 
     /**
      * @param  array<string, PriceQuote>|null  $quotes
-     * @return array{currency: string, list: Money, reduced: Money, subtotal: Money, discount: Money, percent: int, total: Money, paid: Money, rest: Money, maxDiscount: int, credit: bool, tooHigh: bool, fee: RegistrationFee|null, feeDue: Money}|null
+     * @return array{currency: string, list: Money, reduced: Money, subtotal: Money, discount: Money, percent: int, total: Money, paid: Money, rest: Money, maxDiscount: int, credit: bool, tooHigh: bool, fee: RegistrationFee|null, feeDue: Money, change: PlanChangeQuote|null, planCredit: Money}|null
      */
     private function totals(Offers $offers, BranchContext $context, Settings $settings, ?array $quotes = null): ?array
     {
@@ -675,7 +862,12 @@ final class SaleDesk extends Component
         $fee = $standing !== null && $standing->isNew ? $offers->registrationFee($branchId, $picked, app()->getLocale()) : null;
         $feeDue = $fee !== null && ! $this->skipFee && ! $this->gift ? $fee->due()->amountMinor : 0;
         $subtotal += $feeDue;
-        $total = max(0, $subtotal - $discount);
+        // Changement de formule : l'avoir (jours payés restants de l'abonnement remplacé) baisse le total.
+        $changeIndex = $this->gift ? null : $this->changeIndex();
+        $change = $changeIndex !== null ? $this->changeFor($changeIndex, $quotes, $branchId, app(PlanChanges::class)) : null;
+        $change = $change !== null && $change->allowed() ? $change : null;
+        $planCredit = $change !== null ? $change->credit->amountMinor : 0;
+        $total = max(0, $subtotal - $discount - $planCredit);
         $paid = $this->splitPay || trim($this->payments[0]['amount'] ?? '') !== '' ? $this->paidMinor($currency) : $total;
 
         return [
@@ -693,6 +885,8 @@ final class SaleDesk extends Component
             'tooHigh' => $tooHigh,
             'fee' => $fee,
             'feeDue' => Money::of($feeDue, $currency),
+            'change' => $change,
+            'planCredit' => Money::of($planCredit, $currency),
         ];
     }
 

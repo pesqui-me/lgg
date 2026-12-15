@@ -130,6 +130,11 @@ return [
         'closure_overlap' => 'Une fermeture est déjà notée :dates.',
         'closure_cancelled' => 'Cette fermeture est déjà annulée.',
         'closure_started' => 'La fermeture a commencé : elle ne s\'annule plus.',
+        'change_unavailable' => 'Cet abonnement ne peut plus être remplacé (terminé, annulé ou pas encore commencé).',
+        'change_started_today' => ':offer a commencé aujourd\'hui : remboursez plutôt sa vente, puis vendez la nouvelle formule.',
+        'change_paused' => ':offer est en pause ou a une pause prévue : la formule se change après la pause.',
+        'change_pending' => 'Une demande de pause ou de jours offerts attend une réponse sur :offer : traitez-la d\'abord.',
+        'change_scheduled' => 'Un abonnement est déjà payé après :offer : un changement de formule le chevaucherait.',
     ],
     'home' => [
         'figure_members' => 'Abonnés',
@@ -309,6 +314,8 @@ return [
         'unblocked' => 'Accès débloqué',
         'closure' => '{1} Salle fermée :dates (:reason) : :offer recule de 1 jour|[2,*] Salle fermée :dates (:reason) : :offer recule de :count jours',
         'closure_cancelled' => '{1} Fermeture :dates annulée : 1 jour repris sur :offer|[2,*] Fermeture :dates annulée : :count jours repris sur :offer',
+        'plan_changed' => '{0} Changement de formule : :offer s\'arrête le :date, sans avoir|{1} Changement de formule : :offer s\'arrête le :date, 1 jour en avoir|[2,*] Changement de formule : :offer s\'arrête le :date, :count jours en avoir',
+        'plan_change_undone' => 'Changement de formule remboursé : :offer reprend jusqu\'au :date',
     ],
     'erase' => [
         'running' => 'Abonnement :offer en cours ou à venir : à arrêter ou rembourser d\'abord.',

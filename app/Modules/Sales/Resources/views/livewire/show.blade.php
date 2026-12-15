@@ -35,10 +35,16 @@
         </ul>
         <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line px-4 py-3 text-[15px] sm:px-6">
             @if ($sale->discount_minor > 0)
-                <dt class="text-ink-muted">{{ $sale->total_minor === 0 ? __('sales::sales.desk.gift_line') : __('sales::sales.desk.discount') }} <span class="text-sm">({{ $sale->discount_reason }})</span></dt><dd class="text-right tabular-nums">− {{ $sale->discount()->format($locale) }}</dd>
+                <dt class="text-ink-muted">{{ $sale->planChange === null && $sale->total_minor === 0 ? __('sales::sales.desk.gift_line') : __('sales::sales.desk.discount') }} <span class="text-sm">({{ $sale->discount_reason }})</span></dt><dd class="text-right whitespace-nowrap tabular-nums">− {{ $sale->discount()->format($locale) }}</dd>
             @endif
-            <dt class="font-bold">{{ __('sales::sales.desk.total') }}</dt><dd class="text-right font-bold tabular-nums">{{ $sale->total()->format($locale) }}</dd>
+            @if ($sale->planChange)
+                <dt class="text-ink-muted">{{ trans_choice('sales::sales.desk.change.ticket_line', $sale->planChange->credit_days, ['count' => $sale->planChange->credit_days, 'old' => $sale->planChange->offer_name]) }} <span class="block text-sm">{{ __('sales::sales.desk.change.formula', ['paid' => $sale->planChange->paid($sale->currency)->format($locale), 'days' => $sale->planChange->paid_days, 'count' => $sale->planChange->credit_days]) }}</span></dt><dd class="text-right whitespace-nowrap tabular-nums text-success">− {{ $sale->credit()->format($locale) }}</dd>
+            @endif
+            <dt class="font-bold">{{ __('sales::sales.desk.total') }}</dt><dd class="text-right font-bold whitespace-nowrap tabular-nums">{{ $sale->total()->format($locale) }}</dd>
         </dl>
+        @if ($approver !== '')
+            <p class="flex items-center gap-1.5 border-t border-line px-4 py-2.5 text-sm text-ink-muted sm:px-6"><x-ui.icon name="key-round" :size="14" />{{ __('sales::sales.desk.change.confirmed_by', ['name' => $approver]) }}</p>
+        @endif
     </x-ui.card>
 
     <x-ui.card :title="__('sales::sales.desk.payments')" flush>
@@ -54,9 +60,9 @@
             @endforeach
         </ul>
         <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line px-4 py-3 text-[15px] sm:px-6">
-            <dt class="text-ink-muted">{{ __('sales::sales.desk.paid') }}</dt><dd class="text-right tabular-nums">{{ $sale->paid()->format($locale) }}</dd>
+            <dt class="text-ink-muted">{{ __('sales::sales.desk.paid') }}</dt><dd class="text-right whitespace-nowrap tabular-nums">{{ $sale->paid()->format($locale) }}</dd>
             @if ($sale->refunded_at === null)
-                <dt class="font-semibold">{{ __('sales::sales.desk.rest') }}</dt><dd class="text-right font-semibold tabular-nums">{{ $sale->balance()->format($locale) }}</dd>
+                <dt class="font-semibold">{{ __('sales::sales.desk.rest') }}</dt><dd class="text-right font-semibold whitespace-nowrap tabular-nums">{{ $sale->balance()->format($locale) }}</dd>
             @endif
         </dl>
 

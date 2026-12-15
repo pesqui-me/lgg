@@ -14,6 +14,8 @@ return [
         'locked' => 'Too many wrong codes: this profile is blocked for :minutes min on this station. A manager can unblock it.',
         'wrong_pin' => 'Wrong code. Attempts left: :count.',
         'mismatch' => 'The two codes do not match.',
+        'approval_not_allowed' => 'This person cannot confirm this here.',
+        'approval_locked' => 'Too many wrong codes: this person\'s confirmations are blocked for :minutes min.',
     ],
     'lock' => [
         'badge' => 'Front desk station · :branch',

@@ -14,6 +14,8 @@ return [
         'locked' => 'Zu viele falsche Codes: Dieses Profil ist :minutes Min. an diesem Platz gesperrt. Die Leitung kann es entsperren.',
         'wrong_pin' => 'Falscher Code. Verbleibende Versuche: :count.',
         'mismatch' => 'Die beiden Codes stimmen nicht überein.',
+        'approval_not_allowed' => 'Diese Person kann das hier nicht bestätigen.',
+        'approval_locked' => 'Zu viele falsche Codes: Die Bestätigungen dieser Person sind :minutes Min. gesperrt.',
     ],
     'lock' => [
         'badge' => 'Empfangsplatz · :branch',

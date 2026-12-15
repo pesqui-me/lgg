@@ -32,7 +32,7 @@ final readonly class EntitlementJournal implements JournalSource
         $events = array_values(EntitlementEvent::query()
             ->join('entitlements', 'entitlements.id', '=', 'entitlement_events.entitlement_id')
             ->where('entitlements.person_id', $personId)
-            ->whereIn('entitlement_events.type', ['granted', 'paused', 'resumed', 'cancelled', 'shifted', 'started_early', 'pause_requested', 'pause_refused', 'pause_withdrawn', 'closure', 'closure_cancelled'])
+            ->whereIn('entitlement_events.type', ['granted', 'paused', 'resumed', 'cancelled', 'shifted', 'started_early', 'pause_requested', 'pause_refused', 'pause_withdrawn', 'closure', 'closure_cancelled', 'plan_changed', 'plan_change_undone'])
             ->orderByDesc('entitlement_events.created_at')
             ->orderByDesc('entitlement_events.id')
             ->limit($limit)
@@ -57,6 +57,13 @@ final readonly class EntitlementJournal implements JournalSource
                         'dates' => self::closureDates($data['first'] ?? null, $data['last'] ?? null),
                         'reason' => ClosureReason::tryFrom(is_string($data['reason'] ?? null) ? $data['reason'] : '')?->label() ?? '',
                     ])],
+                    // Changement de formule : l'abonnement s'arrête la veille, ses jours payés restants vont en avoir.
+                    'plan_changed' => ['repeat', trans_choice('entitlements::entitlements.journal.plan_changed', (int) ($data['credit_days'] ?? 0), [
+                        'count' => (int) ($data['credit_days'] ?? 0),
+                        'offer' => $offer,
+                        'date' => $day($data['to'] ?? null),
+                    ])],
+                    'plan_change_undone' => ['undo-2', $t('plan_change_undone', ['date' => $day($data['to'] ?? null)])],
                     default => ['circle-x', $t('cancelled')],
                 };
                 $reason = $event->type === 'cancelled' && is_string($data['reason'] ?? null) ? $data['reason'] : null;

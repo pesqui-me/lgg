@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Livewire;
 
 use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Sales\Actions\AddSalePayment;
 use App\Modules\Sales\Actions\RefundSale;
 use App\Modules\Sales\Data\PaymentInput;
@@ -82,9 +83,9 @@ final class SaleShow extends Component
         }
     }
 
-    public function render(Clients $clients, BranchCodes $codes, BranchClock $clock): View
+    public function render(Clients $clients, BranchCodes $codes, BranchClock $clock, StaffDirectory $directory): View
     {
-        $sale = $this->sale($this->publicId)->load(['lines', 'payments']);
+        $sale = $this->sale($this->publicId)->load(['lines', 'payments', 'planChange']);
         $tz = $clock->timezone($sale->branch_id);
 
         return view('sales::livewire.show', [
@@ -99,6 +100,8 @@ final class SaleShow extends Component
             'canPay' => Gate::allows('sales.sell'),
             'canRefund' => Gate::allows('sales.refund'),
             'locale' => app()->getLocale(),
+            // Changement de formule : qui l'a confirmé (gérant ou direction).
+            'approver' => $sale->planChange?->approved_by !== null ? ($directory->names([$sale->planChange->approved_by])[$sale->planChange->approved_by] ?? '') : '',
         ]);
     }
 

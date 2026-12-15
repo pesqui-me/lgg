@@ -130,6 +130,11 @@ return [
         'closure_overlap' => 'Eine Schließung ist bereits eingetragen: :dates.',
         'closure_cancelled' => 'Diese Schließung ist bereits zurückgenommen.',
         'closure_started' => 'Die Schließung hat begonnen und lässt sich nicht mehr zurücknehmen.',
+        'change_unavailable' => 'Dieses Abo kann nicht mehr ersetzt werden (beendet, storniert oder noch nicht begonnen).',
+        'change_started_today' => ':offer hat heute begonnen: Erstatten Sie lieber den Verkauf und verkaufen Sie dann den neuen Tarif.',
+        'change_paused' => ':offer ist pausiert oder hat eine geplante Pause: Wechseln Sie den Tarif nach der Pause.',
+        'change_pending' => 'Eine Pausen- oder Geschenktage-Anfrage zu :offer wartet: Bearbeiten Sie sie zuerst.',
+        'change_scheduled' => 'Nach :offer ist schon ein Abo bezahlt: Ein Tarifwechsel würde es überschneiden.',
     ],
     'home' => [
         'figure_members' => 'Mitglieder',
@@ -309,6 +314,8 @@ return [
         'unblocked' => 'Zutritt freigegeben',
         'closure' => '{1} Studio geschlossen :dates (:reason): :offer um 1 Tag verlängert|[2,*] Studio geschlossen :dates (:reason): :offer um :count Tage verlängert',
         'closure_cancelled' => '{1} Schließung :dates zurückgenommen: 1 Tag auf :offer zurückgebucht|[2,*] Schließung :dates zurückgenommen: :count Tage auf :offer zurückgebucht',
+        'plan_changed' => '{0} Tarifwechsel: :offer endet am :date, ohne Gutschrift|{1} Tarifwechsel: :offer endet am :date, 1 Tag gutgeschrieben|[2,*] Tarifwechsel: :offer endet am :date, :count Tage gutgeschrieben',
+        'plan_change_undone' => 'Tarifwechsel erstattet: :offer läuft wieder bis :date',
     ],
     'erase' => [
         'running' => 'Mitgliedschaft :offer läuft oder beginnt bald: zuerst beenden oder erstatten.',

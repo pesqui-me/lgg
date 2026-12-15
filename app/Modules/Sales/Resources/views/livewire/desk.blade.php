@@ -166,13 +166,13 @@
                             $off = 'border-line bg-surface hover:border-line-control';
                             $sketch = \App\Modules\Sales\Presenters\StartSketch::of($standing, $today, $al['start'], $al['end'], $al['gap'],
                                 $standing?->lastOffer ?? __('sales::sales.desk.start.paid'),
-                                __('sales::sales.desk.start.sketch_next', ['offer' => $offerName, 'from' => $d($al['start']), 'to' => $al['end'] ? $d($al['end']) : ''])) ;
+                                __('sales::sales.desk.start.sketch_next', ['offer' => $offerName, 'from' => $d($al['start']), 'to' => $al['end'] ? $d($al['end']) : '']), $al['change']);
                             $tooFar = $al['max'] !== null && $al['start'] > $al['max'];
                             $inPast = $al['start'] < $today;
                         @endphp
                         <section aria-labelledby="start-title" wire:key="start-{{ $al['index'] }}" x-data class="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-3.5 sm:p-4">
                             <p id="start-title" class="text-[15px] font-extrabold">{{ __('sales::sales.desk.start.title') }}@if (count($ticket) > 1) <span class="font-semibold text-ink-muted">· {{ $offerName }}</span>@endif</p>
-                            <div role="group" aria-labelledby="start-title" class="relative grid grid-cols-1 gap-2 sm:grid-cols-3">
+                            <div role="group" aria-labelledby="start-title" @class(['relative grid grid-cols-1 gap-2', 'sm:grid-cols-2 2xl:grid-cols-4' => $change, 'sm:grid-cols-3' => ! $change])>
                                 @if ($al['after'])
                                     <button type="button" wire:click="startAfter({{ $al['index'] }})" aria-pressed="{{ $al['afterOn'] ? 'true' : 'false' }}" class="{{ $card }} {{ $al['afterOn'] ? $on : $off }}">
                                         <span class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -190,6 +190,18 @@
                                         <span class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.start.today_hint') }}</span>
                                     @endif
                                 </button>
+                                @if ($change)
+                                    {{-- Changer de formule : commence aujourd'hui, les jours payés restants deviennent un avoir. --}}
+                                    <button type="button" wire:click="startChange({{ $al['index'] }})" aria-pressed="{{ $al['change'] ? 'true' : 'false' }}" @disabled($changeRefusal !== null)
+                                            class="{{ $card }} {{ $al['change'] ? $on : $off }} disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-sunken/50">
+                                        <span @class(['flex items-center gap-1.5 text-[15px] font-extrabold leading-tight', 'text-ink-muted' => $changeRefusal !== null])><x-ui.icon name="repeat" :size="16" />{{ __('sales::sales.desk.change.card') }}</span>
+                                        @if ($changeRefusal !== null)
+                                            <span class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.change.off.'.$changeRefusal, ['price' => $change->paid?->format($locale) ?? '']) }}</span>
+                                        @else
+                                            <span class="text-[13px] font-semibold text-success">{{ trans_choice('sales::sales.desk.change.card_hint', $change->right->creditDays, ['count' => $change->right->creditDays, 'amount' => $change->credit->format($locale)]) }}</span>
+                                        @endif
+                                    </button>
+                                @endif
                                 <button type="button" x-on:click="$refs.day.showPicker ? $refs.day.showPicker() : $refs.day.focus()" aria-pressed="{{ $al['custom'] ? 'true' : 'false' }}" class="{{ $card }} {{ $al['custom'] ? $on : $off }}">
                                     <span class="flex items-center gap-1.5 text-[15px] font-extrabold leading-tight"><x-ui.icon name="calendar" :size="16" />{{ $al['custom'] ? __('sales::sales.desk.start_on_day', ['date' => $d($al['start'])]) : __('sales::sales.desk.start_other') }}</span>
                                     <span class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.start.other_hint', ['date' => $d((string) $al['max'])]) }}</span>
@@ -206,6 +218,9 @@
                                     @endforeach
                                     @foreach ($sketch['lost'] as $bar)
                                         <span class="absolute top-0 h-6 rounded-xs border-2 border-danger ng-hatch-danger" style="left: {{ $bar['left'] }}%; width: {{ $bar['width'] }}%"></span>
+                                    @endforeach
+                                    @foreach ($sketch['credit'] as $bar)
+                                        <span class="absolute top-0 flex h-6 items-center justify-center overflow-hidden rounded-xs border-2 border-dashed border-success bg-success-soft text-[11px] font-extrabold text-success" style="left: {{ $bar['left'] }}%; width: {{ $bar['width'] }}%">{{ $bar['width'] >= 9 ? __('sales::sales.desk.change.sketch') : '' }}</span>
                                     @endforeach
                                     @if ($sketch['gap'])
                                         <span class="absolute top-[2.25rem] h-6 rounded-xs border-2 border-dashed border-warning bg-warning-soft" style="left: {{ $sketch['gap']['left'] }}%; width: {{ $sketch['gap']['width'] }}%"></span>
@@ -225,6 +240,48 @@
                                     <x-ui.icon name="circle-alert" :size="18" class="mt-0.5 text-danger" />
                                     <p class="font-bold text-danger">{{ __('sales::sales.desk.start.too_far', ['date' => $d((string) $al['max'])]) }}</p>
                                 </div>
+                            @elseif ($al['change'] && $change)
+                                @php $notCredited = max(0, $change->right->leftDays - $change->right->creditDays); @endphp
+                                <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-2 rounded-sm border border-success/40 bg-success-soft px-3.5 py-3 text-[14px]">
+                                    <x-ui.icon name="repeat" :size="18" class="mt-0.5 text-success" />
+                                    <div class="min-w-0">
+                                        <p class="font-extrabold text-success">{{ __('sales::sales.desk.change.title', ['amount' => $change->credit->format($locale)]) }}</p>
+                                        <p class="mt-0.5">{{ trans_choice('sales::sales.desk.change.text', $change->right->creditDays, ['count' => $change->right->creditDays, 'old' => $change->right->offerName, 'offer' => $offerName, 'to' => $al['end'] ? $d($al['end']) : '']) }}</p>
+                                        @if ($notCredited > 0)
+                                            <p class="mt-1 text-[13px] text-ink-muted">{{ trans_choice('sales::sales.desk.change.bonus', $notCredited, ['count' => $notCredited]) }}</p>
+                                        @endif
+                                    </div>
+                                    @if ($needsApproval)
+                                        {{-- À l'accueil : le gérant confirme sur place avec son code de poste, sans se connecter. --}}
+                                        <div class="col-start-2 grid grid-cols-1 gap-2 rounded-sm border border-line bg-surface p-3" wire:key="approval">
+                                            @if ($approvedName !== '')
+                                                <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-bold text-success"><x-ui.icon name="circle-check" :size="17" />{{ __('sales::sales.desk.change.approved', ['name' => $approvedName]) }}
+                                                    <button type="button" wire:click="clearApproval" class="text-[13px] font-semibold text-ink-muted hover:text-ink hover:underline">{{ __('sales::sales.desk.change.approved_clear') }}</button></p>
+                                            @elseif ($approvers === [])
+                                                <p class="flex items-start gap-2 text-[14px]"><x-ui.icon name="key-round" :size="16" class="mt-0.5 shrink-0 text-ink-muted" /><span class="min-w-0">{{ __('sales::sales.desk.change.no_manager') }}</span></p>
+                                            @else
+                                                <p class="flex items-center gap-2 text-[14px] font-extrabold"><x-ui.icon name="key-round" :size="16" />{{ __('sales::sales.desk.change.manager_title') }}</p>
+                                                <p class="-mt-1 text-[13px] text-ink-muted">{{ __('sales::sales.desk.change.manager_text') }}</p>
+                                                <div class="grid grid-cols-1 gap-2 min-[30rem]:grid-cols-[minmax(0,1fr)_8rem_auto]">
+                                                    <label class="sr-only" for="f-approver">{{ __('sales::sales.desk.change.manager_pick') }}</label>
+                                                    <select id="f-approver" wire:model="approverId" class="h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[15px] focus:border-ink focus:outline-none">
+                                                        <option value="">{{ __('sales::sales.desk.change.manager_pick') }}</option>
+                                                        @foreach ($approvers as $id => $name)
+                                                            <option value="{{ $id }}">{{ $name }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <label class="sr-only" for="f-approval-pin">{{ __('sales::sales.desk.change.pin') }}</label>
+                                                    <input id="f-approval-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" wire:model="approvalPin" wire:keydown.enter.prevent="approveChange" placeholder="{{ __('sales::sales.desk.change.pin') }}"
+                                                           class="h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-center text-[17px] tracking-[0.3em] placeholder:text-[14px] placeholder:tracking-normal focus:border-ink focus:outline-none">
+                                                    <button type="button" wire:click="approveChange" wire:loading.attr="disabled" wire:target="approveChange" class="ng-press h-11 rounded-sm bg-ink px-4 text-[14px] font-bold text-ink-inverse disabled:opacity-50">{{ __('sales::sales.desk.change.confirm') }}</button>
+                                                </div>
+                                                @if ($approvalError !== '')
+                                                    <p role="alert" class="text-[13px] font-bold text-danger">{{ $approvalError }}</p>
+                                                @endif
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
                             @elseif ($al['lost'] > 0)
                                 <div role="alert" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-2 rounded-sm border border-danger bg-danger-soft px-3.5 py-3 text-[14px]">
                                     <x-ui.icon name="circle-alert" :size="18" class="mt-0.5 text-danger" />
@@ -232,9 +289,14 @@
                                         <p class="font-extrabold text-danger">{{ trans_choice('sales::sales.desk.start.lost_title', $al['lost'], ['count' => $al['lost'], 'name' => $client?->name ?? '']) }}</p>
                                         <p class="mt-0.5">{{ __('sales::sales.desk.start.lost_text', ['from' => $d($al['start']), 'to' => $d((string) $standing?->coveredUntil)]) }}</p>
                                     </div>
-                                    @if ($al['after'])
-                                        <div class="col-start-2">
-                                            <button type="button" wire:click="startAfter({{ $al['index'] }})" class="ng-press inline-flex min-h-10 items-center rounded-sm border border-line-control bg-surface px-3.5 py-1.5 text-left text-[14px] leading-snug font-bold hover:border-ink">{{ __('sales::sales.desk.start.use_after', ['date' => $d($al['after'])]) }}</button>
+                                    @if ($al['after'] || ($change && $changeRefusal === null))
+                                        <div class="col-start-2 flex flex-wrap gap-2">
+                                            @if ($al['after'])
+                                                <button type="button" wire:click="startAfter({{ $al['index'] }})" class="ng-press inline-flex min-h-10 items-center rounded-sm border border-line-control bg-surface px-3.5 py-1.5 text-left text-[14px] leading-snug font-bold hover:border-ink">{{ __('sales::sales.desk.start.use_after', ['date' => $d($al['after'])]) }}</button>
+                                            @endif
+                                            @if ($change && $changeRefusal === null)
+                                                <button type="button" wire:click="startChange({{ $al['index'] }})" class="ng-press inline-flex min-h-10 items-center gap-1.5 rounded-sm bg-ink px-3.5 py-1.5 text-left text-[14px] leading-snug font-bold text-ink-inverse"><x-ui.icon name="repeat" :size="15" />{{ __('sales::sales.desk.change.use', ['amount' => $change->credit->format($locale)]) }}</button>
+                                            @endif
                                         </div>
                                     @endif
                                 </div>
@@ -280,7 +342,16 @@
                                     <span class="shrink-0 tabular-nums">{{ \App\Support\Money\Money::of($line->total_minor, $sale->currency)->format($locale) }}</span>
                                 </li>
                             @endforeach
+                            @if ($sale->planChange)
+                                <li class="flex items-baseline justify-between gap-3 text-success">
+                                    <span class="min-w-0 font-semibold">{{ trans_choice('sales::sales.desk.change.ticket_line', $sale->planChange->credit_days, ['count' => $sale->planChange->credit_days, 'old' => $sale->planChange->offer_name]) }}</span>
+                                    <span class="shrink-0 font-bold tabular-nums">−{{ $sale->credit()->format($locale) }}</span>
+                                </li>
+                            @endif
                         </ul>
+                        @if ($soldApprover !== '')
+                            <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.change.confirmed_by', ['name' => $soldApprover]) }}</p>
+                        @endif
                         <div class="mt-1 flex flex-wrap gap-2">
                             <a href="{{ route('sales.receipt', $sale->public_id) }}" target="_blank" class="ng-press inline-flex h-11 items-center gap-1.5 rounded-sm border border-line-control px-3 text-[14px] font-bold hover:bg-surface-sunken"><x-ui.icon name="printer" :size="16" />{{ __('sales::sales.desk.receipt') }}</a>
                             <a href="{{ route('sales.show', $sale->public_id) }}" wire:navigate class="ng-press inline-flex h-11 items-center rounded-sm px-3 text-[14px] font-bold text-brand-ink hover:bg-surface-sunken">{{ __('sales::sales.desk.see_sale') }}</a>
@@ -327,6 +398,14 @@
                                             @endif
                                         @endif
                                     </dl>
+                                    @if ($row['change'] && $totals && $totals['change'])
+                                        @php $pc = $totals['change']; @endphp
+                                        {{-- L'avoir du changement de formule, avec son calcul. --}}
+                                        <div class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 rounded-sm bg-success-soft px-2.5 py-2 text-[14px] tabular-nums">
+                                            <p class="min-w-0 font-semibold">{{ trans_choice('sales::sales.desk.change.ticket_line', $pc->right->creditDays, ['count' => $pc->right->creditDays, 'old' => $pc->right->offerName]) }}<span class="block text-[12px] font-normal text-ink-muted">{{ __('sales::sales.desk.change.ticket_hint', ['paid' => $pc->paid?->format($locale) ?? '', 'days' => $pc->right->paidDays, 'count' => $pc->right->creditDays]) }}</span></p>
+                                            <p class="text-right font-bold text-success">−{{ $pc->credit->format($locale) }}</p>
+                                        </div>
+                                    @endif
                                     @if ($q->declined !== [] || $q->blocked !== [])
                                         <ul class="grid gap-1" aria-label="{{ __('sales::sales.desk.price_why') }}">
                                             @foreach ($q->declined as $text)
@@ -423,11 +502,14 @@
                     @if ($totals && $hasLine)
                         <div class="grid grid-cols-1 gap-3 border-t border-line px-4 py-3.5">
                             <dl class="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1 text-[14px] tabular-nums">
-                                @if (count($ticket) > 1 || $totals['discount']->isPositive() || $totals['feeDue']->isPositive())
+                                @if (count($ticket) > 1 || $totals['discount']->isPositive() || $totals['feeDue']->isPositive() || $totals['planCredit']->isPositive())
                                     <dt class="text-ink-muted">{{ __('sales::sales.desk.subtotal') }}</dt><dd class="text-right">{{ $totals['subtotal']->format($locale) }}</dd>
                                 @endif
                                 @if ($totals['discount']->isPositive())
                                     <dt class="text-ink-muted">{{ $gift ? __('sales::sales.desk.gift_line') : __('sales::sales.desk.discount_line', ['pct' => $totals['percent']]) }}</dt><dd class="text-right font-bold">−{{ $totals['discount']->format($locale) }}</dd>
+                                @endif
+                                @if ($totals['planCredit']->isPositive())
+                                    <dt class="text-ink-muted">{{ __('sales::sales.desk.change.credit') }}</dt><dd class="text-right font-bold text-success">−{{ $totals['planCredit']->format($locale) }}</dd>
                                 @endif
                                 <dt class="text-[15px] font-bold">{{ __('sales::sales.desk.to_pay') }}</dt><dd class="text-right text-[30px] font-extrabold leading-none ng-condensed">{{ $totals['total']->format($locale) }}</dd>
                             </dl>

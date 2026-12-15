@@ -6,6 +6,7 @@ namespace App\Modules\Identity;
 
 use App\Modules\Identity\Console\CreateOwnerCommand;
 use App\Modules\Identity\Console\InvitationLinkCommand;
+use App\Modules\Identity\Contracts\StaffApprovals;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Identity\Contracts\StationMode;
 use App\Modules\Identity\Enums\Permission;
@@ -20,6 +21,7 @@ use App\Modules\Identity\Listeners\SendInvitationOnInvite;
 use App\Modules\Identity\Livewire\BranchSwitcher;
 use App\Modules\Identity\Models\Staff;
 use App\Modules\Identity\Queries\StaffAccess;
+use App\Modules\Identity\Queries\StaffApprovalsQuery;
 use App\Modules\Identity\Queries\StaffDirectoryQuery;
 use App\Modules\Identity\Queries\StationModeQuery;
 use App\Modules\Organization\Data\SettingDefinition;
@@ -49,6 +51,7 @@ final class IdentityServiceProvider extends ServiceProvider
     {
         $this->app->bind(StaffDirectory::class, StaffDirectoryQuery::class);
         $this->app->bind(StationMode::class, StationModeQuery::class);
+        $this->app->bind(StaffApprovals::class, StaffApprovalsQuery::class);
     }
 
     public function boot(NotificationCatalog $catalog, SettingsRegistry $settings, Navigation $navigation, CommandRegistry $commands): void

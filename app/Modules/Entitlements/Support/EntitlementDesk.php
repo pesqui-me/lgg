@@ -8,11 +8,15 @@ use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Entitlements\Actions\CancelEntitlement;
 use App\Modules\Entitlements\Actions\ComputeBaseEnd;
+use App\Modules\Entitlements\Actions\EndForPlanChange;
 use App\Modules\Entitlements\Actions\GrantEntitlement;
+use App\Modules\Entitlements\Actions\UndoPlanChange;
 use App\Modules\Entitlements\Contracts\Entitlements;
+use App\Modules\Entitlements\Data\ChangeableRight;
 use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Queries\BranchRules;
+use App\Modules\Entitlements\Queries\ChangeableRights;
 use Carbon\CarbonImmutable;
 
 final readonly class EntitlementDesk implements Entitlements
@@ -22,6 +26,9 @@ final readonly class EntitlementDesk implements Entitlements
         private CancelEntitlement $cancel,
         private ComputeBaseEnd $baseEnd,
         private BranchRules $rules,
+        private ChangeableRights $changeable,
+        private EndForPlanChange $endForChange,
+        private UndoPlanChange $undoChange,
     ) {}
 
     public function presaleDays(int $branchId): int
@@ -46,5 +53,20 @@ final readonly class EntitlementDesk implements Entitlements
             return;
         }
         $this->cancel->handle($entitlement, $reason, $by);
+    }
+
+    public function changeable(int $personId, int $branchId): ?ChangeableRight
+    {
+        return $this->changeable->for($personId, $branchId);
+    }
+
+    public function endForChange(int $entitlementId, string $saleRef, ?int $by = null): ChangeableRight
+    {
+        return $this->endForChange->handle($entitlementId, $saleRef, $by);
+    }
+
+    public function undoChange(int $entitlementId, string $saleRef, ?int $by = null): void
+    {
+        $this->undoChange->handle($entitlementId, $saleRef, $by);
     }
 }

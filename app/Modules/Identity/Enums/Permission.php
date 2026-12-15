@@ -66,6 +66,11 @@ enum Permission: string
     case SalesRefund = 'sales.refund';
     /** Offrir une formule en entier : une vente à 0 F (100 % de remise), direction seule. */
     case SalesGive = 'sales.give';
+    /**
+     * Changer de formule en cours d'abonnement (les jours restants deviennent un avoir) : gérant et
+     * direction ; à l'accueil, un gérant le confirme avec son code de poste.
+     */
+    case SalesChangePlan = 'sales.change_plan';
 
     /**
      * Ce qu'un poste d'accueil partagé permet, quel que soit le rôle de la personne qui l'ouvre
@@ -88,6 +93,7 @@ enum Permission: string
             self::SalesSell,
             self::SalesDiscount,
             self::SalesRefund,
+            self::SalesChangePlan,
         ];
     }
 }

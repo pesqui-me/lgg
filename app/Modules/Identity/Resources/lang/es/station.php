@@ -14,6 +14,8 @@ return [
         'locked' => 'Demasiados códigos erróneos: este perfil está bloqueado :minutes min en este puesto. El gerente puede desbloquearlo.',
         'wrong_pin' => 'Código incorrecto. Intentos restantes: :count.',
         'mismatch' => 'Los dos códigos no coinciden.',
+        'approval_not_allowed' => 'Esta persona no puede confirmar esto aquí.',
+        'approval_locked' => 'Demasiados códigos erróneos: las confirmaciones de esta persona están bloqueadas :minutes min.',
     ],
     'lock' => [
         'badge' => 'Puesto de recepción · :branch',

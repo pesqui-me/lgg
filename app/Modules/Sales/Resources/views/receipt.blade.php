@@ -39,13 +39,16 @@
                             @if ($line->starts_on)<span class="block text-xs text-ink-muted">{{ __('sales::sales.show.starts', ['date' => $line->starts_on->locale($locale)->isoFormat('LL')]) }}</span>@endif
                             @if ($line->price_label !== null && $line->listPrice($sale->currency) !== null)<span class="block text-xs text-ink-muted">{{ __($line->isRegistrationFee() ? 'sales::sales.show.fee_rate' : 'sales::sales.show.rate', ['label' => $line->price_label, 'price' => $line->listPrice($sale->currency)->format($locale)]) }}</span>@endif
                         </td>
-                        <td class="py-2 text-right align-top tabular-nums">{{ $line->total($sale->currency)->format($locale) }}</td>
+                        <td class="py-2 text-right align-top whitespace-nowrap tabular-nums">{{ $line->total($sale->currency)->format($locale) }}</td>
                     </tr>
                 @endforeach
                 @if ($sale->discount_minor > 0)
-                    <tr><td class="py-1 pr-2">{{ $sale->total_minor === 0 ? __('sales::sales.desk.gift_line') : __('sales::sales.desk.discount') }}</td><td class="py-1 text-right tabular-nums">− {{ $sale->discount()->format($locale) }}</td></tr>
+                    <tr><td class="py-1 pr-2">{{ $sale->planChange === null && $sale->total_minor === 0 ? __('sales::sales.desk.gift_line') : __('sales::sales.desk.discount') }}</td><td class="py-1 text-right whitespace-nowrap tabular-nums">− {{ $sale->discount()->format($locale) }}</td></tr>
                 @endif
-                <tr class="font-bold"><td class="py-2 pr-2">{{ __('sales::sales.desk.total') }}</td><td class="py-2 text-right tabular-nums">{{ $sale->total()->format($locale) }}</td></tr>
+                @if ($sale->planChange)
+                    <tr><td class="py-1 pr-2">{{ trans_choice('sales::sales.desk.change.ticket_line', $sale->planChange->credit_days, ['count' => $sale->planChange->credit_days, 'old' => $sale->planChange->offer_name]) }}<span class="block text-xs text-ink-muted">{{ __('sales::sales.desk.change.formula', ['paid' => $sale->planChange->paid($sale->currency)->format($locale), 'days' => $sale->planChange->paid_days, 'count' => $sale->planChange->credit_days]) }}</span></td><td class="py-1 text-right align-top whitespace-nowrap tabular-nums">− {{ $sale->credit()->format($locale) }}</td></tr>
+                @endif
+                <tr class="font-bold"><td class="py-2 pr-2">{{ __('sales::sales.desk.total') }}</td><td class="py-2 text-right whitespace-nowrap tabular-nums">{{ $sale->total()->format($locale) }}</td></tr>
             </tbody>
         </table>
 
@@ -54,13 +57,16 @@
                 @foreach ($sale->payments as $p)
                     <tr>
                         <td class="py-1 pr-2">{{ $p->amount_minor < 0 ? __('sales::sales.show.refund_line') : $p->method->label() }}@if ($p->reference) <span class="text-ink-muted">({{ $p->reference }})</span>@endif</td>
-                        <td class="py-1 text-right tabular-nums">{{ $p->amount()->format($locale) }}</td>
+                        <td class="py-1 text-right whitespace-nowrap tabular-nums">{{ $p->amount()->format($locale) }}</td>
                     </tr>
                 @endforeach
-                <tr class="font-semibold"><td class="py-2 pr-2">{{ __('sales::sales.desk.rest') }}</td><td class="py-2 text-right tabular-nums">{{ $sale->refunded_at ? '—' : $sale->balance()->format($locale) }}</td></tr>
+                <tr class="font-semibold"><td class="py-2 pr-2">{{ __('sales::sales.desk.rest') }}</td><td class="py-2 text-right whitespace-nowrap tabular-nums">{{ $sale->refunded_at ? '—' : $sale->balance()->format($locale) }}</td></tr>
             </tbody>
         </table>
 
+        @if ($approver !== '')
+            <p class="pt-3 text-sm text-ink-muted">{{ __('sales::sales.desk.change.confirmed_by', ['name' => $approver]) }}</p>
+        @endif
         <p class="pt-4 text-center text-sm text-ink-muted">{{ $sale->refunded_at ? __('sales::sales.receipt.refunded') : __('sales::sales.receipt.thanks') }}</p>
 
         <div class="no-print mt-6 flex justify-center">

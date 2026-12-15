@@ -130,6 +130,11 @@ return [
         'closure_overlap' => 'Ya hay un cierre registrado :dates.',
         'closure_cancelled' => 'Este cierre ya está anulado.',
         'closure_started' => 'El cierre ya empezó: ya no se puede anular.',
+        'change_unavailable' => 'Este abono ya no puede sustituirse (terminado, anulado o aún no empezado).',
+        'change_started_today' => ':offer empezó hoy: mejor reembolse su venta y luego venda el nuevo plan.',
+        'change_paused' => ':offer está en pausa o tiene una pausa prevista: cambie el plan después de la pausa.',
+        'change_pending' => 'Una solicitud de pausa o de días regalados espera en :offer: atiéndala primero.',
+        'change_scheduled' => 'Ya hay un abono pagado después de :offer: un cambio de plan se solaparía con él.',
     ],
     'home' => [
         'figure_members' => 'Abonados',
@@ -309,6 +314,8 @@ return [
         'unblocked' => 'Acceso desbloqueado',
         'closure' => '{1} Gimnasio cerrado :dates (:reason): :offer se alarga 1 día|[2,*] Gimnasio cerrado :dates (:reason): :offer se alarga :count días',
         'closure_cancelled' => '{1} Cierre :dates anulado: 1 día retirado de :offer|[2,*] Cierre :dates anulado: :count días retirados de :offer',
+        'plan_changed' => '{0} Cambio de plan: :offer termina el :date, sin crédito|{1} Cambio de plan: :offer termina el :date, 1 día en crédito|[2,*] Cambio de plan: :offer termina el :date, :count días en crédito',
+        'plan_change_undone' => 'Cambio de plan reembolsado: :offer se reanuda hasta el :date',
     ],
     'erase' => [
         'running' => 'Abono :offer en curso o por empezar: deténgalo o reembólselo primero.',

@@ -10,15 +10,16 @@ use Carbon\CarbonImmutable;
 /**
  * Le petit schéma sous « Commence » : ce que le client a déjà payé (gris), le nouvel abonnement
  * (orange), les jours perdus (hachurés) ou non couverts (pointillés), et aujourd'hui. Positions en
- * pour cent d'une échelle qui va d'un peu avant aujourd'hui à la fin la plus lointaine.
+ * pour cent d'une échelle qui va d'un peu avant aujourd'hui à la fin la plus lointaine. Pour un
+ * changement de formule, ce qui est payé s'arrête hier et la suite devient l'avoir (vert).
  */
 final readonly class StartSketch
 {
     /**
      * @param  array{0: string, 1: string}|null  $gap
-     * @return array{today: float, paid: list<array{left: float, width: float, label: string}>, lost: list<array{left: float, width: float}>, gap: array{left: float, width: float}|null, next: array{left: float, width: float, label: string}}|null
+     * @return array{today: float, paid: list<array{left: float, width: float, label: string}>, lost: list<array{left: float, width: float}>, credit: list<array{left: float, width: float}>, gap: array{left: float, width: float}|null, next: array{left: float, width: float, label: string}}|null
      */
-    public static function of(?HolderStanding $standing, string $today, string $start, ?string $end, ?array $gap, string $paidLabel, string $nextLabel): ?array
+    public static function of(?HolderStanding $standing, string $today, string $start, ?string $end, ?array $gap, string $paidLabel, string $nextLabel, bool $change = false): ?array
     {
         if ($end === null) {
             return null;
@@ -38,8 +39,21 @@ final readonly class StartSketch
 
         $paid = [];
         $lost = [];
+        $credit = [];
+        $yesterday = CarbonImmutable::parse($today)->subDay()->toDateString();
         foreach ($periods as $i => [$a, $b]) {
-            $paid[] = ['left' => $pos($a), 'width' => $width($a, $b), 'label' => $i === array_key_last($periods) ? $paidLabel : ''];
+            $label = $i === array_key_last($periods) ? $paidLabel : '';
+            if ($change && $b >= $today) {
+                // Changement de formule : payé jusqu'à hier, le reste part en avoir.
+                if ($a <= $yesterday) {
+                    $paid[] = ['left' => $pos($a), 'width' => $width($a, $yesterday), 'label' => $label];
+                }
+                $c = max($a, $today);
+                $credit[] = ['left' => $pos($c), 'width' => $width($c, $b)];
+
+                continue;
+            }
+            $paid[] = ['left' => $pos($a), 'width' => $width($a, $b), 'label' => $label];
             if ($b >= $start && $a <= $end) {
                 $o = max($a, $start);
                 $lost[] = ['left' => $pos($o), 'width' => $width($o, min($b, $end))];
@@ -50,6 +64,7 @@ final readonly class StartSketch
             'today' => $pos($today),
             'paid' => $paid,
             'lost' => $lost,
+            'credit' => $credit,
             'gap' => $gap === null ? null : ['left' => $pos($gap[0]), 'width' => $width($gap[0], $gap[1])],
             'next' => ['left' => $pos($start), 'width' => $width($start, $end), 'label' => $nextLabel],
         ];

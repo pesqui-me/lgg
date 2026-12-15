@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Site\Queries;
 
 use App\Modules\Site\Models\SiteOrder;
+use App\Support\Money\Money;
 use App\Support\Offers\OfferSalesFigure;
 use App\Support\Offers\OfferSalesSource;
 use Carbon\CarbonImmutable;
@@ -41,5 +42,15 @@ final readonly class SiteOfferSales implements OfferSalesSource
         }
 
         return $result;
+    }
+
+    public function paidFor(int $entitlementId): ?Money
+    {
+        $order = SiteOrder::query()->withoutGlobalScope('branch')
+            ->where('entitlement_id', $entitlementId)
+            ->whereNotNull('paid_at')
+            ->first();
+
+        return $order?->amount;
     }
 }
