@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
-use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\RegisterClient;
@@ -39,8 +36,7 @@ beforeEach(function (): void {
     CarbonImmutable::setTestNow('2026-12-10 10:00:00');
     $this->branchA = app(CreateBranch::class)->handle(new NewBranch('CAL', 'Club Démo Calavi', 'Africa/Porto-Novo'))->id;
     $this->branchB = app(CreateBranch::class)->handle(new NewBranch('FID', 'Club Démo Fidjrossè', 'Africa/Porto-Novo'))->id;
-    $this->monthly = app(CreateOffer::class)->handle(new OfferInput('MENSUEL', ['fr' => 'Mensuel'], OfferKind::Membership, 1, DurationUnit::Month));
-    app(SetOfferPrice::class)->handle($this->monthly, $this->branchA, '17500');
+    $this->monthly = offerOnSale('Mensuel', OfferKind::Membership, [$this->branchA => '17500'], 1, DurationUnit::Month);
     $this->reception = scanMember(Role::Reception, 'accueil@example.test', 'Aïcha Démo');
     $this->coach = scanMember(Role::Coach, 'coach@example.test', 'Koffi Démo');
     $this->awa = app(RegisterClient::class)->handle(new ClientInput('Awa', 'Démo', '+229 01 97 00 00 01'));
@@ -100,7 +96,7 @@ describe('fiche de scan', function (): void {
             ->and($card->headline)->toBe('Accès autorisé')
             ->and($card->name)->toBe('Awa Démo')
             ->and($card->initials)->toBe('AD')
-            ->and($card->subtitle)->toBe($this->awa->code.' · Mensuel')
+            ->and($card->subtitle)->toBe($this->awa->code.' · Mensuel · 1 mois')
             ->and(scanFacts($card->facts))->toBe(['Jours restants' => '3', 'Fin' => '13 déc. 2026', 'Client depuis' => 'déc. 2026'])
             ->and(scanActions($card->actions))->toBe(['* Renouveler · '.$price, 'Ouvrir la fiche', 'Vendre'])
             ->and($card->actions[0]->url)->toBe(route('sales.create', ['client' => $this->awa->code, 'offre' => 'MENSUEL']))

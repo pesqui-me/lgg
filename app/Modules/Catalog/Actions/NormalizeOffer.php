@@ -4,51 +4,121 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Actions;
 
+use App\Modules\Catalog\Data\DurationInput;
 use App\Modules\Catalog\Data\OfferInput;
+use App\Modules\Catalog\Enums\DurationUnit;
+use App\Modules\Catalog\Enums\OfferKind;
+use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Support\I18n\TranslatableText;
 
 /**
- * Vérifie et normalise une offre saisie ; commun à la création et à la modification.
+ * Vérifie et met en forme une offre saisie ; commun à la création et à la modification.
+ * Les durées sont rangées de la plus courte à la plus longue.
  */
 final readonly class NormalizeOffer
 {
+    public const int MAX_DURATIONS = 8;
+
+    public const int DESCRIPTION_MAX = 80;
+
     /**
-     * @return array<string, mixed>
+     * @return array{
+     *     attributes: array{name: TranslatableText, description: TranslatableText, kind: OfferKind, status: OfferStatus, all_branches_access: bool, allow_pause: bool, is_public: bool},
+     *     durations: list<array{value: int|null, unit: DurationUnit|null, sessions: int|null, prices: array<int, string>, publicId: string|null}>
+     * }
      *
      * @throws InvalidOffer
      */
     public function handle(OfferInput $input): array
     {
-        $code = strtoupper(trim($input->code));
-        if (preg_match('/^[A-Z0-9][A-Z0-9_-]{0,39}$/', $code) !== 1) {
-            throw InvalidOffer::because('code_format', 'code');
-        }
-
         $name = TranslatableText::of($input->name);
         if ($name->isEmpty()) {
             throw InvalidOffer::because('name_required', 'name');
         }
+        $description = TranslatableText::of($input->description);
+        foreach ($description->values as $text) {
+            if (mb_strlen($text) > self::DESCRIPTION_MAX) {
+                throw InvalidOffer::because('description_long', 'description', ['max' => self::DESCRIPTION_MAX]);
+            }
+        }
 
         $kind = $input->kind;
-        if ($kind->needsDuration() && ($input->durationValue === null || $input->durationValue < 1 || $input->durationUnit === null)) {
-            throw InvalidOffer::because('duration_required', 'durationValue');
+        if ($input->durations === []) {
+            throw InvalidOffer::because('durations_required', 'durations');
         }
-        if ($kind->needsSessions() && ($input->sessions === null || $input->sessions < 1)) {
-            throw InvalidOffer::because('sessions_required', 'sessions');
+        if (! $kind->hasSeveralDurations() && count($input->durations) > 1) {
+            throw InvalidOffer::because('one_duration', 'durations');
+        }
+        if (count($input->durations) > self::MAX_DURATIONS) {
+            throw InvalidOffer::because('too_many_durations', 'durations', ['max' => self::MAX_DURATIONS]);
+        }
+
+        $durations = [];
+        $seen = [];
+        foreach ($input->durations as $i => $duration) {
+            $row = $this->duration($kind, $duration, $i);
+            $key = $row['value'].'|'.$row['unit']?->value.'|'.$row['sessions'];
+            if (isset($seen[$key])) {
+                throw InvalidOffer::because('duration_twice', 'durations.'.$i);
+            }
+            $seen[$key] = true;
+            $durations[] = $row;
+        }
+        usort($durations, fn (array $a, array $b): int => $this->length($a) <=> $this->length($b));
+
+        return [
+            'attributes' => [
+                'name' => $name,
+                'description' => $description,
+                'kind' => $kind,
+                'status' => $input->status,
+                'all_branches_access' => $input->allBranchesAccess,
+                'allow_pause' => $kind->canPause() && $input->allowPause,
+                // La découverte se vend au comptoir : le site ne sait pas encore vérifier
+                // qu'elle est réservée aux nouveaux clients.
+                'is_public' => $kind !== OfferKind::Trial && $input->isPublic,
+            ],
+            'durations' => $durations,
+        ];
+    }
+
+    /**
+     * @return array{value: int|null, unit: DurationUnit|null, sessions: int|null, prices: array<int, string>, publicId: string|null}
+     */
+    private function duration(OfferKind $kind, DurationInput $input, int $index): array
+    {
+        $field = 'durations.'.$index;
+        if ($kind->needsDuration() && ($input->durationValue === null || $input->durationValue < 1 || $input->durationValue > 999 || $input->durationUnit === null)) {
+            throw InvalidOffer::because($kind === OfferKind::Pass ? 'validity_required' : 'duration_required', $field);
+        }
+        if ($kind->needsSessions() && ($input->sessions === null || $input->sessions < 1 || $input->sessions > 999)) {
+            throw InvalidOffer::because('sessions_required', $field);
         }
 
         return [
-            'code' => $code,
-            'name' => $name,
-            'description' => TranslatableText::of($input->description),
-            'kind' => $kind,
-            'duration_value' => $kind->needsDuration() ? $input->durationValue : null,
-            'duration_unit' => $kind->needsDuration() ? $input->durationUnit : null,
+            'value' => $kind->needsDuration() ? $input->durationValue : null,
+            'unit' => $kind->needsDuration() ? $input->durationUnit : null,
             'sessions' => $kind->needsSessions() ? $input->sessions : null,
-            'all_branches_access' => $input->allBranchesAccess,
-            'is_public' => $input->isPublic,
-            'sort_order' => max(0, $input->sortOrder),
+            'prices' => $input->prices,
+            'publicId' => $input->publicId,
         ];
+    }
+
+    /**
+     * @param  array{value: int|null, unit: DurationUnit|null, sessions: int|null}  $row
+     */
+    private function length(array $row): int
+    {
+        if ($row['sessions'] !== null) {
+            return $row['sessions'];
+        }
+
+        return (int) $row['value'] * match ($row['unit']) {
+            DurationUnit::Day, null => 1,
+            DurationUnit::Week => 7,
+            DurationUnit::Month => 30,
+            DurationUnit::Year => 365,
+        };
     }
 }

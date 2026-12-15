@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Modules\Catalog\Actions\CreateOffer;
+use App\Modules\Catalog\Data\DurationInput;
+use App\Modules\Catalog\Data\OfferInput;
+use App\Modules\Catalog\Enums\DurationUnit;
+use App\Modules\Catalog\Enums\OfferKind;
+use App\Modules\Catalog\Models\OfferDuration;
 use App\Modules\Licensing\Licence;
 use App\Modules\Licensing\LicenceVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -56,4 +62,33 @@ function useLicence(array $overrides = []): Licence
     app()->instance(Licence::class, $licence);
 
     return $licence;
+}
+
+/**
+ * Une offre en vente avec une seule durée, comme la caisse et le site la voient. Rend la durée :
+ * son public_id est ce que les ventes et les droits d'accès retiennent, son code est généré
+ * depuis le nom (« Mensuel » → MENSUEL).
+ *
+ * @param  array<int, string>  $prices  succursale => montant
+ */
+function offerOnSale(
+    string $name,
+    OfferKind $kind,
+    array $prices,
+    ?int $value = null,
+    ?DurationUnit $unit = null,
+    ?int $sessions = null,
+    bool $public = true,
+    bool $allBranches = false,
+    array $names = [],
+): OfferDuration {
+    $offer = app(CreateOffer::class)->handle(new OfferInput(
+        ['fr' => $name] + $names,
+        $kind,
+        [new DurationInput($value, $unit, $sessions, $prices)],
+        allBranchesAccess: $allBranches,
+        isPublic: $public,
+    ));
+
+    return $offer->durations()->firstOrFail();
 }

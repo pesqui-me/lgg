@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
-use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\RegisterClient;
@@ -31,8 +28,7 @@ beforeEach(function (): void {
     useLicence(['max_branches' => 2]);
     CarbonImmutable::setTestNow('2026-12-10 10:00:00');
     $this->branch = app(CreateBranch::class)->handle(new NewBranch('CAL', 'Club Démo Calavi', 'Africa/Porto-Novo'));
-    $this->offer = app(CreateOffer::class)->handle(new OfferInput('MENSUEL', ['fr' => 'Mensuel'], OfferKind::Membership, 1, DurationUnit::Month));
-    app(SetOfferPrice::class)->handle($this->offer, $this->branch->id, '15000');
+    $this->offer = offerOnSale('Mensuel', OfferKind::Membership, [$this->branch->id => '15000'], 1, DurationUnit::Month);
     $this->order = SiteOrder::query()->create([
         'code' => 'ABC234', 'branch_id' => $this->branch->id, 'offer_public_id' => $this->offer->public_id, 'offer_code' => 'MENSUEL',
         'offer_name' => 'Mensuel', 'amount' => Money::of(15000, 'XOF'), 'customer_name' => 'Kossi Exemple Démo',

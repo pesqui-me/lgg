@@ -62,6 +62,8 @@ return [
         'no_pause' => 'Keine laufende oder geplante Pause.',
         'already_cancelled' => 'Dieses Recht ist bereits storniert.',
         'reason_required' => 'Geben Sie einen Grund mit mindestens 5 Zeichen an.',
+        'trial_used' => 'Ein Probetraining gibt es nur einmal: bereits genutzt am :date.',
+        'trial_new_clients_only' => 'Das Probetraining ist nur für Neukunden: Diese Person hatte bereits ein Abo oder eine Karte.',
     ],
     'home' => [
         'figure_members' => 'Mitglieder',

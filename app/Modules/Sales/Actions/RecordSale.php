@@ -10,6 +10,7 @@ use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementSource;
+use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Sales\Data\NewSale;
 use App\Modules\Sales\Data\PaymentInput;
@@ -103,14 +104,19 @@ final readonly class RecordSale
 
             foreach ($input->lines as $i => $line) {
                 $offer = $offers[$i];
-                $entitlementId = $this->entitlements->grant(new GrantInput(
-                    $input->personId,
-                    $offer->publicId,
-                    $input->branchId,
-                    $line->startsOn,
-                    EntitlementSource::Desk,
-                    $sale->public_id,
-                ), $by);
+                try {
+                    $entitlementId = $this->entitlements->grant(new GrantInput(
+                        $input->personId,
+                        $offer->publicId,
+                        $input->branchId,
+                        $line->startsOn,
+                        EntitlementSource::Desk,
+                        $sale->public_id,
+                    ), $by);
+                } catch (EntitlementRefused $e) {
+                    // Ex. une découverte déjà utilisée : la vente entière est annulée, avec la raison.
+                    throw new SaleRefused($e->getMessage(), previous: $e);
+                }
 
                 SaleLine::query()->create([
                     'sale_id' => $sale->id,

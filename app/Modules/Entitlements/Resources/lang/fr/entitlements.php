@@ -62,6 +62,8 @@ return [
         'no_pause' => 'Aucune pause en cours ou à venir.',
         'already_cancelled' => 'Ce droit est déjà annulé.',
         'reason_required' => 'Indiquez un motif d\'au moins 5 caractères.',
+        'trial_used' => 'Une découverte ne se prend qu\'une fois : déjà utilisée le :date.',
+        'trial_new_clients_only' => 'La découverte est réservée aux nouveaux clients : ce client a déjà eu un abonnement ou un carnet.',
     ],
     'home' => [
         'figure_members' => 'Abonnés',

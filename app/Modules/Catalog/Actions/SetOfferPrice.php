@@ -6,8 +6,9 @@ namespace App\Modules\Catalog\Actions;
 
 use App\Modules\Catalog\Events\OfferPriceChanged;
 use App\Modules\Catalog\Exceptions\InvalidOffer;
-use App\Modules\Catalog\Models\Offer;
+use App\Modules\Catalog\Models\OfferDuration;
 use App\Modules\Catalog\Models\OfferPrice;
+use App\Modules\Catalog\Presenters\OfferTerms;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
 use App\Support\Money\Money;
@@ -15,8 +16,8 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * Fixe le prix d'une offre dans une succursale, dans la devise de l'organisation.
- * Un montant vide retire l'offre de la vente dans cette succursale.
+ * Fixe le prix d'une durée d'offre dans une succursale, dans la devise de l'organisation.
+ * Un montant vide retire cette durée de la vente dans cette succursale.
  */
 final readonly class SetOfferPrice
 {
@@ -28,14 +29,14 @@ final readonly class SetOfferPrice
     /**
      * @throws InvalidOffer
      */
-    public function handle(Offer $offer, int $branchId, ?string $amount, bool $available = true, ?int $changedBy = null): ?OfferPrice
+    public function handle(OfferDuration $duration, int $branchId, ?string $amount, bool $available = true, ?int $changedBy = null): ?OfferPrice
     {
         if (! $this->branches->exists($branchId)) {
             throw InvalidOffer::because('branch_unknown', 'price');
         }
 
         $existing = OfferPrice::query()
-            ->where('offer_id', $offer->id)
+            ->where('offer_duration_id', $duration->id)
             ->where('branch_id', $branchId)
             ->first();
 
@@ -55,17 +56,24 @@ final readonly class SetOfferPrice
             throw InvalidOffer::because('price_format', 'price');
         }
 
-        return DB::transaction(function () use ($offer, $branchId, $existing, $price, $available, $changedBy): OfferPrice {
+        return DB::transaction(function () use ($duration, $branchId, $existing, $price, $available, $changedBy): OfferPrice {
             $previous = $existing?->price;
-            $row = $existing ?? new OfferPrice(['offer_id' => $offer->id, 'branch_id' => $branchId]);
+            $row = $existing ?? new OfferPrice([
+                'offer_id' => $duration->offer_id,
+                'offer_duration_id' => $duration->id,
+                'branch_id' => $branchId,
+            ]);
             $row->fill(['price' => $price, 'is_available' => $available])->save();
 
-            if ($previous === null || ! $previous->equals($price)) {
+            $offer = $duration->load('offer')->offer;
+            // Seul un vrai changement d'un prix déjà vendu prévient la direction : les premiers prix
+            // d'une nouvelle offre, ou ceux d'un brouillon, ne sont pas des hausses ni des baisses.
+            if ($previous !== null && ! $previous->equals($price) && ! $offer->isDraft()) {
                 OfferPriceChanged::dispatch(
                     $branchId,
-                    $offer->code,
-                    $offer->name->in(),
-                    $previous?->amountMinor,
+                    $duration->code,
+                    OfferTerms::fullName($offer->name->in(), $offer->kind, OfferTerms::durationLabel($offer->kind, $duration->duration_value, $duration->duration_unit, $duration->sessions)),
+                    $previous->amountMinor,
                     $price->amountMinor,
                     $price->currency->code,
                     $changedBy,

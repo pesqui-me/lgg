@@ -62,6 +62,8 @@ return [
         'no_pause' => '没有进行中或即将开始的暂停。',
         'already_cancelled' => '此权益已取消。',
         'reason_required' => '请填写至少 5 个字符的原因。',
+        'trial_used' => '体验只能使用一次：已于 :date 使用。',
+        'trial_new_clients_only' => '体验仅限新客户：该客户已有过会员或次卡。',
     ],
     'home' => [
         'figure_members' => '会员',

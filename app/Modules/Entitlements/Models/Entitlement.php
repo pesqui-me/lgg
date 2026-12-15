@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $base_ends_on
  * @property int|null $sessions_total
  * @property bool $all_branches
+ * @property bool|null $pausable
  * @property EntitlementSource $source
  * @property string|null $source_ref
  * @property CarbonImmutable|null $cancelled_at
@@ -49,7 +50,7 @@ final class Entitlement extends Model
 
     protected $fillable = [
         'person_id', 'branch_id', 'offer_id', 'offer_code', 'offer_name', 'kind', 'starts_on', 'base_ends_on',
-        'sessions_total', 'all_branches', 'source', 'source_ref', 'created_by',
+        'sessions_total', 'all_branches', 'pausable', 'source', 'source_ref', 'created_by',
     ];
 
     /**
@@ -74,6 +75,17 @@ final class Entitlement extends Model
     public function events(): HasMany
     {
         return $this->hasMany(EntitlementEvent::class)->orderByDesc('id');
+    }
+
+    /**
+     * Un abonnement avec une date de fin, si l'offre vendue permettait la pause. Les droits
+     * vendus avant la règle par offre (pausable vide) suivent l'ancienne règle : abonnements.
+     */
+    public function isPausable(): bool
+    {
+        return $this->kind === OfferKind::Membership
+            && $this->base_ends_on !== null
+            && ($this->pausable ?? true);
     }
 
     public function pausedDays(): int
@@ -118,6 +130,7 @@ final class Entitlement extends Model
             'base_ends_on' => 'immutable_date',
             'cancelled_at' => 'immutable_datetime',
             'all_branches' => 'boolean',
+            'pausable' => 'boolean',
             'sessions_total' => 'integer',
         ];
     }

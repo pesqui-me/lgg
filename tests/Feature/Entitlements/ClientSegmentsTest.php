@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
 use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\RegisterClient;
@@ -26,10 +24,8 @@ beforeEach(function (): void {
     CarbonImmutable::setTestNow('2026-12-10 10:00:00');
     $this->branch = app(CreateBranch::class)->handle(new NewBranch('CAL', 'Club Démo Calavi', 'Africa/Porto-Novo'))->id;
     $this->other = app(CreateBranch::class)->handle(new NewBranch('FID', 'Club Démo Fidjrossè', 'Africa/Porto-Novo'))->id;
-    $this->monthly = app(CreateOffer::class)->handle(new OfferInput('MENSUEL', ['fr' => 'Mensuel'], OfferKind::Membership, 1, DurationUnit::Month));
-    $this->single = app(CreateOffer::class)->handle(new OfferInput('SEANCE', ['fr' => 'Séance'], OfferKind::Single));
-    app(SetOfferPrice::class)->handle($this->monthly, $this->branch, '15000');
-    app(SetOfferPrice::class)->handle($this->single, $this->branch, '2000');
+    $this->monthly = offerOnSale('Mensuel', OfferKind::Membership, [$this->branch => '15000'], 1, DurationUnit::Month);
+    $this->single = offerOnSale('Séance', OfferKind::Single, [$this->branch => '2000']);
 });
 
 afterEach(fn () => CarbonImmutable::setTestNow());

@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
-use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\AddClientNote;
@@ -58,9 +55,7 @@ beforeEach(function (): void {
     $this->reception = app(InviteStaff::class)->handle(new NewStaff('Accueil Démo', 'accueil@example.test', Role::Reception, $this->branch->id));
     $this->coach = app(InviteStaff::class)->handle(new NewStaff('Coach Démo', 'coach@example.test', Role::Coach, $this->branch->id));
     $this->manager = app(InviteStaff::class)->handle(new NewStaff('Gérant Démo', 'gerant@example.test', Role::Manager, $this->branch->id));
-    $this->monthly = app(CreateOffer::class)->handle(new OfferInput('MENSUEL', ['fr' => 'Mensuel musculation'], OfferKind::Membership, 1, DurationUnit::Month));
-    app(SetOfferPrice::class)->handle($this->monthly, $this->branch->id, '15000');
-    app(SetOfferPrice::class)->handle($this->monthly, $this->other->id, '15000');
+    $this->monthly = offerOnSale('Mensuel musculation', OfferKind::Membership, [$this->branch->id => '15000', $this->other->id => '15000'], 1, DurationUnit::Month);
     app(BranchContext::class)->set($this->branch->id);
 
     $this->awa = app(RegisterClient::class)->handle(new ClientInput('Awa', 'Dossou', '+229 01 97 00 00 01', 'awa@example.test', emergencyName: 'Koffi Dossou', emergencyPhone: '01 60 00 00 09'), $this->reception->id);

@@ -21,7 +21,8 @@ enum Permission: string
     case NotificationsManageRules = 'notifications.manage_rules';
     case NotificationsManageBranchRules = 'notifications.manage_branch_rules';
     case CatalogManageOffers = 'catalog.manage_offers';
-    case CatalogManageBranchPrices = 'catalog.manage_branch_prices';
+    /** Voir les offres et leurs prix, sans les changer : le gérant. Les prix sont réglés par la direction. */
+    case CatalogView = 'catalog.view';
     case PaymentsManageProviders = 'payments.manage_providers';
     case SiteManage = 'site.manage';
     case SiteViewOrders = 'site.view_orders';

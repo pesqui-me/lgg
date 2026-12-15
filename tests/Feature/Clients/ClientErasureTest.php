@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\CreateOffer;
-use App\Modules\Catalog\Actions\SetOfferPrice;
-use App\Modules\Catalog\Data\OfferInput;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Actions\AddClientDocument;
@@ -80,8 +77,7 @@ beforeEach(function (): void {
     $this->manager = app(InviteStaff::class)->handle(new NewStaff('Gérant Démo', 'gerant@example.test', Role::Manager, $this->branch->id));
     $this->reception = app(InviteStaff::class)->handle(new NewStaff('Accueil Démo', 'accueil@example.test', Role::Reception, $this->branch->id));
     app(BranchContext::class)->set($this->branch->id);
-    $this->monthly = app(CreateOffer::class)->handle(new OfferInput('MENSUEL', ['fr' => 'Mensuel'], OfferKind::Membership, 1, DurationUnit::Month));
-    app(SetOfferPrice::class)->handle($this->monthly, $this->branch->id, '15000');
+    $this->monthly = offerOnSale('Mensuel', OfferKind::Membership, [$this->branch->id => '15000'], 1, DurationUnit::Month);
 
     $this->awa = app(RegisterClient::class)->handle(new ClientInput('Awa', 'Dossou', '+229 01 97 00 00 01', email: 'awa@example.test'), $this->reception->id);
     $this->koffi = app(RegisterClient::class)->handle(new ClientInput('Koffi', 'Mensah', '+229 01 97 00 00 02'), $this->reception->id);
@@ -214,7 +210,7 @@ describe('effacement', function (): void {
         app(PauseEntitlement::class)->handle($entitlement, CarbonImmutable::parse('2026-12-12'), 10, 'Opéré du genou');
 
         expect(app(ClientErasure::class)->blockers($this->koffi->id))->toBe([
-            'Abonnement Mensuel en cours ou à venir : à arrêter ou rembourser d\'abord.',
+            'Abonnement Mensuel · 1 mois en cours ou à venir : à arrêter ou rembourser d\'abord.',
             'Reste à payer : '.Money::of(10000, 'XOF')->format('fr').', à encaisser d\'abord.',
         ]);
         expect(fn () => app(EraseClient::class)->handle($this->koffi, $this->director->id))->toThrow(ClientRefused::class, 'Réglez d\'abord');
@@ -278,7 +274,7 @@ describe('écran', function (): void {
         Livewire::actingAs($this->director)->test(ClientEraseDialog::class, ['personId' => $this->koffi->id])
             ->call('check')
             ->assertSee('À régler d\'abord')
-            ->assertSee('Abonnement Mensuel en cours ou à venir')
+            ->assertSee('Abonnement Mensuel · 1 mois en cours ou à venir')
             ->assertDontSee('Pour confirmer')
             ->set('confirm', $this->koffi->code)->call('erase')
             ->assertHasErrors('confirm');

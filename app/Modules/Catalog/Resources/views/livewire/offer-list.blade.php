@@ -1,68 +1,167 @@
-@php use App\Modules\Catalog\Presenters\OfferTerms; @endphp
-<div class="grid gap-6">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h1 class="text-[28px] font-bold leading-tight tracking-tight">{{ __('catalog::catalog.list.title') }}</h1>
-            <p class="mt-1 text-ink-muted">{{ __('catalog::catalog.list.intro') }}</p>
+@php
+    $l = fn (string $key, array $replace = []): string => __('catalog::catalog.list.'.$key, $replace);
+    $families = [
+        'membership' => 'bg-ink text-ink-inverse',
+        'pass' => 'bg-brand-soft text-brand-ink',
+        'single' => 'bg-surface-sunken text-ink',
+        'trial' => 'bg-success-soft text-success',
+    ];
+    $states = [
+        'on_sale' => 'bg-success-soft text-success',
+        'draft' => 'bg-surface-sunken text-ink-muted',
+        'not_here' => 'bg-warning-soft text-warning',
+        'archived' => 'bg-surface-sunken text-ink-muted',
+    ];
+@endphp
+<div class="grid grid-cols-1 gap-4">
+    <header class="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div class="min-w-0">
+            <h1 class="text-[34px] font-extrabold leading-none tracking-tight ng-condensed">{{ $l('title') }}</h1>
+            <p class="mt-1 text-[13px] text-ink-muted">{{ $l('intro') }}</p>
         </div>
-        @if ($canManage)
-            <a href="{{ route('catalog.offers.create') }}" wire:navigate class="inline-flex h-11 items-center rounded-sm bg-brand px-5 text-[15px] font-semibold text-on-brand hover:bg-brand-strong">{{ __('catalog::catalog.list.new') }}</a>
+        @if ($total > 0)
+            <label class="ml-auto flex h-12 min-w-0 flex-[1_1_16rem] items-center gap-2.5 rounded-sm border border-line-control bg-surface px-3.5 text-ink-muted focus-within:border-ink md:max-w-[26rem]">
+                <x-ui.icon name="search" :size="20" />
+                <span class="sr-only">{{ $l('search') }}</span>
+                <input type="search" wire:model.live.debounce.200ms="search" placeholder="{{ $l('search_hint') }}" autocomplete="off"
+                       class="h-full min-w-0 flex-1 bg-transparent text-base font-medium text-ink outline-none placeholder:text-ink-muted">
+            </label>
         @endif
-    </div>
+        @if ($canManage)
+            <x-ui.button :href="route('catalog.offers.create')" wire:navigate @class(['h-12', 'ml-auto' => $total === 0])><x-ui.icon name="plus" :size="20" />{{ $l('new') }}</x-ui.button>
+        @endif
+    </header>
 
-    <label class="inline-flex w-fit items-center gap-2 text-sm">
-        <input type="checkbox" wire:model.live="showArchived" class="size-4 accent-[var(--ng-brand)]">
-        {{ __('catalog::catalog.list.show_archived') }}
-    </label>
+    @if ($notice !== '')
+        <p role="status" wire:key="notice-{{ md5($notice) }}" class="flex items-center gap-2 rounded-sm border border-line bg-surface px-4 py-3 text-[15px] font-semibold">
+            <x-ui.icon name="circle-check" :size="18" class="text-success" />{{ $notice }}
+        </p>
+    @endif
+    @if ($error !== '')
+        <p role="alert" class="flex items-center gap-2 rounded-sm border border-danger/40 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger">
+            <x-ui.icon name="circle-alert" :size="18" />{{ $error }}
+        </p>
+    @endif
 
-    <x-ui.card flush>
-        @if ($offers->isEmpty())
-            <p class="p-6 text-ink-muted">{{ $showArchived ? __('catalog::catalog.list.empty_archived') : __('catalog::catalog.list.empty') }}</p>
+    @if ($total === 0 && $filter !== 'archived')
+        <section class="flex max-w-[52rem] flex-col gap-4 rounded-md border border-line bg-surface p-6 sm:p-7">
+            <div class="flex items-start gap-4">
+                <span class="flex size-12 shrink-0 items-center justify-center rounded-sm bg-brand-soft text-brand-ink"><x-ui.icon name="sparkles" :size="24" /></span>
+                <div>
+                    <h2 class="text-2xl font-extrabold tracking-tight ng-condensed">{{ $l('empty_title') }}</h2>
+                    <p class="mt-1 max-w-[60ch] text-[15px] text-ink-muted">{{ $l('empty_text') }}</p>
+                </div>
+            </div>
+            @if ($canManage)
+                <div><x-ui.button :href="route('catalog.offers.create')" wire:navigate class="h-12"><x-ui.icon name="plus" :size="20" />{{ $l('empty_cta') }}</x-ui.button></div>
+            @endif
+        </section>
+    @else
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <div role="group" aria-label="{{ $l('filters.label') }}" class="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+                @foreach ($chips as $chip)
+                    @php($on = $filter === $chip['key'])
+                    <button type="button" wire:key="chip-{{ $chip['key'] }}" wire:click="pick('{{ $chip['key'] }}')" aria-pressed="{{ $on ? 'true' : 'false' }}"
+                            @class([
+                                'ng-press inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[14px] font-semibold whitespace-nowrap',
+                                'border-ink bg-ink text-ink-inverse' => $on,
+                                'border-line-control bg-surface text-ink hover:border-ink hover:bg-surface-sunken' => ! $on,
+                            ])>
+                        @if ($chip['key'] === 'archived')
+                            <x-ui.icon name="archive" :size="15" />
+                        @endif
+                        <span>{{ $chip['label'] }}</span>
+                        <span @class(['rounded-full px-1.5 text-[12px] font-bold tabular-nums', 'bg-white/15' => $on, 'bg-surface-sunken text-ink-muted' => ! $on])>{{ $chip['count'] }}</span>
+                    </button>
+                @endforeach
+            </div>
+            @if ($branches !== [])
+                <div class="ml-auto flex items-center gap-2.5">
+                    <span class="text-[13px] font-bold text-ink-muted">{{ $l('prices_of') }}</span>
+                    <div role="group" aria-label="{{ $l('prices_branch') }}" class="flex rounded-sm border border-line-control bg-surface p-0.5">
+                        @foreach ($branches as $id => $branchName)
+                            <button type="button" wire:key="branch-{{ $id }}" wire:click="showBranch({{ $id }})" aria-pressed="{{ $branch === $id ? 'true' : 'false' }}"
+                                    @class(['ng-press h-9 rounded-xs px-3 text-[14px] font-semibold whitespace-nowrap', 'bg-ink text-ink-inverse' => $branch === $id, 'text-ink hover:bg-surface-sunken' => $branch !== $id])>{{ $branchName }}</button>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+        </div>
+
+        @if ($cards === [])
+            <div class="flex flex-col items-center gap-2 rounded-md border border-line bg-surface px-5 py-10 text-center">
+                <p class="text-lg font-extrabold">{{ $filter === 'archived' && $search === '' ? $l('empty_archived') : $l('no_match') }}</p>
+                @if ($search !== '')
+                    <p class="text-sm text-ink-muted">{{ $l('no_match_hint') }}</p>
+                @endif
+            </div>
         @else
-            <ul class="divide-y divide-line">
-                @foreach ($offers as $offer)
-                    @php
-                        $price = $branchId !== null ? $offer->prices->firstWhere('branch_id', $branchId) : null;
-                        $selling = $offer->prices->where('is_available', true)->count();
-                    @endphp
-                    <li wire:key="offer-{{ $offer->public_id }}" class="grid gap-3 px-4 py-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-6">
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <a href="{{ route('catalog.offers.edit', $offer->public_id) }}" wire:navigate class="font-semibold hover:underline">{{ $offer->name->in() }}</a>
-                                <x-ui.badge>{{ $offer->code }}</x-ui.badge>
-                                <x-ui.badge tone="info">{{ OfferTerms::kind($offer->kind) }}</x-ui.badge>
-                                @if (! $offer->is_public)
-                                    <x-ui.badge tone="warning">{{ __('catalog::catalog.list.hidden') }}</x-ui.badge>
+            <div class="grid gap-3.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]" wire:loading.class="opacity-70" wire:target="pick,showBranch,search">
+                @foreach ($cards as $card)
+                    <article wire:key="offer-{{ $card['publicId'] }}" @class([
+                        'relative flex flex-col gap-3 rounded-md border border-line bg-surface p-4 transition-shadow',
+                        'hover:border-ink-muted hover:shadow-[0_2px_10px_rgba(0,0,0,.06)]' => $canManage && ! $card['archived'],
+                        'bg-surface-sunken/50' => $card['archived'] || $card['draft'],
+                    ])>
+                        <div class="flex items-center gap-2">
+                            <span class="flex size-7 items-center justify-center rounded-xs {{ $families[$card['kind']] }}"><x-ui.icon :name="$card['icon']" :size="16" /></span>
+                            <span class="text-[12px] font-bold uppercase tracking-[.06em] text-ink-muted">{{ $card['family'] }}</span>
+                            <span class="ml-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-bold {{ $states[$card['status']] }}">
+                                <span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>{{ $card['statusLabel'] }}
+                            </span>
+                        </div>
+                        <div>
+                            <h2 class="text-[22px] font-extrabold leading-tight tracking-tight ng-condensed">
+                                @if ($canManage && ! $card['archived'])
+                                    <a href="{{ route('catalog.offers.edit', $card['publicId']) }}" wire:navigate class="after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ink">{{ $card['name'] }}</a>
+                                @else
+                                    {{ $card['name'] }}
                                 @endif
-                                @if ($offer->all_branches_access)
-                                    <x-ui.badge tone="brand">{{ __('catalog::catalog.list.all_branches') }}</x-ui.badge>
+                            </h2>
+                            <p class="mt-1.5 flex min-w-0 items-center gap-1.5 text-ink-muted">
+                                <span class="shrink-0 rounded-xs bg-surface-sunken px-1.5 py-0.5 font-mono text-[12.5px] font-semibold text-ink">{{ $card['code'] }}</span>
+                                @if ($card['locked'])
+                                    <span title="{{ $l('locked') }}" class="flex"><x-ui.icon name="lock" :size="14" /><span class="sr-only">{{ $l('locked') }}</span></span>
+                                @endif
+                                <span class="truncate text-[13px]">{{ $card['access'] }}</span>
+                            </p>
+                        </div>
+                        <ul class="border-t border-line/70">
+                            @foreach ($card['rows'] as $row)
+                                <li class="flex items-center gap-3 border-b border-line/50 py-2">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-[14px] font-bold">{{ $row['label'] }}</p>
+                                        @if ($row['perMonth'])
+                                            <p class="truncate text-[12px] text-ink-muted">{{ $row['perMonth'] }}@if ($row['saving'] > 0)<span class="ml-1.5 font-bold text-success">−{{ $row['saving'] }} %</span>@endif</p>
+                                        @endif
+                                    </div>
+                                    <p @class(['shrink-0 text-right text-[16px] font-extrabold tabular-nums whitespace-nowrap', 'text-ink-muted font-semibold text-[14px]' => $row['price'] === null])>{{ $row['price'] ?? $l('not_priced') }}</p>
+                                </li>
+                            @endforeach
+                        </ul>
+                        @if ($card['badges'] !== [])
+                            <div class="flex flex-wrap gap-1.5">
+                                @foreach ($card['badges'] as $badge)
+                                    <span class="rounded-full border border-line px-2.5 py-0.5 text-[12px] font-semibold text-ink-muted">{{ $badge }}</span>
+                                @endforeach
+                            </div>
+                        @endif
+                        @if ($canManage && ($card['draft'] || $card['archived']))
+                            <div class="relative z-10 mt-auto flex flex-wrap gap-2 pt-1">
+                                @if ($card['archived'])
+                                    <button type="button" wire:click="restore('{{ $card['publicId'] }}')" class="ng-press inline-flex h-10 items-center gap-2 rounded-sm border border-line-control bg-surface px-3.5 text-[14px] font-semibold hover:bg-surface-sunken">
+                                        <x-ui.icon name="refresh-cw" :size="16" />{{ $l('restore') }}
+                                    </button>
+                                @else
+                                    <button type="button" wire:click="publish('{{ $card['publicId'] }}')" class="ng-press inline-flex h-10 items-center gap-2 rounded-sm bg-brand px-3.5 text-[14px] font-bold text-on-brand hover:bg-brand-strong">
+                                        <x-ui.icon name="check" :size="16" />{{ $l('publish') }}
+                                    </button>
                                 @endif
                             </div>
-                            <p class="mt-1 text-sm text-ink-muted">{{ OfferTerms::describe($offer->kind, $offer->duration_value, $offer->duration_unit, $offer->sessions) }}</p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-3 sm:justify-end">
-                            @if ($branchId !== null)
-                                @if ($price && $price->is_available)
-                                    <span class="text-lg font-bold tabular-nums">{{ $price->price->format($locale) }}</span>
-                                @elseif ($price)
-                                    <x-ui.badge tone="warning">{{ __('catalog::catalog.list.paused') }}</x-ui.badge>
-                                @else
-                                    <x-ui.badge>{{ __('catalog::catalog.list.not_sold') }}</x-ui.badge>
-                                @endif
-                            @else
-                                <span class="text-sm text-ink-muted">{{ trans_choice('catalog::catalog.list.sold_in', $selling, ['count' => $selling, 'total' => $branchCount]) }}</span>
-                            @endif
-                            @if ($canManage)
-                                @if ($showArchived)
-                                    <button type="button" wire:click="restore('{{ $offer->public_id }}')" class="text-sm font-medium text-brand-ink hover:underline">{{ __('catalog::catalog.list.restore') }}</button>
-                                @else
-                                    <button type="button" wire:click="archive('{{ $offer->public_id }}')" wire:confirm="{{ __('catalog::catalog.list.archive_confirm') }}" class="text-sm font-medium text-danger hover:underline">{{ __('catalog::catalog.list.archive') }}</button>
-                                @endif
-                            @endif
-                        </div>
-                    </li>
+                        @endif
+                    </article>
                 @endforeach
-            </ul>
+            </div>
         @endif
-    </x-ui.card>
+    @endif
 </div>
