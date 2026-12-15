@@ -83,6 +83,12 @@ interface Clients
     public function whatsApp(int $personId, string $message): ?string;
 
     /**
+     * Le lien de la carte du client sur son téléphone (/carte/{jeton}, « Mon abonnement »), créé
+     * s'il n'en a pas encore ; null pour une fiche inconnue, archivée ou fusionnée.
+     */
+    public function phoneLink(int $personId): ?string;
+
+    /**
      * Le jour où le certificat médical encore valable du client a été ajouté à sa fiche, ou null
      * s'il n'y en a pas : une pause pour raison médicale au-delà des règles habituelles en dépend.
      */

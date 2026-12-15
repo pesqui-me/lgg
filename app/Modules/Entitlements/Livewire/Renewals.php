@@ -4,124 +4,499 @@ declare(strict_types=1);
 
 namespace App\Modules\Entitlements\Livewire;
 
+use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Contracts\Clients;
-use App\Modules\Entitlements\Queries\EndingRights;
-use App\Modules\Organization\Contracts\Branding;
+use App\Modules\Clients\Data\ClientCard;
+use App\Modules\Entitlements\Actions\ClearRenewalAnswer;
+use App\Modules\Entitlements\Actions\RecordRenewalAnswer;
+use App\Modules\Entitlements\Actions\ResumeEntitlement;
+use App\Modules\Entitlements\Data\FollowUp;
+use App\Modules\Entitlements\Enums\RenewalAnswer;
+use App\Modules\Entitlements\Exceptions\EntitlementRefused;
+use App\Modules\Entitlements\Models\Entitlement;
+use App\Modules\Entitlements\Models\EntitlementPause;
+use App\Modules\Entitlements\Models\RenewalResponse;
+use App\Modules\Entitlements\Queries\FollowUpMessage;
+use App\Modules\Entitlements\Queries\FollowUps;
+use App\Modules\Entitlements\Queries\RecentVisits;
+use App\Modules\Identity\Contracts\StaffDirectory;
+use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
 use App\Support\I18n\Translate;
 use App\Support\Ui\Initials;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Relances : les clients dont l'abonnement finit bientôt (ou vient de finir), avec de quoi les
- * appeler, leur écrire sur WhatsApp et renouveler en un geste.
+ * Relances : qui contacter aujourd'hui, et ce qu'il a répondu. Quatre listes : les abonnements qui
+ * finissent (ou viennent de finir), les pauses (demandes à traiter, clients en pause), les carnets
+ * presque finis et les réponses notées. Chaque ligne a son message WhatsApp déjà écrit et
+ * « Sa réponse » en deux touches ; une réponse notée sort le client de la liste jusqu'au jour
+ * prévu. Ceux qui ont déjà payé la suite n'apparaissent pas.
  */
 #[Layout('layouts::admin')]
 final class Renewals extends Component
 {
-    /** Périodes proposées : aujourd'hui, les 7 prochains jours, les 7 derniers jours (déjà fini). */
-    public const array PERIODS = ['aujourdhui', 'semaine', 'expires'];
+    public const array TABS = ['fin', 'pauses', 'carnets', 'notees'];
 
-    #[Url(as: 'periode', except: 'semaine')]
-    public string $period = 'semaine';
+    #[Url(as: 'liste', except: 'fin')]
+    public string $tab = 'fin';
+
+    /** La ligne dont le message WhatsApp est ouvert, et ce message. */
+    #[Locked]
+    public ?string $writing = null;
+
+    #[Locked]
+    public string $message = '';
+
+    /** Le lien wa.me du message ; null sans numéro international (le message se copie). */
+    #[Locked]
+    public ?string $waLink = null;
+
+    /** La ligne dont « Sa réponse » est ouverte d'emblée (après « Modifier »). */
+    #[Locked]
+    public ?string $answering = null;
+
+    /**
+     * Les clients dont la demande de pause s'affiche depuis l'ouverture de l'onglet.
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $shownRequests = [];
+
+    public string $notice = '';
+
+    public string $error = '';
 
     public function mount(): void
     {
         abort_unless(Gate::allows('entitlements.view'), 403);
 
-        if (! in_array($this->period, self::PERIODS, true)) {
-            $this->period = 'semaine';
+        if (! in_array($this->tab, self::TABS, true)) {
+            $this->tab = 'fin';
         }
     }
 
-    public function render(EndingRights $ending, Clients $clients, BranchContext $context, Branding $branding): View
+    public function show(string $tab): void
     {
-        $branchId = $context->id();
-        $rows = [];
-        $locale = app()->getLocale();
-
-        if ($branchId !== null) {
-            $today = $ending->today($branchId);
-            [$from, $to] = match ($this->period) {
-                'aujourdhui' => [$today, $today],
-                'expires' => [$today->subDays(HomeRenewals::DAYS), $today->subDay()],
-                default => [$today, $today->addDays(HomeRenewals::DAYS)],
-            };
-
-            $rights = $ending->between($branchId, $from, $to);
-            $cards = $clients->findMany(array_map(fn ($r): int => $r->personId, $rights));
-            $club = $branding->current()->name;
-            $canSell = Gate::allows('sales.sell') && Route::has('sales.create');
-
-            foreach ($rights as $right) {
-                $card = $cards[$right->personId] ?? null;
-                if ($card === null) {
-                    continue;
-                }
-
-                $firstName = explode(' ', $card->name)[0];
-                $date = $right->endsOn->settings(['locale' => $locale])->isoFormat('D MMMM');
-                $message = Translate::text($right->daysLeft < 0 ? 'entitlements::entitlements.renewals.message_ended' : 'entitlements::entitlements.renewals.message', [
-                    'name' => $firstName, 'offer' => $right->offerName, 'date' => $date, 'club' => $club,
-                ]);
-
-                $rows[] = [
-                    'key' => $right->entitlementId,
-                    'name' => $card->name,
-                    'code' => $card->code,
-                    'initials' => Initials::of($card->name),
-                    'offer' => $right->offerName,
-                    'date' => $date,
-                    'when' => self::when($right->daysLeft),
-                    'tone' => $right->daysLeft <= 0 ? 'danger' : ($right->daysLeft <= 2 ? 'warning' : 'neutral'),
-                    'phone' => $card->phone,
-                    'tel' => $card->phone === null ? null : 'tel:'.preg_replace('/[^\d+]/', '', $card->phone),
-                    'whatsapp' => self::whatsapp($card->phone, $message),
-                    'message' => $message,
-                    'client' => route('clients.show', $card->publicId),
-                    'renew' => $canSell ? route('sales.create', ['client' => $card->code, 'offre' => $right->offerCode]) : null,
-                ];
-            }
+        if (in_array($tab, self::TABS, true)) {
+            $this->tab = $tab;
         }
-
-        return view('entitlements::livewire.renewals', [
-            'rows' => $rows,
-            'periods' => self::PERIODS,
-        ])->title(Translate::text('entitlements::entitlements.renewals.title'));
+        $this->reset('writing', 'message', 'waLink', 'answering', 'notice', 'error', 'shownRequests');
     }
 
-    /** « aujourd'hui », « dans 3 jours », « fini depuis 2 jours ». */
-    private static function when(int $daysLeft): string
+    /** Ouvre (ou ferme) le message WhatsApp de la ligne, avec le lien « Mon abonnement » si possible. */
+    public function whatsApp(string $id, FollowUpMessage $messages, Clients $clients): void
     {
-        return match (true) {
-            $daysLeft === 0 => Translate::text('entitlements::entitlements.renewals.when_today'),
-            $daysLeft > 0 => trans_choice('entitlements::entitlements.renewals.when_in', $daysLeft, ['count' => $daysLeft]),
-            default => trans_choice('entitlements::entitlements.renewals.when_ago', -$daysLeft, ['count' => -$daysLeft]),
-        };
+        $this->reset('notice', 'error');
+        if ($this->writing === $id) {
+            $this->reset('writing', 'message', 'waLink');
+
+            return;
+        }
+        $right = $this->right($id);
+        $this->message = $messages->for($right, app()->getLocale());
+        $this->waLink = $clients->whatsApp($right->person_id, $this->message);
+        $this->writing = $id;
     }
 
     /**
-     * Lien WhatsApp, seulement pour un numéro au format international (+229…, 00229…) : sans
-     * indicatif, on ne peut pas deviner le pays. L'indicatif par défaut viendra avec le module Clients.
+     * « Sa réponse » : va renouveler (quand), à rappeler (le jour, en Y-m-d), ne renouvelle pas (pourquoi).
      */
-    private static function whatsapp(?string $phone, string $message): ?string
+    public function answer(string $id, string $answer, string $detail, RecordRenewalAnswer $record, Clients $clients): void
     {
-        if ($phone === null) {
-            return null;
+        abort_unless(Gate::allows('entitlements.follow_up'), 403);
+        $this->reset('notice', 'error');
+        $right = $this->right($id);
+        $kind = RenewalAnswer::tryFrom($answer);
+
+        try {
+            if ($kind === null) {
+                throw EntitlementRefused::because('answer_detail');
+            }
+            $callOn = $kind === RenewalAnswer::CallBack && preg_match('/^\d{4}-\d{2}-\d{2}$/', $detail) === 1
+                ? CarbonImmutable::parse($detail, (string) config('app.timezone'))
+                : null;
+            $response = $record->handle($right, $kind, $kind === RenewalAnswer::CallBack ? null : $detail, $callOn, $this->actorId());
+        } catch (EntitlementRefused $e) {
+            $this->error = $e->getMessage();
+
+            return;
         }
 
-        $phone = trim($phone);
-        if (! str_starts_with($phone, '+') && ! str_starts_with($phone, '00')) {
-            return null;
+        $name = $this->firstName($clients->findById($right->person_id));
+        $locale = app()->getLocale();
+        $this->notice = match ($response->answer) {
+            RenewalAnswer::CallBack => Translate::text('entitlements::entitlements.renewals.noted.call_back', [
+                'name' => $name,
+                'date' => self::day($response->follow_up_on ?? CarbonImmutable::now(), $locale),
+            ]),
+            default => Translate::text('entitlements::entitlements.renewals.noted.'.$response->answer->value, [
+                'name' => $name,
+                'detail' => RenewalResponse::inline($response->answer->detailLabel((string) $response->detail), $locale),
+            ]),
+        };
+        $this->reset('writing', 'message', 'waLink', 'answering');
+    }
+
+    /** « Modifier » : la réponse est retirée et « Sa réponse » se rouvre sur la ligne. */
+    public function change(string $id, ClearRenewalAnswer $clear, Clients $clients): void
+    {
+        abort_unless(Gate::allows('entitlements.follow_up'), 403);
+        $this->reset('notice', 'error', 'writing', 'message', 'waLink');
+        $right = $this->right($id);
+        $clear->handle($right, $this->actorId());
+
+        $this->tab = $right->kind === OfferKind::Pass ? 'carnets' : 'fin';
+        $this->answering = $id;
+        $this->notice = Translate::text('entitlements::entitlements.renewals.cleared', ['name' => $this->firstName($clients->findById($right->person_id))]);
+    }
+
+    /** Le client revient plus tôt : la pause s'arrête hier (ou, pas commencée, est retirée). */
+    public function resume(string $id, ResumeEntitlement $resume, FollowUps $followUps, Clients $clients): void
+    {
+        abort_unless(Gate::allows('entitlements.pause'), 403);
+        $this->reset('notice', 'error');
+        $right = $this->right($id);
+        $today = $followUps->today($right->branch_id);
+        $pause = $right->pauses->sortBy('starts_on')->first(fn ($p): bool => $p->ends_on->gte($today));
+        $started = $pause !== null && $pause->starts_on->lt($today);
+
+        try {
+            $resume->handle($right, $this->actorId());
+        } catch (EntitlementRefused $e) {
+            $this->error = $e->getMessage();
+
+            return;
         }
 
-        $digits = ltrim((string) preg_replace('/\D/', '', $phone), '0');
+        $right->unsetRelation('pauses');
+        $ends = $right->endsOn();
+        $this->notice = Translate::text('entitlements::entitlements.renewals.'.($started ? 'resumed' : 'pause_cancelled'), [
+            'name' => $this->firstName($clients->findById($right->person_id)),
+            'date' => $ends === null ? '' : self::day($ends, app()->getLocale()),
+        ]);
+    }
 
-        return strlen($digits) < 8 ? null : 'https://wa.me/'.$digits.'?text='.rawurlencode($message);
+    /** Une demande de pause traitée dans la liste : les compteurs se mettent à jour. */
+    #[On('pause-request-answered')]
+    public function pauseAnswered(): void {}
+
+    public function render(FollowUps $followUps, Clients $clients, BranchContext $context, Branches $branches, RecentVisits $visits, StaffDirectory $staff): View
+    {
+        $branchId = $context->id();
+        $locale = app()->getLocale();
+        $data = ['tabs' => [], 'rows' => [], 'requests' => [], 'paused' => [], 'answered' => [], 'month' => null, 'callDays' => [], 'callMax' => ''];
+
+        if ($branchId !== null) {
+            $today = $followUps->today($branchId);
+            $ending = $followUps->ending($branchId);
+            $passes = $followUps->passes($branchId);
+            $answered = $followUps->answered($branchId);
+            $requests = $followUps->pauseRequesters($branchId);
+
+            $data['tabs'] = [
+                'fin' => ['count' => count($ending), 'alert' => true],
+                'pauses' => ['count' => count($requests), 'alert' => true],
+                'carnets' => ['count' => count($passes), 'alert' => true],
+                'notees' => ['count' => $answered->count(), 'alert' => false],
+            ];
+
+            if ($this->tab === 'pauses') {
+                // Une demande traitée reste affichée, avec le lien WhatsApp pour prévenir le client.
+                $this->shownRequests = array_values(array_unique([...$this->shownRequests, ...$requests]));
+                $data['requests'] = $this->shownRequests;
+                $data['paused'] = $this->pausedRows($followUps->paused($branchId), $clients, $today, $locale);
+            } elseif ($this->tab === 'notees') {
+                $data['answered'] = $this->answeredRows($answered, $followUps, $clients, $staff, $today, $locale);
+            } else {
+                $data['rows'] = $this->followUpRows($this->tab === 'carnets' ? $passes : $ending, $clients, $visits, $branchId, $today, $locale);
+            }
+
+            $data['month'] = $this->month($followUps->month($branchId), $branches->names([$branchId])[$branchId] ?? '', $locale);
+            $data['callDays'] = self::callDays($today, $locale);
+            $data['callMax'] = $today->addDays(RecordRenewalAnswer::CALL_BACK_MAX_DAYS)->toDateString();
+        }
+
+        return view('entitlements::livewire.renewals', $data + [
+            'canAnswer' => Gate::allows('entitlements.follow_up'),
+            'canResume' => Gate::allows('entitlements.pause'),
+            'answers' => RenewalAnswer::cases(),
+        ])->title(Translate::text('entitlements::entitlements.renewals.title'));
+    }
+
+    /**
+     * @param  list<FollowUp>  $followUps
+     * @return list<array<string, mixed>>
+     */
+    private function followUpRows(array $followUps, Clients $clients, RecentVisits $visits, int $branchId, CarbonImmutable $today, string $locale): array
+    {
+        $personIds = array_values(array_unique(array_map(fn (FollowUp $f): int => $f->personId, $followUps)));
+        $cards = $clients->findMany($personIds);
+        $came = $visits->for($personIds, $branchId);
+        $canSell = Gate::allows('sales.sell') && Route::has('sales.create');
+        $t = fn (string $key, array $replace = []): string => Translate::text('entitlements::entitlements.renewals.'.$key, $replace);
+
+        $rows = [];
+        foreach ($followUps as $f) {
+            $card = $cards[$f->personId] ?? null;
+            if ($card === null) {
+                continue;
+            }
+            $v = $came[$f->personId] ?? ['recent' => 0, 'before' => 0, 'last' => null];
+            [$end, $tone, $sub] = $this->endLine($f, $locale);
+
+            $rows[] = [
+                'id' => $f->publicId,
+                'name' => $card->name,
+                'first' => $this->firstName($card),
+                'code' => $card->code,
+                'initials' => Initials::of($card->name),
+                'photo' => $card->photoUrl,
+                'client' => route('clients.show', $card->publicId),
+                'offer' => $f->offerName,
+                'end' => $end,
+                'tone' => $tone,
+                'sub' => $sub,
+                'visits' => match (true) {
+                    $v['recent'] > 0 => trans_choice('entitlements::entitlements.renewals.visits', $v['recent'], ['count' => $v['recent']]),
+                    $v['last'] !== null => $t('last_visit', ['date' => self::day($v['last'], $locale, 'D MMM')]),
+                    default => $t('no_visit'),
+                },
+                'less' => RecentVisits::comesLess($v['recent'], $v['before']),
+                'due' => $f->due === null ? null : $this->dueLine($f->due, $today, $locale),
+                'phone' => $card->phone,
+                'tel' => $card->phone === null ? null : 'tel:'.preg_replace('/[^\d+]/', '', $card->phone),
+                'renew' => $canSell ? route('sales.create', ['client' => $card->code, 'offre' => $f->offerCode]) : null,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * La fin de la ligne : ce qui presse (« Finit dans 3 jours », « 2 séances restantes »), son ton
+     * (danger, warning, ink) et la date en dessous.
+     *
+     * @return array{0: string, 1: string, 2: string|null}
+     */
+    private function endLine(FollowUp $f, string $locale): array
+    {
+        $t = fn (string $key, array $replace = []): string => Translate::text('entitlements::entitlements.renewals.'.$key, $replace);
+        $days = $f->daysLeft;
+        $date = $f->endsOn === null ? null : self::day($f->endsOn, $locale);
+        $when = match (true) {
+            $days === null => null,
+            $days === 0 => $t('ends_today'),
+            $days === 1 => $t('ends_tomorrow'),
+            $days > 1 => trans_choice('entitlements::entitlements.renewals.ends_in', $days, ['count' => $days]),
+            default => trans_choice('entitlements::entitlements.renewals.ended_ago', -$days, ['count' => -$days]),
+        };
+        $whenTone = match (true) {
+            $days === null => 'ink',
+            $days < 0 => 'danger',
+            $days <= 2 => 'warning',
+            default => 'ink',
+        };
+
+        if ($f->kind !== OfferKind::Pass) {
+            return [(string) $when, $whenTone, $days === 0 ? null : $date];
+        }
+
+        $left = (int) $f->sessionsLeft;
+        $sessions = $left === 0 ? $t('pass_empty') : trans_choice('entitlements::entitlements.renewals.sessions_left', $left, ['count' => $left]);
+        $tone = $left <= 1 ? 'danger' : ($left <= FollowUps::FEW_SESSIONS ? 'warning' : $whenTone);
+        $sub = match (true) {
+            $days === null || $date === null => null,
+            $days > FollowUps::WINDOW => $t('pass_until', ['date' => $date]),
+            default => RenewalResponse::inline((string) $when, $locale).' ('.$date.')',
+        };
+
+        return [$sessions, $tone, $sub];
+    }
+
+    /** « À rappeler aujourd'hui », ou la réponse notée qui revient ce jour. */
+    private function dueLine(RenewalResponse $due, CarbonImmutable $today, string $locale): string
+    {
+        if ($due->answer === RenewalAnswer::CallBack) {
+            return $due->follow_up_on !== null && $due->follow_up_on->lt($today)
+                ? Translate::text('entitlements::entitlements.renewals.due_call_late', ['date' => self::day($due->follow_up_on, $locale, 'D MMM')])
+                : Translate::text('entitlements::entitlements.renewals.due_call');
+        }
+
+        return Translate::text('entitlements::entitlements.renewals.due_said', [
+            'date' => self::day($due->created_at, $locale, 'D MMM'),
+            'answer' => $due->summary($locale),
+        ]);
+    }
+
+    /**
+     * @param  list<array{right: Entitlement, pause: EntitlementPause}>  $paused
+     * @return list<array<string, mixed>>
+     */
+    private function pausedRows(array $paused, Clients $clients, CarbonImmutable $today, string $locale): array
+    {
+        $cards = $clients->findMany(array_values(array_unique(array_map(fn (array $p): int => $p['right']->person_id, $paused))));
+        $t = fn (string $key, array $replace = []): string => Translate::text('entitlements::entitlements.renewals.'.$key, $replace);
+
+        $rows = [];
+        foreach ($paused as ['right' => $right, 'pause' => $pause]) {
+            $card = $cards[$right->person_id] ?? null;
+            if ($card === null) {
+                continue;
+            }
+            $started = $pause->starts_on->lte($today);
+            $reason = $pause->medical ? $t('pause_medical') : $pause->reason_code?->label();
+            $ends = $right->endsOn();
+            $rows[] = [
+                'id' => $right->public_id,
+                'name' => $card->name,
+                'initials' => Initials::of($card->name),
+                'photo' => $card->photoUrl,
+                'client' => route('clients.show', $card->publicId),
+                'started' => $started,
+                'back' => $started
+                    ? $t('pause_back', ['date' => self::day($pause->ends_on->addDay(), $locale)])
+                    : $t('pause_from', ['from' => self::day($pause->starts_on, $locale), 'to' => self::day($pause->ends_on, $locale)]),
+                'meta' => implode(' · ', array_filter([
+                    $reason === null ? null : $reason.', '.trans_choice('entitlements::entitlements.renewals.pause_days', $pause->days(), ['count' => $pause->days()]),
+                    $ends === null ? $right->offer_name : $t('pause_offer', ['offer' => $right->offer_name, 'date' => self::day($ends, $locale, 'D MMM YYYY')]),
+                ])),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  Collection<int, RenewalResponse>  $answered
+     * @return list<array<string, mixed>>
+     */
+    private function answeredRows(Collection $answered, FollowUps $followUps, Clients $clients, StaffDirectory $staff, CarbonImmutable $today, string $locale): array
+    {
+        if ($answered->isEmpty()) {
+            return [];
+        }
+        $cards = $clients->findMany(array_values(array_unique(array_map(intval(...), $answered->pluck('person_id')->all()))));
+        $renewed = $followUps->renewed($answered->map(fn (RenewalResponse $r): Entitlement => $r->entitlement)->unique('id')->values(), $today);
+        $names = $staff->names(array_values(array_filter(array_unique(array_map(fn (RenewalResponse $r): ?int => $r->created_by, $answered->all())))));
+        $t = fn (string $key, array $replace = []): string => Translate::text('entitlements::entitlements.renewals.'.$key, $replace);
+
+        $rows = [];
+        foreach ($answered as $response) {
+            $card = $cards[$response->person_id] ?? null;
+            if ($card === null) {
+                continue;
+            }
+            $when = $response->created_at->settings(['locale' => $locale])->diffForHumans();
+            $by = $response->created_by === null ? null : ($names[$response->created_by] ?? null);
+            $isRenewed = $renewed[$response->entitlement_id] ?? false;
+            $rows[] = [
+                'id' => $response->entitlement->public_id,
+                'name' => $card->name,
+                'code' => $card->code,
+                'initials' => Initials::of($card->name),
+                'photo' => $card->photoUrl,
+                'client' => route('clients.show', $card->publicId),
+                'offer' => $response->entitlement->offer_name,
+                'summary' => $response->summary($locale),
+                'tone' => match ($response->answer) {
+                    RenewalAnswer::WillRenew => 'success',
+                    RenewalAnswer::CallBack => 'warning',
+                    RenewalAnswer::NotRenewing => 'neutral',
+                },
+                'noted' => $by === null ? $t('noted_when', ['when' => $when]) : $t('noted_by', ['who' => $by, 'when' => $when]),
+                'renewed' => $isRenewed,
+                'back' => match (true) {
+                    $isRenewed || $response->follow_up_on === null => null,
+                    $response->follow_up_on->gt($today) => $t('comes_back', ['date' => self::day($response->follow_up_on, $locale)]),
+                    default => $t('back_now'),
+                },
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array{from: CarbonImmutable, to: CarbonImmutable, due: int, renewed: int, reasons: array<string, int>}  $month
+     * @return array<string, mixed>
+     */
+    private function month(array $month, string $branch, string $locale): array
+    {
+        $max = max([1, ...array_values($month['reasons'])]);
+        $name = $month['from']->settings(['locale' => $locale])->isoFormat('MMMM');
+
+        return [
+            'title' => Translate::text('entitlements::entitlements.renewals.month_title', ['month' => mb_strtoupper(mb_substr($name, 0, 1)).mb_substr($name, 1), 'branch' => $branch]),
+            'period' => Translate::text('entitlements::entitlements.renewals.month_period', ['from' => self::day($month['from'], $locale, 'D MMM'), 'to' => self::day($month['to'], $locale, 'D MMM')]),
+            'due' => $month['due'],
+            'renewed' => $month['renewed'],
+            'rate' => $month['due'] === 0 ? 0 : (int) round($month['renewed'] / $month['due'] * 100),
+            'reasons' => array_map(fn (string $detail, int $count): array => [
+                'label' => RenewalAnswer::NotRenewing->detailLabel($detail),
+                'count' => $count,
+                'width' => (int) round($count / $max * 100),
+            ], array_keys($month['reasons']), array_values($month['reasons'])),
+        ];
+    }
+
+    /**
+     * Les jours proposés pour rappeler : demain, puis le prochain vendredi et le prochain lundi.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    private static function callDays(CarbonImmutable $today, string $locale): array
+    {
+        $tomorrow = $today->addDay();
+        $days = [$tomorrow, $tomorrow->next(CarbonInterface::FRIDAY), $tomorrow->next(CarbonInterface::MONDAY)];
+        usort($days, fn (CarbonImmutable $a, CarbonImmutable $b): int => $a->getTimestamp() <=> $b->getTimestamp());
+
+        $options = [];
+        foreach ($days as $day) {
+            $label = $day->equalTo($tomorrow)
+                ? Translate::text('entitlements::entitlements.renewals.tomorrow')
+                : $day->settings(['locale' => $locale])->isoFormat('dddd D');
+            $options[] = ['value' => $day->toDateString(), 'label' => mb_strtoupper(mb_substr($label, 0, 1)).mb_substr($label, 1)];
+        }
+
+        return $options;
+    }
+
+    /** Une date courte, insécable (« jeu. 17 déc. »). */
+    private static function day(CarbonImmutable $day, string $locale, string $format = 'ddd D MMM'): string
+    {
+        return str_replace(' ', "\u{00A0}", $day->settings(['locale' => $locale])->isoFormat($format));
+    }
+
+    private function right(string $id): Entitlement
+    {
+        return Entitlement::query()->with('pauses')->where('public_id', $id)->firstOrFail();
+    }
+
+    private function firstName(?ClientCard $card): string
+    {
+        if ($card === null) {
+            return '';
+        }
+
+        return $card->firstName !== '' ? $card->firstName : explode(' ', $card->name)[0];
+    }
+
+    private function actorId(): ?int
+    {
+        $id = auth()->id();
+
+        return is_int($id) ? $id : null;
     }
 }

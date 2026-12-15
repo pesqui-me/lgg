@@ -31,6 +31,10 @@ final class ClientPauseRequests extends Component
     #[Locked]
     public int $personId;
 
+    /** Dans la liste de Relances : le nom du client, avec le lien vers sa fiche. */
+    #[Locked]
+    public bool $withName = false;
+
     /** La demande en cours de refus (motif à écrire). */
     public string $refusing = '';
 
@@ -42,10 +46,11 @@ final class ClientPauseRequests extends Component
     #[Locked]
     public ?string $answered = null;
 
-    public function mount(int $personId): void
+    public function mount(int $personId, bool $withName = false): void
     {
         abort_unless(Gate::allows('entitlements.view'), 403);
         $this->personId = $personId;
+        $this->withName = $withName;
     }
 
     public function accept(string $publicId, AcceptPauseRequest $accept): void
@@ -102,7 +107,10 @@ final class ClientPauseRequests extends Component
 
         $answered = $this->answered === null ? null : EntitlementPauseRequest::query()->with('entitlement.pauses')->where('person_id', $this->personId)->where('public_id', $this->answered)->first();
 
+        $card = $this->withName ? $clients->findById($this->personId) : null;
+
         return view('entitlements::livewire.client-requests', [
+            'client' => $card === null ? null : ['name' => $card->name, 'url' => route('clients.show', $card->publicId)],
             'rows' => $rows,
             'answer' => $answered,
             'whatsapp' => $answered === null ? null : $clients->whatsApp($this->personId, $this->message($answered, $clients, $branding)),

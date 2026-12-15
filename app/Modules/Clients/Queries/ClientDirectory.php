@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Queries;
 
+use App\Modules\Clients\Actions\IssueCardToken;
 use App\Modules\Clients\Actions\RegisterClient;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
@@ -29,6 +30,7 @@ final class ClientDirectory implements Clients
         private readonly PendingPreRegistrations $pending,
         private readonly ToKnowNotes $notes,
         private readonly ClientDocuments $documents,
+        private readonly IssueCardToken $tokens,
     ) {}
 
     public function toKnow(int $personId): array
@@ -50,6 +52,13 @@ final class ClientDirectory implements Clients
         $phone = Person::query()->whereKey($personId)->value('phone');
 
         return WhatsApp::link(is_string($phone) ? $phone : null, $message);
+    }
+
+    public function phoneLink(int $personId): ?string
+    {
+        $person = Person::query()->whereKey($personId)->whereNull('merged_into_id')->first();
+
+        return $person === null ? null : route('clients.card.phone', $this->tokens->handle($person));
     }
 
     public function medicalCertificate(int $personId, CarbonImmutable $on): ?CarbonImmutable
