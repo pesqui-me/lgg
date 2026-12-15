@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Clients\Contracts;
 
 use App\Modules\Clients\Data\ClientCard;
+use App\Modules\Clients\Data\ClientHint;
 use App\Modules\Clients\Data\ClientInput;
+use App\Modules\Clients\Data\ClientMatch;
 use App\Modules\Clients\Data\PreRegistrationCard;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use Carbon\CarbonImmutable;
@@ -55,6 +57,16 @@ interface Clients
     public function search(string $term, int $limit = 10): array;
 
     /**
+     * Les fiches de chaque ligne d'un fichier repris d'un autre logiciel : par code (NOGYM ou
+     * ancien), sinon par téléphone avec le même nom, sinon par nom seul (ordre des mots, accents
+     * et majuscules ignorés). Plusieurs fiches : à l'équipe de choisir.
+     *
+     * @param  array<int|string, ClientHint>  $hints
+     * @return array<int|string, ClientMatch>
+     */
+    public function identify(array $hints): array;
+
+    /**
      * Pré-inscription encore valable de la succursale courante, d'après le code lu au scan
      * (« PRE-7K4QMX ») ; null sinon.
      */
@@ -87,6 +99,12 @@ interface Clients
      * s'il n'en a pas encore ; null pour une fiche inconnue, archivée ou fusionnée.
      */
     public function phoneLink(int $personId): ?string;
+
+    /**
+     * Le numéro tel qu'on le lit (« +229 01 97 00 03 08 »), avec l'indicatif réglé pour
+     * l'organisation ; vide sans numéro.
+     */
+    public function phoneLabel(?string $phone): string;
 
     /**
      * Le jour où le certificat médical encore valable du client a été ajouté à sa fiche, ou null

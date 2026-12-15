@@ -313,39 +313,36 @@
         @if ($state === 'check' || $state === 'paused')
             <div class="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface p-3.5 shadow-sheet sm:p-4"
                  @if ($state === 'paused') x-show="running || failed" x-cloak @endif>
-                <template x-if="running || failed">
-                    <div class="grid flex-1 gap-2" role="status" aria-live="polite">
-                        <div class="flex items-baseline justify-between gap-3">
-                            <p class="font-bold" x-text="failed ? @js($t('run.failed')) : @js($t('run.running'))"></p>
-                            <p class="tabular-nums text-[15px] text-ink-muted" x-text="`${done.toLocaleString()} / ${total.toLocaleString()}`"></p>
-                        </div>
-                        <div class="h-2.5 overflow-hidden rounded-full bg-surface-sunken">
-                            <div class="h-full rounded-full bg-brand transition-[width] duration-300" x-bind:style="`width: ${total ? Math.round(done * 100 / total) : 0}%`"></div>
-                        </div>
-                        <p class="text-[13px] text-ink-muted" x-show="!failed">{{ $t('run.keep_open') }}</p>
-                        <x-ui.button x-show="failed" x-on:click="run()" class="justify-self-start"><x-ui.icon name="refresh-cw" :size="18" />{{ $t('paused.resume') }}</x-ui.button>
+                {{-- x-show, pas x-if : le serveur doit pouvoir mettre à jour ce qui est affiché (doublons complétés). --}}
+                <div x-show="running || failed" x-cloak class="grid flex-1 gap-2" role="status" aria-live="polite">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="font-bold" x-text="failed ? @js($t('run.failed')) : @js($t('run.running'))"></p>
+                        <p class="tabular-nums text-[15px] text-ink-muted" x-text="`${done.toLocaleString()} / ${total.toLocaleString()}`"></p>
                     </div>
-                </template>
+                    <div class="h-2.5 overflow-hidden rounded-full bg-surface-sunken">
+                        <div class="h-full rounded-full bg-brand transition-[width] duration-300" x-bind:style="`width: ${total ? Math.round(done * 100 / total) : 0}%`"></div>
+                    </div>
+                    <p class="text-[13px] text-ink-muted" x-show="!failed">{{ $t('run.keep_open') }}</p>
+                    <x-ui.button x-show="failed" x-on:click="run()" class="justify-self-start"><x-ui.icon name="refresh-cw" :size="18" />{{ $t('paused.resume') }}</x-ui.button>
+                </div>
                 @if ($state === 'check')
-                    <template x-if="!running && !failed">
-                        <div class="flex flex-1 flex-wrap items-center gap-3">
-                            <p class="min-w-0 grow basis-60 text-[15px]">
-                                @if ($toImport === 0)
-                                    <span class="font-semibold text-ink-muted">{{ $t('check.nothing') }}</span>
-                                @else
-                                    <span class="font-bold">{{ trans_choice('clients::clients.import.check.will_create', $readyRows, ['count' => $n($readyRows)]) }}</span>
-                                    @if ($completeMode && $dupRows > 0)<span class="block text-ink-muted">{{ trans_choice('clients::clients.import.check.will_complete', $dupRows, ['count' => $n($dupRows)]) }}</span>@endif
-                                    @if ($counts['error'] > 0)<span class="block text-ink-muted">{{ trans_choice('clients::clients.import.check.will_skip', $counts['error'], ['count' => $n($counts['error'])]) }}</span>@endif
-                                @endif
-                            </p>
-                            <div class="flex gap-3 max-sm:w-full">
-                                <x-ui.button variant="secondary" wire:click="cancel" class="max-sm:flex-1 max-sm:justify-center">{{ $t('check.cancel') }}</x-ui.button>
-                                <x-ui.button x-on:click="total = {{ $toImport }}; run()" :disabled="$toImport === 0 || ! $hasNames" class="h-12 px-6 text-base max-sm:flex-[2] max-sm:justify-center">
-                                    <x-ui.icon name="upload" :size="20" />{{ trans_choice('clients::clients.import.check.go', $toImport, ['count' => $n($toImport)]) }}
-                                </x-ui.button>
-                            </div>
+                    <div x-show="!running && !failed" class="flex flex-1 flex-wrap items-center gap-3">
+                        <p class="min-w-0 grow basis-60 text-[15px]">
+                            @if ($toImport === 0)
+                                <span class="font-semibold text-ink-muted">{{ $t('check.nothing') }}</span>
+                            @else
+                                <span class="font-bold">{{ trans_choice('clients::clients.import.check.will_create', $readyRows, ['count' => $n($readyRows)]) }}</span>
+                                @if ($completeMode && $dupRows > 0)<span class="block text-ink-muted">{{ trans_choice('clients::clients.import.check.will_complete', $dupRows, ['count' => $n($dupRows)]) }}</span>@endif
+                                @if ($counts['error'] > 0)<span class="block text-ink-muted">{{ trans_choice('clients::clients.import.check.will_skip', $counts['error'], ['count' => $n($counts['error'])]) }}</span>@endif
+                            @endif
+                        </p>
+                        <div class="flex gap-3 max-sm:w-full">
+                            <x-ui.button variant="secondary" wire:click="cancel" class="max-sm:flex-1 max-sm:justify-center">{{ $t('check.cancel') }}</x-ui.button>
+                            <x-ui.button x-on:click="total = {{ $toImport }}; run()" :disabled="$toImport === 0 || ! $hasNames" class="h-12 px-6 text-base max-sm:flex-[2] max-sm:justify-center">
+                                <x-ui.icon name="upload" :size="20" />{{ trans_choice('clients::clients.import.check.go', $toImport, ['count' => $n($toImport)]) }}
+                            </x-ui.button>
                         </div>
-                    </template>
+                    </div>
                 @endif
             </div>
         @endif

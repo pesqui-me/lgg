@@ -50,6 +50,8 @@ enum Permission: string
     case EntitlementsCancel = 'entitlements.cancel';
     /** Transférer un abonnement à une autre personne ou dans une autre salle : direction seule. */
     case EntitlementsTransfer = 'entitlements.transfer';
+    /** Reprendre les abonnements d'un autre logiciel (fichier Excel ou CSV) : direction seule. */
+    case EntitlementsImport = 'entitlements.import';
     /** Faire entrer un client (scan, « Entrée ») et annuler une entrée dans les 15 minutes. */
     case EntitlementsEnter = 'entitlements.enter';
     /** Rendre une séance après les 15 minutes, avec un motif. */

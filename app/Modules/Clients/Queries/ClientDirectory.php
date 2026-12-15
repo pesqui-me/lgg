@@ -8,7 +8,9 @@ use App\Modules\Clients\Actions\IssueCardToken;
 use App\Modules\Clients\Actions\RegisterClient;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
+use App\Modules\Clients\Data\ClientHint;
 use App\Modules\Clients\Data\ClientInput;
+use App\Modules\Clients\Data\ClientMatch;
 use App\Modules\Clients\Data\ConventionBadge;
 use App\Modules\Clients\Data\PreRegistrationCard;
 use App\Modules\Clients\Enums\DocumentKind;
@@ -18,6 +20,7 @@ use App\Modules\Clients\Models\PreRegistration;
 use App\Modules\Clients\Support\ClientPhoto;
 use App\Modules\Clients\Support\Phone;
 use App\Modules\Clients\Support\WhatsApp;
+use App\Modules\Organization\Contracts\Settings;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
@@ -31,6 +34,8 @@ final class ClientDirectory implements Clients
         private readonly ToKnowNotes $notes,
         private readonly ClientDocuments $documents,
         private readonly IssueCardToken $tokens,
+        private readonly ClientIdentifier $identifier,
+        private readonly Settings $settings,
     ) {}
 
     public function toKnow(int $personId): array
@@ -127,12 +132,26 @@ final class ClientDirectory implements Clients
         return $cards;
     }
 
+    public function phoneLabel(?string $phone): string
+    {
+        return Phone::display($phone, (string) $this->settings->get('clients.phone_prefix'));
+    }
+
     public function search(string $term, int $limit = 10): array
     {
         return array_values(self::filter(Person::query()->with('convention'), $term)
             ->orderBy('last_name')->orderBy('first_name')
             ->limit($limit)->get()
             ->map(fn (Person $p): ClientCard => self::card($p))->all());
+    }
+
+    /**
+     * @param  array<int|string, ClientHint>  $hints
+     * @return array<int|string, ClientMatch>
+     */
+    public function identify(array $hints): array
+    {
+        return $this->identifier->identify($hints);
     }
 
     public function preRegistration(string $scanned): ?PreRegistrationCard
