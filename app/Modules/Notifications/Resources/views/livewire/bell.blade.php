@@ -17,13 +17,16 @@
         </div>
         <ul class="max-h-96 divide-y divide-line overflow-y-auto">
             @forelse ($items as $item)
-                <li class="flex gap-3 px-4 py-3">
-                    <span @class(['mt-2 size-2 shrink-0 rounded-full', 'bg-brand' => ! $item->isRead, 'bg-transparent' => $item->isRead]) aria-hidden="true"></span>
-                    <div class="min-w-0">
-                        <p @class(['text-sm leading-snug', 'font-semibold' => ! $item->isRead])>{{ $item->title }}</p>
-                        <p class="mt-0.5 line-clamp-2 text-sm text-ink-muted">{{ $item->body }}</p>
-                        <p class="mt-1 text-xs text-ink-muted"><time datetime="{{ $item->createdAt->toIso8601String() }}">{{ $item->createdAt->diffForHumans() }}</time></p>
-                    </div>
+                <li>
+                    {{-- Une notification qui dit où traiter (fiche client…) y mène d'un clic. --}}
+                    <{{ $item->link !== null ? 'a' : 'div' }} @if ($item->link !== null) href="{{ $item->link }}" wire:navigate @endif @class(['flex gap-3 px-4 py-3', 'hover:bg-surface-sunken' => $item->link !== null])>
+                        <span @class(['mt-2 size-2 shrink-0 rounded-full', 'bg-brand' => ! $item->isRead, 'bg-transparent' => $item->isRead]) aria-hidden="true"></span>
+                        <span class="min-w-0">
+                            <span @class(['block text-sm leading-snug', 'font-semibold' => ! $item->isRead])>{{ $item->title }}</span>
+                            <span class="mt-0.5 line-clamp-2 text-sm text-ink-muted">{{ $item->body }}</span>
+                            <span class="mt-1 block text-xs text-ink-muted"><time datetime="{{ $item->createdAt->toIso8601String() }}">{{ $item->createdAt->diffForHumans() }}</time></span>
+                        </span>
+                    </{{ $item->link !== null ? 'a' : 'div' }}>
                 </li>
             @empty
                 <li class="px-4 py-8 text-center text-sm text-ink-muted">{{ __('notifications::notifications.inbox.empty') }}</li>

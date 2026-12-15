@@ -42,6 +42,7 @@ return [
         'open_action' => 'To do',
         'empty' => 'No notifications yet.',
         'empty_todo' => 'Nothing to do. You are all caught up.',
+        'open' => 'Open',
     ],
     'preferences' => [
         'title' => 'My notifications',

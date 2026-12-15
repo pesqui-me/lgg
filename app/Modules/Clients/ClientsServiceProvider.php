@@ -26,6 +26,7 @@ use App\Modules\Clients\Queries\ClientFigures;
 use App\Modules\Clients\Queries\ClientsEligibility;
 use App\Modules\Clients\Queries\DocumentAlerts;
 use App\Modules\Clients\Support\ClientPanels;
+use App\Modules\Clients\Support\MemberPagePanels;
 use App\Modules\Clients\Support\TypedClient;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
@@ -51,6 +52,7 @@ final class ClientsServiceProvider extends ServiceProvider
         $this->app->bind(Clients::class, ClientDirectory::class);
         $this->app->bind(ClientEligibility::class, ClientsEligibility::class);
         $this->app->singleton(ClientPanels::class);
+        $this->app->singleton(MemberPagePanels::class);
         $this->app->singleton(ClientJournal::class);
         $this->app->singleton(ClientAlerts::class);
         $this->app->singleton(ClientErasure::class);

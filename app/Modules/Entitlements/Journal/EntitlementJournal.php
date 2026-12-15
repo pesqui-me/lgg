@@ -11,7 +11,8 @@ use App\Support\I18n\Translate;
 use Carbon\CarbonImmutable;
 
 /**
- * La vie de l'abonnement dans le journal de la fiche : accordé, mis en pause, repris, annulé.
+ * La vie de l'abonnement dans le journal de la fiche : accordé, mis en pause (ou pause demandée
+ * depuis le téléphone, refusée, retirée), repris, annulé.
  */
 final readonly class EntitlementJournal implements JournalSource
 {
@@ -23,7 +24,7 @@ final readonly class EntitlementJournal implements JournalSource
         return array_values(EntitlementEvent::query()
             ->join('entitlements', 'entitlements.id', '=', 'entitlement_events.entitlement_id')
             ->where('entitlements.person_id', $personId)
-            ->whereIn('entitlement_events.type', ['granted', 'paused', 'resumed', 'cancelled', 'shifted', 'started_early'])
+            ->whereIn('entitlement_events.type', ['granted', 'paused', 'resumed', 'cancelled', 'shifted', 'started_early', 'pause_requested', 'pause_refused', 'pause_withdrawn'])
             ->orderByDesc('entitlement_events.created_at')
             ->orderByDesc('entitlement_events.id')
             ->limit($limit)
@@ -39,6 +40,8 @@ final readonly class EntitlementJournal implements JournalSource
                     // Décalé par la pause ou la reprise de l'abonnement qu'il suit.
                     'shifted' => ['calendar-clock', $t('shifted', ['date' => $day($data['to'] ?? null), 'after' => is_string($data['after'] ?? null) ? $data['after'] : ''])],
                     'started_early' => ['play', $t('started_early', ['date' => $day($data['from'] ?? null)])],
+                    // Demandes de pause envoyées par le client depuis son téléphone.
+                    'pause_requested', 'pause_refused', 'pause_withdrawn' => [$event->type === 'pause_requested' ? 'smartphone' : 'circle-x', $t($event->type, ['from' => $day($data['from'] ?? null), 'to' => $day($data['to'] ?? null)])],
                     default => ['circle-x', $t('cancelled')],
                 };
                 $reason = $event->type === 'cancelled' && is_string($data['reason'] ?? null) ? $data['reason'] : null;

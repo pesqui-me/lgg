@@ -88,9 +88,16 @@ final readonly class StaffInbox
                 $n->read_at !== null,
                 $n->action_key !== null && $n->resolved_at === null,
                 $n->created_at,
+                self::link($n->data['link'] ?? null),
             );
         }
 
         return $items;
+    }
+
+    /** Seulement un chemin de l'application : jamais une adresse extérieure. */
+    private static function link(mixed $link): ?string
+    {
+        return is_string($link) && preg_match('#^/(?![/\\\\])\S*$#', $link) === 1 ? $link : null;
     }
 }

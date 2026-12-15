@@ -8,10 +8,12 @@ use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Modules\Entitlements\Models\EntitlementEvent;
+use App\Modules\Entitlements\Models\EntitlementPauseRequest;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Les droits d'un doublon fusionné passent sur la fiche gardée, avec ses venues.
+ * Les droits d'un doublon fusionné passent sur la fiche gardée, avec ses venues et ses demandes
+ * de pause.
  */
 final class MoveEntitlementsOnMerge
 {
@@ -30,6 +32,8 @@ final class MoveEntitlementsOnMerge
                     ]);
                 });
             EntitlementEntry::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
+                ->update(['person_id' => $event->keptId]);
+            EntitlementPauseRequest::query()->withoutGlobalScope('branch')->where('person_id', $event->removedId)
                 ->update(['person_id' => $event->keptId]);
         });
     }

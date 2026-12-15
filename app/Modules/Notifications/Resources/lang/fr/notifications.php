@@ -42,6 +42,7 @@ return [
         'open_action' => 'À traiter',
         'empty' => 'Aucune notification pour le moment.',
         'empty_todo' => 'Rien à traiter. Tout est à jour.',
+        'open' => 'Ouvrir',
     ],
     'preferences' => [
         'title' => 'Mes notifications',

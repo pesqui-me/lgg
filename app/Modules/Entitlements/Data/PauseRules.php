@@ -19,6 +19,8 @@ final readonly class PauseRules
         /** Le gérant peut accorder une pause médicale, certificat sur la fiche. */
         public bool $medical,
         public int $medicalMax,
+        /** Le client demande sa pause depuis son téléphone (« Mon abonnement ») ; l'accueil valide. */
+        public bool $phoneRequests = true,
     ) {}
 
     /**
@@ -33,15 +35,15 @@ final readonly class PauseRules
         $value = max(1, min($limit, $value));
 
         return match ($field) {
-            'min' => new self($value, max($this->max, $value), $this->onePerMonth, $this->medical, max($this->medicalMax, $this->max, $value)),
-            'max' => new self(min($this->min, $value), $value, $this->onePerMonth, $this->medical, max($this->medicalMax, $value)),
-            'medicalMax' => new self($this->min, $this->max, $this->onePerMonth, $this->medical, max($value, $this->max)),
+            'min' => new self($value, max($this->max, $value), $this->onePerMonth, $this->medical, max($this->medicalMax, $this->max, $value), $this->phoneRequests),
+            'max' => new self(min($this->min, $value), $value, $this->onePerMonth, $this->medical, max($this->medicalMax, $value), $this->phoneRequests),
+            'medicalMax' => new self($this->min, $this->max, $this->onePerMonth, $this->medical, max($value, $this->max), $this->phoneRequests),
         };
     }
 
-    public function switched(bool $onePerMonth, bool $medical): self
+    public function switched(bool $onePerMonth, bool $medical, ?bool $phoneRequests = null): self
     {
-        return new self($this->min, $this->max, $onePerMonth, $medical, $this->medicalMax);
+        return new self($this->min, $this->max, $onePerMonth, $medical, $this->medicalMax, $phoneRequests ?? $this->phoneRequests);
     }
 
     /**

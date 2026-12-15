@@ -20,5 +20,7 @@ final readonly class InboxItem
         public bool $isRead,
         public bool $isOpenAction,
         public CarbonImmutable $createdAt,
+        /** Où traiter : un chemin de l'application (« /admin/clients/… »), donné par l'événement. */
+        public ?string $link = null,
     ) {}
 }

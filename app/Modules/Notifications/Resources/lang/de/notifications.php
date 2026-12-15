@@ -42,6 +42,7 @@ return [
         'open_action' => 'Zu erledigen',
         'empty' => 'Noch keine Benachrichtigungen.',
         'empty_todo' => 'Nichts zu erledigen. Alles auf dem neuesten Stand.',
+        'open' => 'Öffnen',
     ],
     'preferences' => [
         'title' => 'Meine Benachrichtigungen',

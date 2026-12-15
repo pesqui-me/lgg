@@ -95,6 +95,15 @@
                         <button type="button" role="switch" aria-checked="{{ $pause->medical ? 'true' : 'false' }}" aria-labelledby="rules-medical"
                                 wire:click="flip('medical')" wire:loading.attr="disabled" wire:target="flip" class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>
                     </div>
+
+                    <div class="{{ $row }}">
+                        <div class="min-w-0 flex-1">
+                            <p id="rules-phone" class="text-[15px] font-bold">{{ $t('phone_requests') }}</p>
+                            <p class="text-[13px] text-ink-muted">{{ $t('phone_requests_hint') }}</p>
+                        </div>
+                        <button type="button" role="switch" aria-checked="{{ $pause->phoneRequests ? 'true' : 'false' }}" aria-labelledby="rules-phone"
+                                wire:click="flip('phoneRequests')" wire:loading.attr="disabled" wire:target="flip" class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>
+                    </div>
                 </section>
 
                 <section aria-labelledby="rules-presale" class="{{ $section }}">

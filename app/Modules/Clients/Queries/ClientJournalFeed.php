@@ -182,6 +182,9 @@ final readonly class ClientJournalFeed
         foreach (CardDelivery::query()->where('person_id', $person->id)->get() as $delivery) {
             $early[] = new JournalEntry($delivery->created_at, self::RECORD, $delivery->method->icon(), $t('card_'.$delivery->method->value), $delivery->created_by);
         }
+        if ($person->card_renewed_at !== null) {
+            $early[] = new JournalEntry($person->card_renewed_at, self::RECORD, 'refresh-cw', $t('card_renewed'), $person->card_renewed_by);
+        }
 
         return [...$early, ...$entries];
     }

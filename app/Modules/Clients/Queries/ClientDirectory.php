@@ -16,6 +16,7 @@ use App\Modules\Clients\Models\Person;
 use App\Modules\Clients\Models\PreRegistration;
 use App\Modules\Clients\Support\ClientPhoto;
 use App\Modules\Clients\Support\Phone;
+use App\Modules\Clients\Support\WhatsApp;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
@@ -42,6 +43,13 @@ final class ClientDirectory implements Clients
         }
 
         return array_column($this->documents->warnings($personId), 'text');
+    }
+
+    public function whatsApp(int $personId, string $message): ?string
+    {
+        $phone = Person::query()->whereKey($personId)->value('phone');
+
+        return WhatsApp::link(is_string($phone) ? $phone : null, $message);
     }
 
     public function medicalCertificate(int $personId, CarbonImmutable $on): ?CarbonImmutable
@@ -80,6 +88,15 @@ final class ClientDirectory implements Clients
             ->first();
 
         return $this->follow($person);
+    }
+
+    public function byCardToken(string $token): ?ClientCard
+    {
+        if (preg_match('/^[a-z2-9]{26}$/i', $token) !== 1) {
+            return null;
+        }
+
+        return $this->follow(Person::withTrashed()->where('card_token', strtolower($token))->first());
     }
 
     public function findById(int $id): ?ClientCard
@@ -150,7 +167,7 @@ final class ClientDirectory implements Clients
     {
         return new ClientCard(
             $person->id, $person->public_id, (string) $person->code, $person->fullName(), $person->phone, $person->email,
-            $person->home_branch_id, $person->created_at, ClientPhoto::url($person), self::badge($person),
+            $person->home_branch_id, $person->created_at, ClientPhoto::url($person), self::badge($person), $person->first_name,
         );
     }
 

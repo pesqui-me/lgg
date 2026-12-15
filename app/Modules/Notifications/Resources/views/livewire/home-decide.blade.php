@@ -12,7 +12,7 @@
             <ul class="divide-y divide-line">
                 @foreach ($items as $item)
                     <li wire:key="decide-{{ $item->id }}">
-                        <a href="{{ route('notifications.inbox', ['vue' => 'todo']) }}" wire:navigate class="ng-press flex gap-3 px-4 py-3 hover:bg-surface-sunken sm:px-5">
+                        <a href="{{ $item->link ?? route('notifications.inbox', ['vue' => 'todo']) }}" wire:navigate class="ng-press flex gap-3 px-4 py-3 hover:bg-surface-sunken sm:px-5">
                             <span aria-hidden="true" class="mt-1.5 size-2 shrink-0 rounded-full bg-brand"></span>
                             <span class="min-w-0">
                                 <span class="block font-semibold leading-snug">{{ $item->title }}</span>

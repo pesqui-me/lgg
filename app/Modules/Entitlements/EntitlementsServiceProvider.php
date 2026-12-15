@@ -7,16 +7,21 @@ namespace App\Modules\Entitlements;
 use App\Modules\Clients\Events\ClientErased;
 use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Clients\Support\ClientPanels;
+use App\Modules\Clients\Support\MemberPagePanels;
 use App\Modules\Entitlements\Contracts\Entitlements;
+use App\Modules\Entitlements\Events\PauseRequested;
 use App\Modules\Entitlements\Journal\EntitlementErasureCheck;
 use App\Modules\Entitlements\Journal\EntitlementJournal;
 use App\Modules\Entitlements\Journal\EntryJournal;
 use App\Modules\Entitlements\Listeners\ForgetPauseReasonsOnErase;
 use App\Modules\Entitlements\Listeners\MoveEntitlementsOnMerge;
 use App\Modules\Entitlements\Livewire\ClientEntitlements;
+use App\Modules\Entitlements\Livewire\ClientPauseRequests;
 use App\Modules\Entitlements\Livewire\EntitlementRulesSettings;
 use App\Modules\Entitlements\Livewire\HomeEntries;
 use App\Modules\Entitlements\Livewire\HomeRenewals;
+use App\Modules\Entitlements\Livewire\MemberSubscription;
+use App\Modules\Entitlements\Livewire\MemberVisits;
 use App\Modules\Entitlements\Livewire\Renewals;
 use App\Modules\Entitlements\Queries\AccessChecks;
 use App\Modules\Entitlements\Queries\BranchRules;
@@ -46,6 +51,12 @@ use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Navigation\NavSection;
+use App\Support\Notifications\Channel;
+use App\Support\Notifications\EventDefinition;
+use App\Support\Notifications\Importance;
+use App\Support\Notifications\NotificationCatalog;
+use App\Support\Notifications\Recipient;
+use App\Support\Notifications\Rule;
 use App\Support\Offers\OfferHolders;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -65,15 +76,35 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $this->app->bind(ClientEntries::class, EntitlementEntries::class);
     }
 
-    public function boot(SettingsRegistry $registry, ClientPanels $panels, ClientJournal $journal, ClientErasure $erasure, HomeRegistry $home, CommandRegistry $commands, Navigation $navigation): void
+    public function boot(SettingsRegistry $registry, ClientPanels $panels, ClientJournal $journal, ClientErasure $erasure, HomeRegistry $home, CommandRegistry $commands, Navigation $navigation, NotificationCatalog $catalog, MemberPagePanels $member): void
     {
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'entitlements');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'entitlements');
         $this->loadRoutesFrom(__DIR__.'/routes/web.php');
 
+        // Une pause demandée depuis le téléphone s'affiche en tête de la fiche, à accepter ou refuser.
+        Livewire::addComponent(name: 'entitlements.client-requests', class: ClientPauseRequests::class);
+        $panels->add('entitlements.client-requests', 'entitlements.view');
         Livewire::addComponent(name: 'entitlements.client', class: ClientEntitlements::class);
         $panels->add('entitlements.client', 'entitlements.view');
+
+        // « Mon abonnement » sur la carte du client (son téléphone, sans compte).
+        Livewire::addComponent(name: 'entitlements.member', class: MemberSubscription::class);
+        $member->add('entitlements.member', MemberPagePanels::TOP);
+        Livewire::addComponent(name: 'entitlements.member-visits', class: MemberVisits::class);
+        $member->add('entitlements.member-visits', MemberPagePanels::BOTTOM);
+        $catalog->declare(
+            new EventDefinition('entitlements.pause_requested', PauseRequested::class, 'entitlements', ['client', 'offer', 'from', 'days'], ['days'], defaultRules: [
+                new Rule(
+                    'entitlements.pause_requested.desk',
+                    'entitlements.pause_requested',
+                    [Recipient::role('reception'), Recipient::role('manager')],
+                    [Channel::InApp],
+                    Importance::Action,
+                ),
+            ]),
+        );
         $journal->add('rights', EntitlementJournal::class, 'entitlements.view', 'calendar-clock');
         // Les venues ont leur filtre ; dans « Tout », elles cacheraient les notes et les achats.
         $journal->add('visits', EntryJournal::class, 'entitlements.view', 'log-in', inAll: false);
@@ -99,6 +130,7 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $registry->declare(new SettingDefinition(BranchRules::ONE_PER_MONTH, SettingType::Boolean, true, SettingScope::Branch));
         $registry->declare(new SettingDefinition(BranchRules::MEDICAL, SettingType::Boolean, true, SettingScope::Branch));
         $registry->declare(new SettingDefinition(BranchRules::MEDICAL_MAX, SettingType::Integer, 90, SettingScope::Branch, 1, BranchRules::LIMIT));
+        $registry->declare(new SettingDefinition(BranchRules::PHONE_REQUESTS, SettingType::Boolean, true, SettingScope::Branch));
         // Préventes : un début choisi jusqu'à tant de jours ; au-delà, seul « à la suite » est possible.
         $registry->declare(new SettingDefinition(BranchRules::PRESALE, SettingType::Integer, 30, SettingScope::Branch, 1, BranchRules::LIMIT));
 
