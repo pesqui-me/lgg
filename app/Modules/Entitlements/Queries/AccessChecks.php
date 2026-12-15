@@ -9,8 +9,11 @@ use App\Modules\Catalog\Data\OfferSummary;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Entitlements\Actions\RecordEntry;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
+use App\Modules\Entitlements\Models\AccessBlock;
 use App\Modules\Entitlements\Models\Entitlement;
+use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
+use App\Support\Clients\AccessBlockInfo;
 use App\Support\Clients\AccessCheck;
 use App\Support\Clients\AccessVerdict;
 use App\Support\Clients\ClientAccess;
@@ -21,13 +24,15 @@ use Illuminate\Support\Collection;
  * Le droit d'accès de clients dans une succursale, aujourd'hui : actif, en pause, abonné ailleurs,
  * carnet vide, pas encore commencé ou expiré, avec l'offre à revendre pour renouveler. Un droit
  * « toutes succursales » vaut partout ; une séance à l'unité ne vaut que le jour où elle sert ;
- * les droits annulés ne comptent pas.
+ * les droits annulés ne comptent pas. Un accès bloqué par le gérant passe devant tout le reste,
+ * dans toutes les succursales.
  */
 final readonly class AccessChecks implements ClientAccess
 {
     public function __construct(
         private Branches $branches,
         private Offers $offers,
+        private StaffDirectory $staff,
     ) {}
 
     public function for(array $personIds, ?int $branchId): array
@@ -46,7 +51,13 @@ final readonly class AccessChecks implements ClientAccess
             ->whereNull('cancelled_at')
             ->get()
             ->groupBy('person_id');
-        if ($rights->isEmpty()) {
+        $blocks = AccessBlock::query()->withoutGlobalScope('branch')
+            ->whereIn('person_id', $personIds)
+            ->whereNull('lifted_at')
+            ->orderBy('id')
+            ->get()
+            ->keyBy('person_id');
+        if ($rights->isEmpty() && $blocks->isEmpty()) {
             return [];
         }
 
@@ -61,6 +72,20 @@ final readonly class AccessChecks implements ClientAccess
         $checks = [];
         foreach ($rights as $personId => $own) {
             $checks[(int) $personId] = $this->check($own->values(), $branchId, $today, $forSale);
+        }
+
+        if ($blocks->isNotEmpty()) {
+            $names = $this->staff->names(array_values(array_filter($blocks->pluck('blocked_by')->all(), 'is_int')));
+            $branchNames = $this->branches->names(array_values(array_unique($blocks->pluck('branch_id')->map(fn (mixed $id): int => (int) $id)->all())));
+            foreach ($blocks as $personId => $block) {
+                $checks[(int) $personId] = ($checks[(int) $personId] ?? new AccessCheck(AccessVerdict::None))->blocked(new AccessBlockInfo(
+                    $block->reason->label(),
+                    $block->reason->advice(),
+                    $block->blocked_by === null ? null : ($names[$block->blocked_by] ?? null),
+                    $block->created_at->setTimezone($timezone),
+                    $branchNames[$block->branch_id] ?? '',
+                ));
+            }
         }
 
         return $checks;

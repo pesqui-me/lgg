@@ -55,5 +55,15 @@ return [
             'title' => 'Free days refused: :client',
             'body' => 'Management does not give the :days d asked on :offer. Their note is in the client\'s history.',
         ],
+        'access_blocked' => [
+            'label' => 'Access blocked by the manager',
+            'title' => 'Access blocked: :client',
+            'body' => ':reason · by :by. The scan refuses entry until unblocked.',
+        ],
+        'blocked_at_desk' => [
+            'label' => 'Blocked client at the desk',
+            'title' => 'At the desk: :client (access blocked)',
+            'body' => ':reason. :by is waiting for you at the desk. Unblock from their page if it is sorted.',
+        ],
     ],
 ];

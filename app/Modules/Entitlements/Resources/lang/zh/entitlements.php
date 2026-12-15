@@ -117,6 +117,10 @@ return [
         'gift_request_closed' => '该申请已有答复。',
         'gift_refusal_long' => '最多 300 个字符。',
         'rules_gift' => '店长每月可赠送 0 到 :limit 天。',
+        'block_already' => '该客户已被禁止入场。',
+        'block_lifted' => '该客户已恢复入场。',
+        'block_no_client' => '找不到该客户。',
+        'blocked' => '店长已禁止入场：不能入场。',
     ],
     'home' => [
         'figure_members' => '会员',
@@ -270,6 +274,7 @@ return [
         'sessions' => '{0} 次卡已空|{1} 剩余 1 次|[2,*] 剩余 :count 次',
         'exhausted' => '次卡已用完',
         'single' => '当日单次',
+        'blocked' => '已禁止入场：:reason',
     ],
     'journal' => [
         'granted' => ':offer，自 :date 起',
@@ -288,6 +293,8 @@ return [
         'gift_requested' => '向管理层申请：:offer 赠送 :count 天 · :reason',
         'gift_refused' => '管理层拒绝了 :offer 的 :count 天赠送',
         'gift_withdrawn' => '已撤回 :count 天赠送申请（:offer）',
+        'blocked' => '禁止入场：:reason',
+        'unblocked' => '恢复入场',
     ],
     'erase' => [
         'running' => '会员资格 :offer 正在进行或即将开始：请先终止或退款。',
@@ -412,7 +419,7 @@ return [
         'gift_hint_none' => '设为 0 时，所有赠送天数申请都会提交给您。',
         'gift_aria' => '店长每月可为每位客户自行赠送的天数',
         'gift_days' => '天',
-        'manager_can' => '暂停会籍（含医疗例外）、批准暂停申请、退回次数。',
+        'manager_can' => '暂停会员（含医疗例外）、批准暂停申请、退回一次课时、禁止或恢复入场。',
         'manager_cannot' => '仅限管理层：取消会籍、整份赠送套餐（收银台 0 F 销售）。',
     ],
     'member' => [
@@ -630,6 +637,16 @@ return [
                     'hint' => '在每月权限内',
                     'note' => '包含原因和赠送人，也会保留在每位客户的记录中。',
                 ],
+                'access_blocked' => [
+                    'label' => '店长禁止入场',
+                    'hint' => '借卡、行为、欠款',
+                    'note' => '包含原因和操作人。禁止与恢复记录都会保留在客户历史中。',
+                ],
+                'blocked_at_desk' => [
+                    'label' => '被禁止的客户在前台',
+                    'hint' => '前台点击“通知店长”',
+                    'note' => '紧急通知，同一客户每 10 分钟最多一次。链接可打开客户页面以解除限制。',
+                ],
             ],
             'no_client_short' => '不给客户发消息',
             'cell_on' => '会通知：点击关闭',
@@ -682,5 +699,28 @@ return [
         'refuse_go' => '拒绝申请',
         'withdraw' => '撤回申请',
         'reason_detail' => ':reason：:detail',
+    ],
+    'block' => [
+        'action' => '禁止入场',
+        'ask' => '禁止 :name 入场，原因是？',
+        'ask_plain' => '禁止入场，原因是？',
+        'hint' => '会员资格不变：天数照常计算。所有门店扫码都会拒绝入场，并在前台显示原因。',
+        'keep' => '取消',
+        'badge' => '已禁止入场',
+        'banner' => '已禁止入场：:reason',
+        'banner_by' => '由 :who 于 :date 在 :branch 设置。',
+        'banner_on' => ':date 在 :branch 设置。',
+        'days_count' => '天数照常计算；扫码会拒绝入场。',
+        'lift' => '恢复入场',
+        'reasons' => [
+            'lent_card' => '会员卡借给他人',
+            'behaviour' => '行为问题',
+            'unpaid' => '欠款',
+        ],
+        'advice' => [
+            'lent_card' => '此卡曾被他人使用。请核对照片，然后通知店长解除限制。',
+            'behaviour' => '店长已暂停其入场。请勿放行，并通知店长。',
+            'unpaid' => '有一笔款项未付。请与客户沟通，然后通知店长解除限制。',
+        ],
     ],
 ];

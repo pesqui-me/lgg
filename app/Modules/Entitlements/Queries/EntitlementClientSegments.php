@@ -36,7 +36,8 @@ final readonly class EntitlementClientSegments implements ClientSegments
         $ending = [];
         $lapsed = [];
         foreach ($checks as $personId => $check) {
-            match ($check->verdict) {
+            // Un client bloqué reste un abonné : il compte avec ses droits (les jours continuent).
+            match ($check->rights()) {
                 AccessVerdict::Allowed => $segments[ClientSegment::Active->value][] = $personId,
                 AccessVerdict::Paused => $segments[ClientSegment::Paused->value][] = $personId,
                 default => null,
@@ -44,7 +45,7 @@ final readonly class EntitlementClientSegments implements ClientSegments
             if (self::endingSoon($check)) {
                 $ending[$personId] = (int) $check->daysLeft;
             }
-            if ($check->verdict === AccessVerdict::Expired && $check->daysAgo !== null && $check->daysAgo <= ClientSegment::LAPSED_DAYS) {
+            if ($check->rights() === AccessVerdict::Expired && $check->daysAgo !== null && $check->daysAgo <= ClientSegment::LAPSED_DAYS) {
                 $lapsed[$personId] = $check->daysAgo;
             }
         }
@@ -59,7 +60,7 @@ final readonly class EntitlementClientSegments implements ClientSegments
     private static function endingSoon(AccessCheck $check): bool
     {
         // La suite est déjà payée (« Puis Trimestriel, déjà payé ») : rien ne finit vraiment.
-        return $check->verdict === AccessVerdict::Allowed
+        return $check->rights() === AccessVerdict::Allowed
             && $check->daysLeft !== null
             && $check->thenUntil === null
             && $check->daysLeft <= ClientSegment::ENDING_DAYS;

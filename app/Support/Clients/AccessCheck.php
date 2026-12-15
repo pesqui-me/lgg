@@ -43,5 +43,42 @@ final readonly class AccessCheck
         public ?int $sessionsTotal = null,
         /** C'est une séance à l'unité qui ouvre la porte aujourd'hui (ni carnet, ni « à renouveler »). */
         public bool $single = false,
+        /** Accès bloqué : le motif et qui l'a posé (verdict Blocked). */
+        public ?AccessBlockInfo $block = null,
+        /** Sous un blocage, ce que diraient ses droits (« actif », « expiré »…). */
+        public ?AccessVerdict $beneath = null,
     ) {}
+
+    /**
+     * Le même client, accès bloqué : les dates et la formule restent (les jours continuent de
+     * compter), le verdict devient « bloqué ».
+     */
+    public function blocked(AccessBlockInfo $block): self
+    {
+        return new self(
+            AccessVerdict::Blocked,
+            $this->offerName,
+            $this->endsOn,
+            $this->daysLeft,
+            $this->daysAgo,
+            $this->startsOn,
+            $this->pausedUntil,
+            $this->elsewhere,
+            $this->renewOfferCode,
+            $this->renewPrice,
+            $this->thenOffer,
+            $this->thenUntil,
+            $this->sessionsLeft,
+            $this->sessionsTotal,
+            $this->single,
+            $block,
+            $this->verdict,
+        );
+    }
+
+    /** Le verdict de ses droits, blocage mis à part. */
+    public function rights(): AccessVerdict
+    {
+        return $this->beneath ?? $this->verdict;
+    }
 }

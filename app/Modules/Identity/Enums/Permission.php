@@ -44,6 +44,8 @@ enum Permission: string
     /** Offrir des jours sans limite et décider des demandes du gérant : direction seule. */
     case EntitlementsGiftAny = 'entitlements.gift_any';
     case EntitlementsPause = 'entitlements.pause';
+    /** Bloquer et débloquer l'accès d'un client (badge prêté, comportement, impayé) : gérant et direction. */
+    case EntitlementsBlock = 'entitlements.block';
     /** Annuler un abonnement (sans toucher à l'argent) : direction seule. */
     case EntitlementsCancel = 'entitlements.cancel';
     /** Faire entrer un client (scan, « Entrée ») et annuler une entrée dans les 15 minutes. */

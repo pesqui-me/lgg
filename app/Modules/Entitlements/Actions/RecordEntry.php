@@ -7,6 +7,7 @@ namespace App\Modules\Entitlements\Actions;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
+use App\Modules\Entitlements\Models\AccessBlock;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Support\Clients\EntrySource;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  *   descend jamais sous zéro, le suivant prend le relais.
  * - Une deuxième lecture de la carte dans les 15 minutes ne compte rien de plus : on rend
  *   l'entrée déjà notée (wasRecentlyCreated = false).
+ * - Un accès bloqué par le gérant n'entre pas, quels que soient ses droits.
  *
  * Le module Accès branchera les tourniquets sur cette même action.
  */
@@ -31,6 +33,10 @@ final readonly class RecordEntry
 
     public function handle(int $personId, int $branchId, EntrySource $source, ?int $by = null): EntitlementEntry
     {
+        if (AccessBlock::activeFor($personId) !== null) {
+            throw EntitlementRefused::because('blocked');
+        }
+
         return DB::transaction(function () use ($personId, $branchId, $source, $by): EntitlementEntry {
             $now = CarbonImmutable::now();
             $recent = EntitlementEntry::query()->withoutGlobalScope('branch')

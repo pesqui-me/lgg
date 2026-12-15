@@ -8,9 +8,11 @@ use App\Modules\Shell\Data\ScanCard;
 use App\Modules\Shell\Enums\ScanResult;
 use App\Modules\Shell\Queries\ScanLookup;
 use App\Support\Branches\BranchContext;
+use App\Support\Clients\AccessAlerts;
 use App\Support\Clients\ClientEntries;
 use App\Support\Clients\ClientEntry;
 use App\Support\Clients\EntrySource;
+use App\Support\I18n\Translate;
 use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -37,6 +39,9 @@ final class Scan extends Component
 
     /** Code de la fiche affichée ('' = aucune). */
     public string $code = '';
+
+    /** Le gérant a été prévenu pour cette fiche (client bloqué à l'accueil). */
+    public string $alerted = '';
 
     public function mount(): void
     {
@@ -67,6 +72,7 @@ final class Scan extends Component
             }
         }
 
+        $this->alerted = '';
         $this->remember($card, $entry);
 
         return $card->result->value;
@@ -107,6 +113,19 @@ final class Scan extends Component
         }
     }
 
+    /** Client bloqué à l'accueil : le gérant reçoit une notification, l'accueil le voit sur la fiche. */
+    public function alertManager(ScanLookup $lookup): void
+    {
+        abort_unless(Gate::allows('clients.view') && app()->bound(AccessAlerts::class), 403);
+        $branchId = app(BranchContext::class)->id();
+        $card = $this->code === '' ? null : $lookup->lookup($this->code);
+        if ($branchId === null || $card?->personId === null) {
+            return;
+        }
+        app(AccessAlerts::class)->blockedAtDesk($card->personId, $branchId, self::actor());
+        $this->alerted = $this->code;
+    }
+
     public function close(): void
     {
         $this->code = '';
@@ -122,8 +141,13 @@ final class Scan extends Component
             $entry = $entry->asRepeat();
         }
 
+        $card = $this->code === '' ? null : $lookup->lookup($this->code, $entry);
+        if ($card !== null && $this->alerted === $this->code && $card->result === ScanResult::Refused) {
+            $card = $card->alerted(Translate::text('shell::shell.scan.entry.info.manager_alerted'));
+        }
+
         return view('shell::livewire.scan', [
-            'card' => $this->code === '' ? null : $lookup->lookup($this->code, $entry),
+            'card' => $card,
             'at' => $current ? $history[0]['at'] : null,
             // Les lignes au-dessus de la fiche : les scans d'avant celui qui est affiché.
             'earlier' => $this->inline && $current ? array_slice($history, 1, 2) : [],

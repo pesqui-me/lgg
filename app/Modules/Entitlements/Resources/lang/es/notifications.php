@@ -55,5 +55,15 @@ return [
             'title' => 'Días regalados rechazados: :client',
             'body' => 'La dirección no concede los :days d pedidos en :offer. Su nota está en el historial del cliente.',
         ],
+        'access_blocked' => [
+            'label' => 'Acceso bloqueado por el gerente',
+            'title' => 'Acceso bloqueado: :client',
+            'body' => ':reason · por :by. El escaneo rechaza la entrada hasta el desbloqueo.',
+        ],
+        'blocked_at_desk' => [
+            'label' => 'Cliente bloqueado en recepción',
+            'title' => 'En recepción: :client (acceso bloqueado)',
+            'body' => ':reason. :by le espera en recepción. Desbloquee desde su ficha si está resuelto.',
+        ],
     ],
 ];

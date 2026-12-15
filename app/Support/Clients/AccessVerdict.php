@@ -10,6 +10,8 @@ namespace App\Support\Clients;
 enum AccessVerdict: string
 {
     case Allowed = 'allowed';
+    /** L'accès est bloqué par le gérant (badge prêté, comportement, impayé), quels que soient ses droits. */
+    case Blocked = 'blocked';
     case Paused = 'paused';
     /** Un carnet encore valable, mais toutes ses séances sont utilisées. */
     case Exhausted = 'exhausted';

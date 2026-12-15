@@ -63,6 +63,7 @@ return [
             'sessions' => '{0} Pass empty|{1} 1 session|[2,*] :count sessions',
             'exhausted' => 'Pass used up',
             'single' => 'Day session',
+            'blocked' => 'Access blocked',
         ],
         'pre_waiting' => '{1} 1 pre-registration is waiting for the desk|[2,*] :count pre-registrations are waiting for the desk',
         'pre_all' => 'See them all',

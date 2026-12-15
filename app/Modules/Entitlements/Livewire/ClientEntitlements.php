@@ -6,17 +6,21 @@ namespace App\Modules\Entitlements\Livewire;
 
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Entitlements\Actions\BlockAccess;
 use App\Modules\Entitlements\Actions\BranchToday;
 use App\Modules\Entitlements\Actions\CancelEntitlement;
 use App\Modules\Entitlements\Actions\GiftDays;
+use App\Modules\Entitlements\Actions\LiftAccessBlock;
 use App\Modules\Entitlements\Actions\PauseEntitlement;
 use App\Modules\Entitlements\Actions\RequestGiftDays;
 use App\Modules\Entitlements\Actions\ResumeEntitlement;
 use App\Modules\Entitlements\Actions\StartEntitlementToday;
+use App\Modules\Entitlements\Enums\BlockReason;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
 use App\Modules\Entitlements\Enums\GiftReason;
 use App\Modules\Entitlements\Enums\PauseReason;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
+use App\Modules\Entitlements\Models\AccessBlock;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Modules\Entitlements\Models\EntitlementGift;
@@ -24,6 +28,7 @@ use App\Modules\Entitlements\Queries\BranchRules;
 use App\Modules\Entitlements\Queries\ClientTimeline;
 use App\Modules\Entitlements\Queries\GiftAllowance;
 use App\Modules\Entitlements\Queries\PausePreview;
+use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Branding;
 use App\Support\Branches\BranchContext;
@@ -86,6 +91,9 @@ final class ClientEntitlements extends Component
     public ?string $doneLink = null;
 
     public string $error = '';
+
+    /** « Bloquer l'accès » ouvert : les motifs s'affichent sous les gestes. */
+    public bool $blockAsk = false;
 
     /** L'entrée que le bouton « Entrée » vient de noter, pour l'annuler dans les 15 minutes. */
     public ?string $lastEntry = null;
@@ -265,6 +273,36 @@ final class ClientEntitlements extends Component
         }
     }
 
+    public function toggleBlock(): void
+    {
+        abort_unless(Gate::allows('entitlements.block'), 403);
+        $this->blockAsk = ! $this->blockAsk;
+    }
+
+    /** Un motif choisi bloque tout de suite : le scan refuse et affiche le motif. */
+    public function block(string $reason, BlockAccess $block, BranchContext $context): void
+    {
+        abort_unless(Gate::allows('entitlements.block'), 403);
+        $why = BlockReason::tryFrom($reason);
+        abort_if($why === null, 422);
+        $branchId = $context->id() ?? Entitlement::query()->withoutGlobalScope('branch')->where('person_id', $this->personId)->latest('id')->value('branch_id');
+        abort_unless(is_int($branchId), 422);
+        $this->attempt(fn () => $block->handle($this->personId, $branchId, $why, $this->actorId()));
+        if ($this->error === '') {
+            $this->blockAsk = false;
+        }
+    }
+
+    public function unblock(LiftAccessBlock $lift): void
+    {
+        abort_unless(Gate::allows('entitlements.block'), 403);
+        $current = AccessBlock::activeFor($this->personId);
+        if ($current === null) {
+            return;
+        }
+        $this->attempt(fn () => $lift->handle($current, $this->actorId()));
+    }
+
     public function dismissDone(): void
     {
         $this->done = '';
@@ -279,8 +317,9 @@ final class ClientEntitlements extends Component
         $this->attempt(fn () => $cancel->handle($entitlement, $this->reason, $this->actorId()));
     }
 
-    public function render(Branches $branches, BranchContext $context, ClientTimeline $timeline, StartEntitlementToday $start, ClientEntries $entries, BranchRules $rules, PauseEntitlement $pause, PausePreview $preview, Clients $clients, GiftDays $gift, GiftAllowance $allowance): View
+    public function render(Branches $branches, BranchContext $context, ClientTimeline $timeline, StartEntitlementToday $start, ClientEntries $entries, BranchRules $rules, PauseEntitlement $pause, PausePreview $preview, Clients $clients, GiftDays $gift, GiftAllowance $allowance, StaffDirectory $staff): View
     {
+        $blocked = AccessBlock::activeFor($this->personId);
         $list = Entitlement::withSessionsUsed(Entitlement::query()->withoutGlobalScope('branch'))
             ->with(['pauses', 'gifts', 'entries' => fn ($q) => $q->orderByDesc('entered_at')->orderByDesc('id')])
             ->where('person_id', $this->personId)
@@ -317,12 +356,16 @@ final class ClientEntitlements extends Component
             'todayFor' => $todayFor,
             'branches' => $branches->names(),
             'currentBranch' => $context->id(),
+            'blocked' => $blocked === null ? null : $this->blockLine($blocked, $branches, $staff),
+            'canBlock' => Gate::allows('entitlements.block'),
+            'blockReasons' => BlockReason::cases(),
+            'firstName' => $clients->findById($this->personId)->firstName ?? '',
             'canGift' => Gate::allows('entitlements.gift'),
             'canPause' => Gate::allows('entitlements.pause'),
             'canCancel' => Gate::allows('entitlements.cancel'),
             'locale' => app()->getLocale(),
             'canEnter' => $canEnter,
-            'enterable' => $canEnter && $list->contains(fn (Entitlement $e): bool => $e->cancelled_at === null
+            'enterable' => $canEnter && $blocked === null && $list->contains(fn (Entitlement $e): bool => $e->cancelled_at === null
                 && ($e->branch_id === $here || $e->all_branches)
                 && $e->statusOn($todayFor($e->branch_id)) === EntitlementStatus::Active
                 && (! $e->countsSessions() || (int) $e->sessionsLeft() > 0)),
@@ -502,6 +545,23 @@ final class ClientEntitlements extends Component
         // L'en-tête de la fiche (statut, « Puis … »), le journal et les entrées du jour se redessinent.
         $this->dispatch('client-entitlements-changed');
         $this->dispatch('entry-changed');
+    }
+
+    /**
+     * Le bandeau d'un accès bloqué : le motif, qui, quand et où.
+     *
+     * @return array{reason: string, by: string|null, on: string, branch: string}
+     */
+    private function blockLine(AccessBlock $block, Branches $branches, StaffDirectory $staff): array
+    {
+        $zone = $branches->timezone($block->branch_id) ?? (string) config('app.timezone');
+
+        return [
+            'reason' => $block->reason->label(),
+            'by' => $block->blocked_by === null ? null : ($staff->names([$block->blocked_by])[$block->blocked_by] ?? null),
+            'on' => str_replace(' ', "\u{00A0}", $block->created_at->setTimezone($zone)->settings(['locale' => app()->getLocale()])->isoFormat('ddd D MMM')),
+            'branch' => $branches->names([$block->branch_id])[$block->branch_id] ?? '',
+        ];
     }
 
     private function actorId(): ?int

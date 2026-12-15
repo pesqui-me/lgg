@@ -117,6 +117,10 @@ return [
         'gift_request_closed' => 'This request has already been answered.',
         'gift_refusal_long' => '300 characters at most.',
         'rules_gift' => 'Days a manager can give range from 0 to :limit per month.',
+        'block_already' => 'This client\'s access is already blocked.',
+        'block_lifted' => 'This access is already unblocked.',
+        'block_no_client' => 'Client not found.',
+        'blocked' => 'Access blocked by the manager: no entry.',
     ],
     'home' => [
         'figure_members' => 'Members',
@@ -270,6 +274,7 @@ return [
         'sessions' => '{0} pass empty|{1} 1 session left|[2,*] :count sessions left',
         'exhausted' => 'pass used up',
         'single' => 'day session',
+        'blocked' => 'access blocked: :reason',
     ],
     'journal' => [
         'granted' => ':offer, from :date',
@@ -288,6 +293,8 @@ return [
         'gift_requested' => '{1} Asked management: 1 free day on :offer · :reason|[2,*] Asked management: :count free days on :offer · :reason',
         'gift_refused' => '{1} Management refused 1 free day on :offer|[2,*] Management refused :count free days on :offer',
         'gift_withdrawn' => '{1} Request for 1 free day withdrawn (:offer)|[2,*] Request for :count free days withdrawn (:offer)',
+        'blocked' => 'Access blocked: :reason',
+        'unblocked' => 'Access unblocked',
     ],
     'erase' => [
         'running' => 'Membership :offer is running or upcoming: stop or refund it first.',
@@ -412,7 +419,7 @@ return [
         'gift_hint_none' => 'At 0, every free-days request comes to you.',
         'gift_aria' => 'Days the manager can give alone, per client per month',
         'gift_days' => 'days',
-        'manager_can' => 'Pause a membership (medical exception included), accept a pause request, give a session back.',
+        'manager_can' => 'Pause a membership (medical exception included), accept a pause request, give back a session, block and unblock access.',
         'manager_cannot' => 'Management only: cancel a membership, give a whole plan for free (0 F sale at the desk).',
     ],
     'member' => [
@@ -630,6 +637,16 @@ return [
                     'hint' => 'Within the monthly limit',
                     'note' => 'With the reason and who gave them. They also stay in each client\'s history.',
                 ],
+                'access_blocked' => [
+                    'label' => 'Access blocked by the manager',
+                    'hint' => 'Card lent, behaviour, unpaid',
+                    'note' => 'With the reason and who blocked. The block and its lifting stay in the client\'s history.',
+                ],
+                'blocked_at_desk' => [
+                    'label' => 'Blocked client at the desk',
+                    'hint' => 'The desk taps “Alert the manager”',
+                    'note' => 'An urgent notification, at most one every 10 minutes for the same client. The link opens their page to unblock.',
+                ],
             ],
             'no_client_short' => 'No message to the client',
             'cell_on' => 'Told: click to switch off',
@@ -682,5 +699,28 @@ return [
         'refuse_go' => 'Refuse the request',
         'withdraw' => 'Withdraw the request',
         'reason_detail' => ':reason: :detail',
+    ],
+    'block' => [
+        'action' => 'Block access',
+        'ask' => 'Block :name\'s access, for what reason?',
+        'ask_plain' => 'Block access, for what reason?',
+        'hint' => 'Their memberships stay as they are: days keep counting. The scan refuses entry and shows the reason at the desk, in every branch.',
+        'keep' => 'Cancel',
+        'badge' => 'Access blocked',
+        'banner' => 'Access blocked: :reason',
+        'banner_by' => 'By :who on :date at :branch.',
+        'banner_on' => 'On :date at :branch.',
+        'days_count' => 'Days keep counting; the scan refuses entry.',
+        'lift' => 'Unblock access',
+        'reasons' => [
+            'lent_card' => 'Card lent to someone',
+            'behaviour' => 'Behaviour',
+            'unpaid' => 'Unpaid',
+        ],
+        'advice' => [
+            'lent_card' => 'Their card was used by someone else. Check the photo, then alert the manager to unblock.',
+            'behaviour' => 'The manager has suspended their entries. Do not let them in and alert the manager.',
+            'unpaid' => 'A payment is pending. Sort it out with them, then alert the manager to unblock.',
+        ],
     ],
 ];

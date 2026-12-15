@@ -46,6 +46,8 @@ final readonly class ListStatus
         $code = $check->renewOfferCode;
 
         return match ($check->verdict) {
+            // Bloqué par le gérant : le motif d'abord, la formule ensuite (ses jours comptent toujours).
+            AccessVerdict::Blocked => new self($t('blocked'), 'danger', implode(' · ', array_filter([$check->block?->reason, $offer]))),
             // Un carnet : ce qui compte, ce sont les séances ; à 2 séances, on propose le suivant.
             // Une séance à l'unité : elle ouvre la porte aujourd'hui, rien à relancer.
             AccessVerdict::Allowed => $check->single

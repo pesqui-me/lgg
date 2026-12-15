@@ -63,6 +63,7 @@ return [
             'sessions' => '{0} Karte leer|{1} 1 Einheit|[2,*] :count Einheiten',
             'exhausted' => 'Karte aufgebraucht',
             'single' => 'Tageseinheit',
+            'blocked' => 'Zutritt gesperrt',
         ],
         'pre_waiting' => '{1} 1 Voranmeldung wartet auf den Empfang|[2,*] :count Voranmeldungen warten auf den Empfang',
         'pre_all' => 'Alle anzeigen',

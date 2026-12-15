@@ -63,6 +63,7 @@ return [
             'sessions' => '{0} 次卡已空|{1} 剩 1 次|[2,*] 剩 :count 次',
             'exhausted' => '次卡已用完',
             'single' => '当日单次',
+            'blocked' => '已禁止入场',
         ],
         'pre_waiting' => '{1} 1 份预登记等待前台处理|[2,*] :count 份预登记等待前台处理',
         'pre_all' => '查看全部',

@@ -117,6 +117,10 @@ return [
         'gift_request_closed' => 'Cette demande a déjà sa réponse.',
         'gift_refusal_long' => '300 caractères au plus.',
         'rules_gift' => 'Les jours offerts par le gérant vont de 0 à :limit par mois.',
+        'block_already' => 'L\'accès de ce client est déjà bloqué.',
+        'block_lifted' => 'Cet accès est déjà débloqué.',
+        'block_no_client' => 'Client introuvable.',
+        'blocked' => 'Accès bloqué par le gérant : pas d\'entrée.',
     ],
     'home' => [
         'figure_members' => 'Abonnés',
@@ -270,6 +274,7 @@ return [
         'sessions' => '{0} carnet vide|{1} encore 1 séance|[2,*] :count séances restantes',
         'exhausted' => 'carnet terminé',
         'single' => 'séance du jour',
+        'blocked' => 'accès bloqué : :reason',
     ],
     'journal' => [
         'granted' => ':offer, à partir du :date',
@@ -288,6 +293,8 @@ return [
         'gift_requested' => '{1} Demande à la direction : 1 jour offert sur :offer · :reason|[2,*] Demande à la direction : :count jours offerts sur :offer · :reason',
         'gift_refused' => '{1} La direction a refusé 1 jour offert sur :offer|[2,*] La direction a refusé :count jours offerts sur :offer',
         'gift_withdrawn' => '{1} Demande de 1 jour offert retirée (:offer)|[2,*] Demande de :count jours offerts retirée (:offer)',
+        'blocked' => 'Accès bloqué : :reason',
+        'unblocked' => 'Accès débloqué',
     ],
     'erase' => [
         'running' => 'Abonnement :offer en cours ou à venir : à arrêter ou rembourser d\'abord.',
@@ -412,7 +419,7 @@ return [
         'gift_hint_none' => 'À 0, chaque demande de jours offerts vous arrive.',
         'gift_aria' => 'Jours que le gérant offre seul, par client et par mois',
         'gift_days' => 'jours',
-        'manager_can' => 'Mettre en pause (exception médicale comprise), accepter une demande de pause, rendre une séance.',
+        'manager_can' => 'Mettre en pause (exception médicale comprise), accepter une demande de pause, rendre une séance, bloquer et débloquer l\'accès.',
         'manager_cannot' => 'Direction seule : annuler un abonnement, offrir une formule en entier (vente à 0 F à la caisse).',
     ],
     'member' => [
@@ -630,6 +637,16 @@ return [
                     'hint' => 'Dans sa limite du mois',
                     'note' => 'Avec le motif et qui les a offerts. Ils restent aussi dans l\'historique de chaque client.',
                 ],
+                'access_blocked' => [
+                    'label' => 'Accès bloqué par le gérant',
+                    'hint' => 'Badge prêté, comportement, impayé',
+                    'note' => 'Avec le motif et qui l\'a bloqué. Le blocage et son déblocage restent dans l\'historique du client.',
+                ],
+                'blocked_at_desk' => [
+                    'label' => 'Client bloqué à l\'accueil',
+                    'hint' => 'L\'accueil appuie sur « Prévenir le gérant »',
+                    'note' => 'Une notification urgente, au plus une toutes les 10 minutes pour le même client. Le lien ouvre sa fiche pour débloquer.',
+                ],
             ],
             'no_client_short' => 'Pas de message au client',
             'cell_on' => 'Prévenu : cliquer pour éteindre',
@@ -682,5 +699,28 @@ return [
         'refuse_go' => 'Refuser la demande',
         'withdraw' => 'Retirer la demande',
         'reason_detail' => ':reason : :detail',
+    ],
+    'block' => [
+        'action' => 'Bloquer l\'accès',
+        'ask' => 'Bloquer l\'accès de :name, pour quel motif ?',
+        'ask_plain' => 'Bloquer l\'accès, pour quel motif ?',
+        'hint' => 'Ses abonnements ne bougent pas : les jours continuent de compter. Le scan refuse l\'entrée et affiche le motif à l\'accueil, dans toutes les succursales.',
+        'keep' => 'Annuler',
+        'badge' => 'Accès bloqué',
+        'banner' => 'Accès bloqué : :reason',
+        'banner_by' => 'Par :who le :date à :branch.',
+        'banner_on' => 'Le :date à :branch.',
+        'days_count' => 'Les jours continuent de compter ; le scan refuse l\'entrée.',
+        'lift' => 'Débloquer l\'accès',
+        'reasons' => [
+            'lent_card' => 'Badge prêté',
+            'behaviour' => 'Comportement',
+            'unpaid' => 'Impayé',
+        ],
+        'advice' => [
+            'lent_card' => 'Sa carte a été utilisée par quelqu\'un d\'autre. Vérifiez la photo, puis prévenez le gérant pour débloquer.',
+            'behaviour' => 'Le gérant a suspendu ses entrées. Ne le laissez pas entrer et prévenez le gérant.',
+            'unpaid' => 'Un paiement est en attente. Voyez-le avec lui, puis prévenez le gérant pour débloquer.',
+        ],
     ],
 ];

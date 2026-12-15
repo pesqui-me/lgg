@@ -55,5 +55,15 @@ return [
             'title' => 'Geschenkte Tage abgelehnt: :client',
             'body' => 'Die Geschäftsleitung schenkt die angefragten :days T auf :offer nicht. Ihre Nachricht steht im Verlauf des Kunden.',
         ],
+        'access_blocked' => [
+            'label' => 'Zutritt von der Leitung gesperrt',
+            'title' => 'Zutritt gesperrt: :client',
+            'body' => ':reason · von :by. Der Scan verweigert den Zutritt bis zur Freigabe.',
+        ],
+        'blocked_at_desk' => [
+            'label' => 'Gesperrter Kunde am Empfang',
+            'title' => 'Am Empfang: :client (Zutritt gesperrt)',
+            'body' => ':reason. :by wartet am Empfang. Bei Klärung in der Akte freigeben.',
+        ],
     ],
 ];

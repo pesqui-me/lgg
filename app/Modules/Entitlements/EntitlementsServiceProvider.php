@@ -11,6 +11,8 @@ use App\Modules\Clients\Support\MemberPagePanels;
 use App\Modules\Entitlements\Console\SendRemindersCommand;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Enums\ReminderKind;
+use App\Modules\Entitlements\Events\AccessBlocked;
+use App\Modules\Entitlements\Events\BlockedAtDesk;
 use App\Modules\Entitlements\Events\DaysGifted;
 use App\Modules\Entitlements\Events\GiftRequestAnswered;
 use App\Modules\Entitlements\Events\GiftRequested;
@@ -37,12 +39,14 @@ use App\Modules\Entitlements\Queries\EntitlementClientStatuses;
 use App\Modules\Entitlements\Queries\EntitlementFigures;
 use App\Modules\Entitlements\Queries\EntitlementOfferHolders;
 use App\Modules\Entitlements\Queries\EntitlementTodos;
+use App\Modules\Entitlements\Support\EntitlementAccessAlerts;
 use App\Modules\Entitlements\Support\EntitlementDesk;
 use App\Modules\Entitlements\Support\EntitlementEntries;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Clients\AccessAlerts;
 use App\Support\Clients\ClientAccess;
 use App\Support\Clients\ClientEntries;
 use App\Support\Clients\ClientErasure;
@@ -81,6 +85,7 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $this->app->bind(OfferHolders::class, EntitlementOfferHolders::class);
         // Les entrées en salle (scan, « Entrée ») et les séances des carnets.
         $this->app->bind(ClientEntries::class, EntitlementEntries::class);
+        $this->app->bind(AccessAlerts::class, EntitlementAccessAlerts::class);
     }
 
     public function boot(SettingsRegistry $registry, ClientPanels $panels, ClientJournal $journal, ClientErasure $erasure, HomeRegistry $home, CommandRegistry $commands, Navigation $navigation, NotificationCatalog $catalog, MemberPagePanels $member): void
@@ -127,6 +132,13 @@ final class EntitlementsServiceProvider extends ServiceProvider
             ]),
             new EventDefinition(GiftRequestAnswered::REFUSED, GiftRequestAnswered::class, 'entitlements', ['client', 'offer', 'days'], ['days'], defaultRules: [
                 new Rule('entitlements.gift_refused.subject', GiftRequestAnswered::REFUSED, [Recipient::subject()], [Channel::InApp]),
+            ]),
+            // Accès bloqué : la direction le sait ; un client bloqué à l'accueil, le gérant arrive.
+            new EventDefinition(AccessBlocked::KEY, AccessBlocked::class, 'entitlements', ['client', 'reason', 'by'], [], defaultRules: [
+                new Rule('entitlements.access_blocked.direction', AccessBlocked::KEY, [Recipient::role('owner'), Recipient::role('director')], [Channel::InApp]),
+            ]),
+            new EventDefinition(BlockedAtDesk::KEY, BlockedAtDesk::class, 'entitlements', ['client', 'reason', 'by'], [], defaultRules: [
+                new Rule('entitlements.blocked_at_desk.manager', BlockedAtDesk::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Urgent),
             ]),
             // Moments de relance (passage des rappels automatiques) : une liste par moment.
             ...array_map(fn (ReminderKind $kind): EventDefinition => new EventDefinition(
