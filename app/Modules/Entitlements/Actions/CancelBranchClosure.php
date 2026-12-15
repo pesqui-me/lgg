@@ -34,7 +34,9 @@ final readonly class CancelBranchClosure
             foreach ($locked->rights()->orderByDesc('id')->get() as $given) {
                 /** @var BranchClosureRight $given */
                 $right = Entitlement::query()->withoutGlobalScope('branch')->with('pauses')->findOrFail($given->entitlement_id);
-                if ($right->cancelled_at !== null) {
+                // Annulé, ou arrêté avant aujourd'hui (changement de formule, transfert) : il ne couvre
+                // plus la fermeture, ses jours sont déjà partis avec lui.
+                if ($right->cancelled_at !== null || $right->endsOn()?->lt($this->today->handle($right->branch_id))) {
                     continue;
                 }
                 $this->extend->handle($right, -$given->days, 'closure_cancelled', [

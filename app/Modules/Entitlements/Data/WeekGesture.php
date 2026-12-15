@@ -8,7 +8,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * Un geste de l'équipe dans la semaine, que la direction relit dans le point du lundi : jours
- * offerts, accès bloqué, abonnement annulé, séance rendue après coup, fermeture exceptionnelle.
+ * offerts, accès bloqué, abonnement annulé, séance rendue après coup, fermeture exceptionnelle,
+ * abonnement transféré.
  */
 final readonly class WeekGesture
 {
@@ -21,6 +22,8 @@ final readonly class WeekGesture
     public const string SESSION = 'session';
 
     public const string CLOSURE = 'closure';
+
+    public const string TRANSFER = 'transfer';
 
     public function __construct(
         public string $type,
@@ -42,5 +45,8 @@ final readonly class WeekGesture
         public ?CarbonImmutable $from = null,
         public ?CarbonImmutable $to = null,
         public int $rights = 0,
+        /** Transfert : la personne qui reçoit (la même pour un changement de salle) et la salle d'arrivée. */
+        public ?int $toPersonId = null,
+        public ?int $toBranchId = null,
     ) {}
 }

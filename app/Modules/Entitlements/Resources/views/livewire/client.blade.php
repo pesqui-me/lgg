@@ -70,9 +70,12 @@
     @if ($done !== '')
         {{-- Jours offerts : la nouvelle fin, et le message prêt pour prévenir le client. --}}
         <div role="status" class="mx-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm border border-success bg-success-soft px-3 py-2.5 sm:mx-5">
-            <x-ui.icon name="gift" :size="18" class="shrink-0 text-success" />
+            <x-ui.icon :name="$doneOpen !== null ? 'arrow-right-left' : 'gift'" :size="18" class="shrink-0 text-success" />
             <p class="min-w-0 flex-1 text-sm font-bold">{{ $done }}</p>
             <div class="flex flex-wrap gap-2">
+                @if ($doneOpen !== null)
+                    <a href="{{ $doneOpen }}" wire:navigate class="ng-press inline-flex min-h-9 items-center gap-1.5 rounded-sm bg-ink px-3 py-1 text-sm font-bold text-ink-inverse"><x-ui.icon name="user" :size="15" />{{ __('entitlements::entitlements.transfer.open') }}</a>
+                @endif
                 @if ($doneLink !== null)
                     <a href="{{ $doneLink }}" target="_blank" rel="noopener" class="ng-press inline-flex min-h-9 items-center gap-1.5 rounded-sm bg-ink px-3 py-1 text-sm font-bold text-ink-inverse"><x-ui.icon name="message-circle" :size="15" />{{ __('entitlements::entitlements.gift.tell') }}</a>
                 @endif
@@ -187,7 +190,7 @@
                 <div class="min-w-0">
                     <p class="flex flex-wrap items-center gap-2">
                         <span class="text-[17px] font-extrabold">{{ $e->offer_name }}</span>
-                        <x-ui.badge :tone="$status->tone()">{{ __('entitlements::entitlements.status.'.$status->value) }}</x-ui.badge>
+                        <x-ui.badge :tone="$e->transferOut ? 'neutral' : $status->tone()">{{ $e->transferOut ? __('entitlements::entitlements.transfer.badge') : __('entitlements::entitlements.status.'.$status->value) }}</x-ui.badge>
                         @if ($blocked && $live)
                             <x-ui.badge tone="danger">{{ __('entitlements::entitlements.block.badge') }}</x-ui.badge>
                         @endif
@@ -209,7 +212,9 @@
                         @endif
                     </p>
                     <p class="mt-0.5 text-sm">
-                        @if ($e->cancelled_at)
+                        @if (isset($transfers[$e->id]) && $e->transferOut)
+                            <span class="flex items-center gap-1.5 font-semibold"><x-ui.icon name="arrow-right-left" :size="14" />{{ $transfers[$e->id] }}</span>
+                        @elseif ($e->cancelled_at)
                             <span class="text-ink-muted">{{ __('entitlements::entitlements.panel.cancelled', ['reason' => $e->cancel_reason]) }}</span>
                         @elseif ($status === $S::Scheduled)
                             @php $in = (int) $today->diffInDays($e->starts_on); @endphp
@@ -225,6 +230,9 @@
                             <span class="text-ink-muted">· {{ $nextPaid ? $t('then_paid', ['offer' => $next->offer_name]) : $t('then_none') }}</span>
                         @endif
                     </p>
+                    @if (isset($transfers[$e->id]) && $e->transferIn)
+                        <p class="mt-0.5 flex items-center gap-1.5 text-[13px] text-ink-muted"><x-ui.icon name="arrow-right-left" :size="14" />{{ $transfers[$e->id] }}</p>
+                    @endif
                     @if ($e->pausedDays() > 0)
                         <p class="mt-0.5 text-[13px] text-ink-muted">{{ trans_choice('entitlements::entitlements.panel.paused_days', $e->pausedDays(), ['count' => $e->pausedDays()]) }} : {{ $e->pauses->map(fn ($p) => $short($p->starts_on).' → '.$short($p->ends_on).($p->medical ? ' ('.__('entitlements::entitlements.pause.medical_short').')' : ($p->reason_code ? ' ('.$p->reason_code->label().')' : '')))->implode(', ') }}</p>
                     @endif
@@ -234,7 +242,8 @@
                     @endif
                 </div>
 
-                @if ($live && (($mine && ($canPause || $canCancel || $canGift)) || ($canBlock && ! $blocked)))
+                @php $transferable = $canTransfer && in_array($e->kind, [\App\Modules\Catalog\Enums\OfferKind::Membership, \App\Modules\Catalog\Enums\OfferKind::Pass], true); @endphp
+                @if ($live && (($mine && ($canPause || $canCancel || $canGift)) || ($canBlock && ! $blocked) || $transferable))
                     <div class="flex flex-wrap gap-2">
                         @if ($mine)
                         @if ($canPause && $status === $S::Scheduled)
@@ -253,6 +262,9 @@
                         @if ($canCancel)
                             <button type="button" wire:click="open('{{ $e->public_id }}', 'cancel')" class="{{ $btn }} text-danger hover:border-danger"><x-ui.icon name="circle-x" :size="15" />{{ __('entitlements::entitlements.actions.cancel') }}</button>
                         @endif
+                        @endif
+                        @if ($transferable)
+                            <button type="button" x-on:click="$dispatch('transfer-open', { id: '{{ $e->public_id }}' })" class="{{ $btn }}"><x-ui.icon name="arrow-right-left" :size="15" />{{ __('entitlements::entitlements.transfer.action') }}</button>
                         @endif
                         @if ($canBlock && ! $blocked)
                             <button type="button" wire:click="toggleBlock" aria-expanded="{{ $blockAsk ? 'true' : 'false' }}" aria-controls="block-ask" class="{{ $btn }} text-danger hover:border-danger"><x-ui.icon name="ban" :size="15" />{{ __('entitlements::entitlements.block.action') }}</button>
@@ -387,8 +399,9 @@
                         <button type="button" wire:click="select('{{ $p->public_id }}')" class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left text-sm hover:bg-surface-sunken/60 sm:px-5">
                             <span class="font-semibold">{{ $p->offer_name }}</span>
                             <span class="text-ink-muted">{{ $p->endsOn() ? __('entitlements::entitlements.panel.period', ['from' => $day($p->starts_on), 'to' => $day($p->endsOn())]) : __('entitlements::entitlements.panel.from', ['from' => $day($p->starts_on)]) }}</span>
-                            <x-ui.badge :tone="$pStatus->tone()">{{ __('entitlements::entitlements.status.'.$pStatus->value) }}</x-ui.badge>
-                            @if ($p->cancelled_at)<span class="basis-full text-[13px] text-ink-muted">{{ __('entitlements::entitlements.panel.cancelled', ['reason' => $p->cancel_reason]) }}</span>@endif
+                            <x-ui.badge :tone="$p->transferOut ? 'neutral' : $pStatus->tone()">{{ $p->transferOut ? __('entitlements::entitlements.transfer.badge') : __('entitlements::entitlements.status.'.$pStatus->value) }}</x-ui.badge>
+                            @if (isset($transfers[$p->id]))<span class="basis-full text-[13px] text-ink-muted">{{ $transfers[$p->id] }}</span>
+                            @elseif ($p->cancelled_at)<span class="basis-full text-[13px] text-ink-muted">{{ __('entitlements::entitlements.panel.cancelled', ['reason' => $p->cancel_reason]) }}</span>@endif
                         </button>
                     </li>
                 @endforeach
@@ -506,5 +519,9 @@
 
     @if ($giftDrawer)
         @include('entitlements::livewire.client-gift-drawer', ['g' => $giftDrawer])
+    @endif
+
+    @if ($canTransfer)
+        <livewire:entitlements.client-transfer :person-id="$personId" wire:key="transfer-{{ $personId }}" />
     @endif
 </section>

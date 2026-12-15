@@ -13,6 +13,7 @@ use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Modules\Entitlements\Models\EntitlementGift;
 use App\Modules\Entitlements\Models\EntitlementPause;
+use App\Modules\Entitlements\Models\EntitlementTransfer;
 use App\Modules\Entitlements\Models\RenewalResponse;
 use App\Modules\Organization\Contracts\Branches;
 use Carbon\CarbonImmutable;
@@ -135,7 +136,8 @@ final readonly class WeeklyFigures
             $gestures[] = new WeekGesture(WeekGesture::BLOCK, $branchId, $block->created_at, $block->blocked_by, $block->person_id, reason: $block->reason->label());
         }
 
-        foreach (Entitlement::query()->withoutGlobalScope('branch')->where('branch_id', $branchId)->where('cancelled_at', '>=', $start)->where('cancelled_at', '<', $end)->get() as $right) {
+        // Un abonnement pas encore commencé qui part par transfert s'annule : c'est un transfert, pas une annulation.
+        foreach (Entitlement::query()->withoutGlobalScope('branch')->where('branch_id', $branchId)->where('cancelled_at', '>=', $start)->where('cancelled_at', '<', $end)->whereDoesntHave('transferOut')->get() as $right) {
             /** @var CarbonImmutable $at */
             $at = $right->cancelled_at;
             $gestures[] = new WeekGesture(WeekGesture::CANCEL, $branchId, $at, $right->cancelled_by, $right->person_id, reason: (string) $right->cancel_reason, offer: $right->offer_name);
@@ -156,6 +158,18 @@ final readonly class WeeklyFigures
                 from: $closure->starts_on,
                 to: $closure->ends_on,
                 rights: (int) $closure->getAttribute('rights_count'),
+            );
+        }
+
+        // Transferts décidés par la direction, comptés dans la salle de départ.
+        foreach (EntitlementTransfer::query()->withoutGlobalScope('branch')->with('from')->where('branch_id', $branchId)->where('created_at', '>=', $start)->where('created_at', '<', $end)->get() as $transfer) {
+            $gestures[] = new WeekGesture(
+                WeekGesture::TRANSFER, $branchId, $transfer->created_at, $transfer->created_by, $transfer->from_person_id,
+                days: $transfer->sessions ?? $transfer->days ?? 0,
+                reason: $transfer->reasonText(),
+                offer: $transfer->from->offer_name,
+                toPersonId: $transfer->to_person_id,
+                toBranchId: $transfer->to_branch_id,
             );
         }
 

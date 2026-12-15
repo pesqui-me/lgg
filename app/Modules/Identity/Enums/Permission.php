@@ -48,6 +48,8 @@ enum Permission: string
     case EntitlementsBlock = 'entitlements.block';
     /** Annuler un abonnement (sans toucher à l'argent) : direction seule. */
     case EntitlementsCancel = 'entitlements.cancel';
+    /** Transférer un abonnement à une autre personne ou dans une autre salle : direction seule. */
+    case EntitlementsTransfer = 'entitlements.transfer';
     /** Faire entrer un client (scan, « Entrée ») et annuler une entrée dans les 15 minutes. */
     case EntitlementsEnter = 'entitlements.enter';
     /** Rendre une séance après les 15 minutes, avec un motif. */

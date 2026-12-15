@@ -254,6 +254,7 @@ return [
         'change_credit_too_high' => 'The discount and the credit exceed the price: lower the discount.',
         'change_stale' => 'The current membership just changed: check the credit and collect again.',
         'refund_changed_later' => 'This membership was credited in a plan change (sale :reference): refund that one first.',
+        'refund_transferred' => 'A membership from this sale was transferred by management: it can no longer be refunded.',
     ],
     'home' => [
         'figure_cashed' => 'Cash in',

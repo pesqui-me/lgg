@@ -9,4 +9,6 @@ enum EntitlementSource: string
     case Desk = 'desk';
     case Online = 'online';
     case Import = 'import';
+    /** Les jours (ou séances) restants d'un autre abonnement, transférés par la direction. */
+    case Transfer = 'transfer';
 }

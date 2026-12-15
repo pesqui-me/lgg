@@ -75,5 +75,10 @@ return [
             'title' => '每周小结 · :branch',
             'body' => '周 :week：:summary',
         ],
+        'transferred' => [
+            'label' => '会员资格已转让',
+            'title' => '会员资格已转让：:client',
+            'body' => ':offer · :what · :origin · :reason · 操作人 :by。',
+        ],
     ],
 ];
