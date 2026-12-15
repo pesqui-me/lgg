@@ -18,6 +18,12 @@
             <a href="{{ route('sales.index') }}" wire:navigate class="text-sm font-semibold text-ink-muted hover:text-brand-ink">← {{ __('sales::sales.list.title') }}</a>
             <h1 class="mt-1 text-[30px] font-extrabold leading-none tracking-tight ng-condensed">{{ __('sales::sales.desk.title') }}</h1>
         </div>
+        @if ($branchId !== null && ! $sale)
+            {{-- La caisse d'ici : ouverte avec son fond, ou pas encore (elle s'ouvre à la première vente en espèces). --}}
+            <a href="{{ route('drawer.index') }}" wire:navigate @class(['ng-press inline-flex h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-bold', 'border-success/30 bg-success-soft text-success' => $drawerOpen, 'border-line-control bg-surface text-ink-muted hover:border-ink hover:text-ink' => ! $drawerOpen])>
+                <x-ui.icon name="banknote" :size="16" />{{ $drawerOpen && $drawerFund !== null ? __('sales::sales.desk.drawer_open', ['amount' => $drawerFund->format($locale)]) : __('sales::sales.desk.drawer_closed') }}
+            </a>
+        @endif
     </div>
 
     @if ($branchId === null)
@@ -858,11 +864,51 @@
                                 </div>
                             @endif
 
+                            @php $askOpen = ! $drawerOpen && $usesCash && $totals['total']->isPositive(); @endphp
+                            @if ($askOpen)
+                                {{-- Première vente en espèces : on ouvre la caisse avec le fond trouvé dans le tiroir. --}}
+                                <div class="grid gap-2.5 rounded-md border border-warning/40 bg-warning-soft p-3.5">
+                                    <p class="flex items-center gap-2 text-[15px] font-extrabold text-warning"><x-ui.icon name="banknote" :size="20" />{{ __('sales::sales.desk.open_first_title') }}</p>
+                                    <p class="text-[14px] leading-snug">
+                                        @if ($drawerLast !== null)
+                                            {!! __('sales::sales.desk.open_first_text', ['when' => e($drawerLastWhen), 'amount' => '<b class="whitespace-nowrap">'.e($drawerLast->format($locale)).'</b>']) !!}
+                                        @else
+                                            {{ __('sales::sales.desk.open_first_none') }}
+                                        @endif
+                                    </p>
+                                    @if ($drawerOther || $drawerLast === null)
+                                        <div role="group" aria-label="{{ __('sales::sales.drawer.float_label') }}" class="flex flex-wrap items-center gap-1.5">
+                                            @foreach ($drawerChoices as $choice)
+                                                <button type="button" wire:key="df-{{ $choice['value'] }}" wire:click="pickDrawerFloat({{ $choice['value'] }})" class="ng-press inline-flex min-h-9 items-center rounded-sm border border-line-control bg-surface px-3 text-[13px] font-bold hover:border-ink">{{ $choice['label'] }}</button>
+                                            @endforeach
+                                            <label class="w-32">
+                                                <span class="sr-only">{{ __('sales::sales.drawer.float_label') }}</span>
+                                                <input inputmode="decimal" wire:model.live.debounce.300ms="drawerFloat" autocomplete="off" class="h-9 w-full rounded-sm border border-line-control bg-surface px-2 text-right text-[14px] font-bold tabular-nums focus:border-ink focus:outline-none">
+                                            </label>
+                                        </div>
+                                        @if ($drawerLast !== null)
+                                            <p class="text-[13px] text-warning">{{ __('sales::sales.drawer.float_signalled') }}</p>
+                                        @endif
+                                    @endif
+                                    <div class="flex flex-wrap gap-2">
+                                        @if ($drawerLast !== null && ! $drawerOther)
+                                            <button type="button" wire:click="openDrawer" wire:loading.attr="disabled" wire:target="openDrawer" class="ng-press inline-flex h-11 items-center rounded-sm bg-ink px-3.5 text-[14px] font-extrabold text-ink-inverse">{{ __('sales::sales.drawer.open_with', ['amount' => $drawerLast->format($locale)]) }}</button>
+                                            <button type="button" wire:click="drawerDifferent" class="ng-press inline-flex h-11 items-center rounded-sm border border-ink/40 bg-surface px-3 text-[14px] font-bold">{{ __('sales::sales.drawer.float_different') }}</button>
+                                        @else
+                                            <button type="button" wire:click="openDrawer" wire:loading.attr="disabled" wire:target="openDrawer" @disabled(trim($drawerFloat) === '') class="ng-press inline-flex h-11 items-center rounded-sm bg-ink px-3.5 text-[14px] font-extrabold text-ink-inverse disabled:opacity-50">{{ __('sales::sales.drawer.open_button') }}</button>
+                                            @if ($drawerLast !== null)
+                                                <button type="button" wire:click="drawerDifferent" class="ng-press inline-flex h-11 items-center rounded-sm border border-ink/40 bg-surface px-3 text-[14px] font-bold">{{ __('sales::sales.drawer.float_same') }}</button>
+                                            @endif
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
+
                             @if ($error !== '')
                                 <x-ui.alert tone="danger">{{ $error }}</x-ui.alert>
                             @endif
 
-                            <button type="submit" class="ng-press flex h-13 w-full items-center justify-center gap-2 rounded-sm bg-brand text-[17px] font-extrabold text-on-brand hover:bg-brand-strong disabled:opacity-50" wire:loading.attr="disabled" wire:target="save">
+                            <button type="submit" @disabled($askOpen) class="ng-press flex h-13 w-full items-center justify-center gap-2 rounded-sm bg-brand text-[17px] font-extrabold text-on-brand hover:bg-brand-strong disabled:opacity-50" wire:loading.attr="disabled" wire:target="save">
                                 {{ $gift ? __('sales::sales.desk.gift_save') : __('sales::sales.desk.collect', ['total' => $totals['total']->format($locale)]) }}
                             </button>
                             @if ($tabOn && $client && ! $gift && ! $hasOffer && $basketRows !== [])

@@ -45,6 +45,8 @@ beforeEach(function (): void {
     $this->coach = app(InviteStaff::class)->handle(new NewStaff('Ulrich Démo', 'coach@example.test', Role::Coach, $this->branch->id));
     $this->farCoach = app(InviteStaff::class)->handle(new NewStaff('Mireille Démo', 'coach2@example.test', Role::Coach, $this->other->id));
     $this->director = app(InviteStaff::class)->handle(new NewStaff('Direction Démo', 'direction@example.test', Role::Director));
+    openDrawer($this->manager->id, $this->branch->id);
+    openDrawer($this->reception->id, $this->branch->id);
     app(SetStationPin::class)->handle($this->manager, '2580');
     app(SetStationPin::class)->handle($this->desk2, '1357');
     app(BranchContext::class)->set($this->branch->id);

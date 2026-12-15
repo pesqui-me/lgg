@@ -120,7 +120,7 @@ final readonly class Shell
                 Translate::text($item->label),
                 route($item->route),
                 $item->icon,
-                request()->routeIs($item->activePattern()),
+                request()->routeIs(...explode('|', $item->activePattern())),
                 $item->badge === null ? null : (($item->badge)() ?: null),
                 $item->description === null ? null : Translate::text($item->description),
             ),

@@ -59,6 +59,7 @@ beforeEach(function (): void {
     $this->cashier = app(InviteStaff::class)->handle(new NewStaff('Aïcha Démo', 'caisse@example.test', Role::Reception, $this->branch->id));
     $this->manager = app(InviteStaff::class)->handle(new NewStaff('Gérant Démo', 'gerant@example.test', Role::Manager, $this->branch->id));
     $this->director = app(InviteStaff::class)->handle(new NewStaff('Direction Démo', 'direction@example.test', Role::Director));
+    openDrawer($this->cashier->id, $this->branch->id);
     app(BranchContext::class)->set($this->branch->id);
 });
 

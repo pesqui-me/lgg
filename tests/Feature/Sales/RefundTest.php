@@ -70,6 +70,8 @@ beforeEach(function (): void {
     $this->manager = app(InviteStaff::class)->handle(new NewStaff('Rachid Démo', 'gerant@example.test', Role::Manager, $this->branch->id));
     $this->reception = app(InviteStaff::class)->handle(new NewStaff('Aïcha Démo', 'accueil@example.test', Role::Reception, $this->branch->id));
     $this->desk2 = app(InviteStaff::class)->handle(new NewStaff('Bio Démo', 'accueil2@example.test', Role::Reception, $this->branch->id));
+    openDrawer($this->manager->id, $this->branch->id);
+    openDrawer($this->reception->id, $this->branch->id);
     app(SetStationPin::class)->handle($this->manager, '2580');
     app(BranchContext::class)->set($this->branch->id);
 });

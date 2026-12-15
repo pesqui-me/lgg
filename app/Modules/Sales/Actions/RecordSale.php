@@ -33,6 +33,7 @@ use App\Modules\Sales\Models\SalePayment;
 use App\Modules\Sales\Models\SalePlanChange;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\CashDrawers;
 use App\Modules\Sales\Queries\DiscountLimits;
 use App\Modules\Sales\Queries\PlanChanges;
 use App\Support\Money\Money;
@@ -70,6 +71,7 @@ final readonly class RecordSale
         private BranchCodes $codes,
         private DiscountLimits $limits,
         private StaffDirectory $staff,
+        private CashDrawers $drawers,
     ) {}
 
     public function handle(NewSale $input, ?int $by = null): Sale
@@ -303,6 +305,8 @@ final readonly class RecordSale
                 }
             }
 
+            // Chaque encaissement entre dans la caisse ouverte ici (poste, ou la personne hors poste).
+            $drawer = $this->drawers->idFor($input->branchId, $by);
             foreach ($payments as $payment) {
                 SalePayment::query()->create([
                     'sale_id' => $sale->id,
@@ -311,6 +315,7 @@ final readonly class RecordSale
                     'amount_minor' => $payment->amountMinor,
                     'currency' => $currency,
                     'reference' => $payment->reference !== null && trim($payment->reference) !== '' ? trim($payment->reference) : null,
+                    'cash_session_id' => $drawer,
                     'created_by' => $by,
                 ]);
             }

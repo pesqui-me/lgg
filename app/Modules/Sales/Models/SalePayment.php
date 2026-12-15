@@ -9,6 +9,7 @@ use App\Support\Branches\BelongsToBranch;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 
 /**
@@ -23,8 +24,10 @@ use LogicException;
  * @property string|null $reference
  * @property int|null $sale_refund_id
  * @property int|null $tab_payment_id
+ * @property int|null $cash_session_id
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
+ * @property-read Sale $sale
  */
 final class SalePayment extends Model
 {
@@ -34,7 +37,15 @@ final class SalePayment extends Model
 
     protected $table = 'sale_payments';
 
-    protected $fillable = ['sale_id', 'branch_id', 'method', 'amount_minor', 'currency', 'reference', 'sale_refund_id', 'tab_payment_id', 'created_by'];
+    protected $fillable = ['sale_id', 'branch_id', 'method', 'amount_minor', 'currency', 'reference', 'sale_refund_id', 'tab_payment_id', 'cash_session_id', 'created_by'];
+
+    /**
+     * @return BelongsTo<Sale, $this>
+     */
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class);
+    }
 
     public function amount(): Money
     {

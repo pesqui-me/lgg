@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Modules\Sales\Http\CashOutPhotoController;
+use App\Modules\Sales\Http\CashReportController;
 use App\Modules\Sales\Http\PublicReceiptController;
 use App\Modules\Sales\Http\PublicTabController;
 use App\Modules\Sales\Http\ReceiptController;
 use App\Modules\Sales\Http\ReceiptPrintController;
 use App\Modules\Sales\Http\TabStatementController;
+use App\Modules\Sales\Livewire\CashDrawerPage;
 use App\Modules\Sales\Livewire\SaleDesk;
 use App\Modules\Sales\Livewire\SaleList;
 use App\Modules\Sales\Livewire\SaleShow;
@@ -21,6 +24,9 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::get('/ventes/{sale}/recu', ReceiptController::class)->name('sales.receipt');
     Route::post('/ventes/{sale}/recu/impression', ReceiptPrintController::class)->name('sales.receipt.printed');
     // Les ardoises de la salle (accueil) et le relevé d'une ardoise à imprimer.
+    Route::livewire('/caisse/ma-caisse', CashDrawerPage::class)->name('drawer.index');
+    Route::get('/caisse/sorties/{out}/justificatif', CashOutPhotoController::class)->name('drawer.out_photo');
+    Route::get('/caisse/fermetures/{closing}', CashReportController::class)->name('drawer.report');
     Route::livewire('/caisse/ardoises', TabBoard::class)->name('tabs.index');
     Route::get('/caisse/ardoises/{tab}/releve', TabStatementController::class)->name('tabs.statement');
     // Un réglage de la direction (menu Réglages) : le reçu, puis le reste de la caisse.

@@ -19,6 +19,7 @@ use App\Modules\Inventory\Data\SellableProduct;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Sales\Actions\CancelSale;
 use App\Modules\Sales\Actions\EmailSaleReceipt;
+use App\Modules\Sales\Actions\OpenCashSession;
 use App\Modules\Sales\Actions\PutOnTab;
 use App\Modules\Sales\Actions\RecordSale;
 use App\Modules\Sales\Data\NewSale;
@@ -35,6 +36,9 @@ use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SaleTab;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\CashDrawers;
+use App\Modules\Sales\Queries\CashReport;
+use App\Modules\Sales\Queries\CashRules;
 use App\Modules\Sales\Queries\DeskCatalog;
 use App\Modules\Sales\Queries\DiscountLimits;
 use App\Modules\Sales\Queries\PlanChanges;
@@ -163,6 +167,11 @@ final class SaleDesk extends Component
     public bool $codeOk = false;
 
     public string $error = '';
+
+    /** Ouvrir la caisse depuis le ticket : un autre fond que celui laissé à la fermeture précédente. */
+    public bool $drawerOther = false;
+
+    public string $drawerFloat = '';
 
     /** L'accueil ne compte pas les frais d'inscription (client déjà inscrit dans l'ancien système). */
     public bool $skipFee = false;
@@ -657,7 +666,54 @@ final class SaleDesk extends Component
         $this->payments[$index]['amount'] = Money::of($rest, $totals['currency'])->toDecimalString();
     }
 
-    public function save(RecordSale $record, Offers $offers, BranchContext $context, Settings $settings): void
+    /**
+     * Ouvrir la caisse sans quitter le ticket (première vente en espèces) : avec le fond laissé à la
+     * fermeture précédente, ou un autre montant (signalé au gérant).
+     */
+    public function openDrawer(OpenCashSession $open, CashDrawers $drawers, CashRules $rules, BranchContext $context): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->error = '';
+        $branchId = $context->id();
+        $me = auth()->id();
+        if ($branchId === null || ! is_int($me)) {
+            return;
+        }
+        $station = $drawers->station();
+        $proposed = $drawers->lastClosing($branchId, $station, $me)?->left_minor;
+        $float = $proposed;
+        if ($this->drawerOther || $proposed === null) {
+            $text = str_replace([' ', "\u{00A0}", "\u{202F}"], '', trim($this->drawerFloat));
+            try {
+                $float = preg_match('/^\d+([.,]\d{1,2})?$/', $text) === 1 ? Money::fromDecimal(str_replace(',', '.', $text), $rules->currency())->amountMinor : null;
+            } catch (InvalidArgumentException) {
+                $float = null;
+            }
+        }
+        if ($float === null) {
+            $this->error = __('sales::sales.errors.drawer_float_invalid');
+
+            return;
+        }
+        try {
+            $open->handle($branchId, $station, $me, $float);
+            $this->reset('drawerOther', 'drawerFloat');
+        } catch (SaleRefused $e) {
+            $this->error = $e->getMessage();
+        }
+    }
+
+    public function drawerDifferent(): void
+    {
+        $this->drawerOther = ! $this->drawerOther;
+    }
+
+    public function pickDrawerFloat(int $minor, CashRules $rules): void
+    {
+        $this->drawerFloat = Money::of($minor, $rules->currency())->toDecimalString();
+    }
+
+    public function save(RecordSale $record, Offers $offers, BranchContext $context, Settings $settings, CashDrawers $drawers): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
         // La remise est à tous les vendeurs (au-delà de leur part, le gérant tape son code) ; les frais, non.
@@ -734,6 +790,13 @@ final class SaleDesk extends Component
                 $products[] = new SaleProductInput((string) $publicId, $quantity);
             }
             $id = auth()->id();
+            // Des espèces entrent : la caisse d'ici doit être ouverte (le ticket propose de l'ouvrir).
+            $cash = array_filter($payments, fn (PaymentInput $p): bool => $p->method === PaymentMethod::Cash && $p->amountMinor > 0);
+            if ($cash !== [] && (! is_int($id) || $drawers->here($branchId, $id) === null)) {
+                $this->error = __('sales::sales.errors.drawer_closed_desk');
+
+                return;
+            }
             $sale = $record->handle(new NewSale(
                 $personId,
                 $branchId,
@@ -892,7 +955,61 @@ final class SaleDesk extends Component
             ...$this->receiptActions($sale, $locale),
             ...$this->cancelPanel($sale, $clock, $locale),
             ...$this->tabPanel($branchId, $sale, $locale),
+            ...$this->drawerPanel($branchId, $sale, $locale),
         ]);
+    }
+
+    /**
+     * La caisse d'ici : ouverte (avec son fond) ou pas encore ; dans ce cas, le ticket propose de
+     * l'ouvrir dès qu'il y a des espèces à encaisser.
+     *
+     * @return array{drawerOpen: bool, drawerFund: ?Money, usesCash: bool, drawerLast: ?Money, drawerLastWhen: string, drawerChoices: list<array{value: int, label: string}>}
+     */
+    private function drawerPanel(?int $branchId, ?Sale $sale, string $locale): array
+    {
+        $me = auth()->id();
+        $none = ['drawerOpen' => true, 'drawerFund' => null, 'usesCash' => false, 'drawerLast' => null, 'drawerLastWhen' => '', 'drawerChoices' => []];
+        if ($branchId === null || $sale !== null || ! is_int($me)) {
+            return $none;
+        }
+        $drawers = app(CashDrawers::class);
+        $session = $drawers->here($branchId, $me);
+        if ($session !== null) {
+            return ['drawerFund' => $session->float()] + $none;
+        }
+        $last = $drawers->lastClosing($branchId, $drawers->station(), $me);
+        $currency = app(CashRules::class)->currency();
+        $digits = Money::zero($currency)->currency->minorDigits;
+        $step = $digits === 0 ? 5_000 : 50 * 10 ** $digits;
+        $base = $last !== null ? $last->left_minor : 4 * $step;
+        $choices = array_values(array_unique(array_filter([$base - $step, $base, $base + $step], fn (int $v): bool => $v >= 0)));
+
+        return [
+            'drawerOpen' => false,
+            'drawerFund' => null,
+            'usesCash' => $this->usesCash(),
+            'drawerLast' => $last?->left(),
+            'drawerLastWhen' => $last !== null ? app(CashReport::class)->when($last->created_at, $branchId, $locale) : '',
+            'drawerChoices' => array_map(fn (int $v): array => ['value' => $v, 'label' => Money::of($v, $currency)->format($locale)], $choices),
+        ];
+    }
+
+    /** Le ticket encaisse-t-il des espèces (un seul moyen, ou une part en plusieurs moyens) ? */
+    private function usesCash(): bool
+    {
+        if ($this->gift) {
+            return false;
+        }
+        if (! $this->splitPay) {
+            return ($this->payments[0]['method'] ?? '') === PaymentMethod::Cash->value;
+        }
+        foreach ($this->payments as $payment) {
+            if ($payment['method'] === PaymentMethod::Cash->value && trim($payment['amount']) !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -47,6 +47,7 @@ beforeEach(function (): void {
     $this->pass = offerOnSale('Carnet', OfferKind::Pass, [$this->branch->id => '20000'], 3, DurationUnit::Month, 10);
     $this->person = app(RegisterClient::class)->handle(new ClientInput('Awa', 'Démo', '+229 01 97 00 00 01'));
     $this->desk = app(InviteStaff::class)->handle(new NewStaff('Accueil Démo', 'accueil@example.test', Role::Manager, $this->branch->id));
+    openDrawer($this->desk->id, $this->branch->id);
     app(BranchContext::class)->set($this->branch->id);
 });
 

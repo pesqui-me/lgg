@@ -62,6 +62,7 @@ enum Role: string
                 Permission::SalesDiscount,
                 Permission::SalesRefund,
                 Permission::SalesChangePlan,
+                Permission::SalesCashOut,
                 Permission::InventoryView,
                 Permission::InventoryReceive,
                 Permission::InventoryCount,
