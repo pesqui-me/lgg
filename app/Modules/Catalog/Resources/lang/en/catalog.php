@@ -86,6 +86,8 @@ return [
         'order_done' => 'Done',
         'order_up' => 'Move “:name” up',
         'order_saved' => 'Order saved.',
+        'to_price' => 'Price to set',
+        'set_prices' => 'Set the prices',
     ],
     'wizard' => [
         'title_new' => 'New offer',
@@ -267,6 +269,8 @@ return [
         'showcase_archived' => 'This offer is archived: its showcase can no longer be changed.',
         'highlights_many' => 'No more than :max highlights.',
         'highlight_long' => 'A highlight is :max characters at most.',
+        'starter_empty' => 'Choose at least one offer.',
+        'starter_not_empty' => 'The catalogue already has offers: create the next ones with “New offer”.',
     ],
     'page' => [
         'back' => 'All offers',
@@ -596,5 +600,36 @@ return [
             'de' => 'German',
             'es' => 'Spanish',
         ],
+    ],
+    'starter' => [
+        'title' => 'Your catalogue is empty',
+        'text' => 'Start from the offers most gyms have. They are created as drafts: you set your prices, then put them on sale.',
+        'label' => 'Offers to create',
+        'templates' => [
+            'membership' => [
+                'name' => 'All access',
+                'what' => 'Membership for 1, 3, 6 or 12 months',
+            ],
+            'pass' => [
+                'name' => 'Pass',
+                'what' => '5, 10 or 20 sessions, valid for 2 months',
+            ],
+            'single' => [
+                'name' => 'Single visit',
+                'what' => 'One entry, paid on site',
+            ],
+            'trial' => [
+                'name' => 'Trial week',
+                'what' => '7 days, once per person',
+            ],
+            'coaching' => [
+                'name' => 'Personal training',
+                'what' => 'One session with a coach, paid on site',
+            ],
+        ],
+        'create' => 'Create this offer as a draft|Create these :count offers as drafts',
+        'none' => 'Choose at least one offer',
+        'scratch' => 'Or create an offer from scratch',
+        'done' => ':count offer created as a draft. Set its price, then “Put on sale”.|:count offers created as drafts. Set their prices, then “Put on sale”.',
     ],
 ];

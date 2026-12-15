@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Livewire;
 
+use App\Modules\Catalog\Actions\CreateStarterCatalog;
 use App\Modules\Catalog\Actions\PublishOffer;
 use App\Modules\Catalog\Actions\ReorderOffers;
 use App\Modules\Catalog\Actions\RestoreOffer;
@@ -37,6 +38,9 @@ final class OfferList extends Component
     #[Url(as: 'prix')]
     public ?int $branch = null;
 
+    /** @var array<string, bool> Catalogue de départ (installation neuve) : modèles cochés. */
+    public array $starter = [];
+
     /** Le panneau « Ordre sur le site » est ouvert (direction). */
     public bool $ordering = false;
 
@@ -55,6 +59,32 @@ final class OfferList extends Component
             $this->branch = $context->id() ?? ($allowed[0] ?? null);
         }
         $this->notice = (string) session()->pull('catalog.notice', '');
+        foreach (CreateStarterCatalog::TEMPLATES as $template) {
+            $this->starter[$template] = in_array($template, CreateStarterCatalog::PICKED, true);
+        }
+    }
+
+    public function pickStarter(string $template): void
+    {
+        if (array_key_exists($template, $this->starter)) {
+            $this->starter[$template] = ! $this->starter[$template];
+        }
+    }
+
+    public function createStarter(CreateStarterCatalog $starter): void
+    {
+        abort_unless(Gate::allows('catalog.manage_offers'), 403);
+        $this->reset('notice', 'error');
+        try {
+            $created = $starter->handle(array_keys(array_filter($this->starter)), $this->actorId());
+        } catch (InvalidOffer $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+        // Les brouillons à compléter, et rien d'autre.
+        $this->filter = 'draft';
+        $this->notice = trans_choice('catalog::catalog.starter.done', count($created), ['count' => count($created)]);
     }
 
     public function pick(string $filter): void

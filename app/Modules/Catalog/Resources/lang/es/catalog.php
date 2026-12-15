@@ -86,6 +86,8 @@ return [
         'order_done' => 'Listo',
         'order_up' => 'Subir «:name»',
         'order_saved' => 'Orden guardado.',
+        'to_price' => 'Precio por poner',
+        'set_prices' => 'Poner los precios',
     ],
     'wizard' => [
         'title_new' => 'Nueva oferta',
@@ -267,6 +269,8 @@ return [
         'showcase_archived' => 'Esta oferta está archivada: su escaparate ya no se modifica.',
         'highlights_many' => 'No más de :max puntos fuertes.',
         'highlight_long' => 'Un punto fuerte tiene :max caracteres como máximo.',
+        'starter_empty' => 'Elija al menos una oferta.',
+        'starter_not_empty' => 'El catálogo ya tiene ofertas: cree las siguientes con «Nueva oferta».',
     ],
     'page' => [
         'back' => 'Todas las ofertas',
@@ -596,5 +600,36 @@ return [
             'de' => 'Alemán',
             'es' => 'Español',
         ],
+    ],
+    'starter' => [
+        'title' => 'Su catálogo está vacío',
+        'text' => 'Empiece con las ofertas que tienen la mayoría de los gimnasios. Se crean como borrador: usted pone sus precios y luego las pone a la venta.',
+        'label' => 'Ofertas por crear',
+        'templates' => [
+            'membership' => [
+                'name' => 'Acceso total',
+                'what' => 'Abono de 1, 3, 6 o 12 meses',
+            ],
+            'pass' => [
+                'name' => 'Bono',
+                'what' => '5, 10 o 20 sesiones, válidas 2 meses',
+            ],
+            'single' => [
+                'name' => 'Sesión',
+                'what' => 'Una entrada, pagada en el lugar',
+            ],
+            'trial' => [
+                'name' => 'Semana de prueba',
+                'what' => '7 días, una vez por persona',
+            ],
+            'coaching' => [
+                'name' => 'Entrenamiento personal',
+                'what' => 'Una sesión con un entrenador, pagada en el lugar',
+            ],
+        ],
+        'create' => 'Crear esta oferta como borrador|Crear estas :count ofertas como borrador',
+        'none' => 'Elija al menos una oferta',
+        'scratch' => 'O crear una oferta desde cero',
+        'done' => ':count oferta creada como borrador. Ponga su precio y luego «Poner a la venta».|:count ofertas creadas como borrador. Ponga sus precios y luego «Poner a la venta».',
     ],
 ];

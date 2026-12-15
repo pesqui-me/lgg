@@ -86,6 +86,8 @@ return [
         'order_done' => '完成',
         'order_up' => '上移“:name”',
         'order_saved' => '顺序已保存。',
+        'to_price' => '待定价',
+        'set_prices' => '填写价格',
     ],
     'wizard' => [
         'title_new' => '新建产品',
@@ -267,6 +269,8 @@ return [
         'showcase_archived' => '该套餐已归档：展示内容不能再修改。',
         'highlights_many' => '亮点最多 :max 条。',
         'highlight_long' => '每条亮点最多 :max 个字符。',
+        'starter_empty' => '请至少选择一个套餐。',
+        'starter_not_empty' => '目录中已有套餐：请用“新建套餐”创建其他套餐。',
     ],
     'page' => [
         'back' => '全部套餐',
@@ -596,5 +600,36 @@ return [
             'de' => '德语',
             'es' => '西班牙语',
         ],
+    ],
+    'starter' => [
+        'title' => '您的套餐目录为空',
+        'text' => '从大多数健身房都有的套餐开始。它们会以草稿创建：您填写价格后再上架销售。',
+        'label' => '要创建的套餐',
+        'templates' => [
+            'membership' => [
+                'name' => '全通卡',
+                'what' => '1、3、6 或 12 个月的会员',
+            ],
+            'pass' => [
+                'name' => '次卡',
+                'what' => '5、10 或 20 次，2 个月内有效',
+            ],
+            'single' => [
+                'name' => '单次',
+                'what' => '一次入场，现场付款',
+            ],
+            'trial' => [
+                'name' => '体验周',
+                'what' => '7 天，每人限一次',
+            ],
+            'coaching' => [
+                'name' => '私教课',
+                'what' => '一节教练课，现场付款',
+            ],
+        ],
+        'create' => '以草稿创建 :count 个套餐|以草稿创建 :count 个套餐',
+        'none' => '请至少选择一个套餐',
+        'scratch' => '或从零创建套餐',
+        'done' => '已以草稿创建 :count 个套餐。填写价格后点击“上架”。|已以草稿创建 :count 个套餐。填写价格后点击“上架”。',
     ],
 ];
