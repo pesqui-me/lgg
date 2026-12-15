@@ -22,6 +22,10 @@ final readonly class AddSalePayment
         if ($sale->refunded_at !== null) {
             throw SaleRefused::because('already_refunded');
         }
+        // Une vente mise sur l'ardoise se règle par l'ardoise (relevé et e-mail au client à jour).
+        if ($sale->tab_id !== null) {
+            throw SaleRefused::because('tab_pay_on_tab');
+        }
         if ($payment->amountMinor <= 0 || $payment->method === PaymentMethod::Online) {
             throw SaleRefused::because('payment_invalid');
         }

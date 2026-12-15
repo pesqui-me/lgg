@@ -52,7 +52,7 @@ it('montre au plus 7 entrées de menu, quel que soit le rôle', function (Role $
 
 it('ne montre que les entrées permises par le rôle', function (): void {
     expect(menuKeys($this, member(Role::Coach, $this->branchA, 'coach@example.test')))->toBe(['home', 'clients'])
-        ->and(menuKeys($this, member(Role::Reception, $this->branchA, 'accueil@example.test')))->toBe(['home', 'clients', 'sales', 'site-orders']);
+        ->and(menuKeys($this, member(Role::Reception, $this->branchA, 'accueil@example.test')))->toBe(['home', 'clients', 'sales', 'sales-tabs', 'site-orders']);
 });
 
 it('réserve la page des réglages à qui peut régler quelque chose', function (): void {

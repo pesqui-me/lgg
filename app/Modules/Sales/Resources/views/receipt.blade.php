@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @if ($online)<meta name="robots" content="noindex, nofollow">@endif
-    <title>{{ __('sales::sales.receipt.title') }} {{ $r->reference }} · {{ $r->layout->name }}</title>
+    <title>{{ $r->title ?? __('sales::sales.receipt.title') }} {{ $r->reference }} · {{ $r->layout->name }}</title>
     <style>{!! $brand->css() !!}</style>
     @vite(['resources/css/app.css', 'resources/js/receipt.js'])
     {{-- Ticket thermique : sans marge, sur le rouleau choisi dans l'imprimante ; A4 : page avec marges. --}}
@@ -18,7 +18,7 @@
     <main data-receipt @if ($printUrl) data-print-url="{{ $printUrl }}" @endif data-printed="{{ $r->isCopy() ? '1' : '0' }}" data-auto="{{ $autoPrint ? '1' : '0' }}"
           class="mx-auto grid max-w-3xl justify-items-center gap-5 px-4 py-6 print:block print:max-w-none print:p-0">
         @if ($online && $r->refunded === false)
-            <p class="no-print text-center text-[15px] text-ink-muted">{{ __('sales::sales.receipt.online_intro', ['brand' => $r->layout->name]) }}</p>
+            <p class="no-print text-center text-[15px] text-ink-muted">{{ $r->intro ?? __('sales::sales.receipt.online_intro', ['brand' => $r->layout->name]) }}</p>
         @endif
         <div @class(['w-full overflow-x-auto', 'flex justify-center' => $format->isThermal()])>
             <div class="shadow-[0_18px_30px_-22px_rgb(29_29_27/0.55)] ring-1 ring-line print:shadow-none print:ring-0">

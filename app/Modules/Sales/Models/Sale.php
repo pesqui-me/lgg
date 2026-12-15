@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Models;
 
+use App\Modules\Sales\Enums\RefundReason;
 use App\Modules\Sales\Enums\SaleStatus;
 use App\Support\Branches\BelongsToBranch;
 use App\Support\Money\Money;
@@ -11,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -22,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int $branch_id
  * @property int $number
  * @property int|null $person_id
+ * @property int|null $tab_id
  * @property string $currency
  * @property int $subtotal_minor
  * @property int $discount_minor
@@ -43,6 +46,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read SalePlanChange|null $planChange
  * @property-read Collection<int, SaleReceiptPrint> $prints
  * @property-read Collection<int, SaleRefund> $refunds
+ * @property-read SaleTab|null $tab
  */
 final class Sale extends Model
 {
@@ -52,7 +56,7 @@ final class Sale extends Model
     protected $table = 'sales';
 
     protected $fillable = [
-        'branch_id', 'number', 'person_id', 'currency', 'subtotal_minor', 'discount_minor', 'total_minor',
+        'branch_id', 'number', 'person_id', 'tab_id', 'currency', 'subtotal_minor', 'discount_minor', 'total_minor',
         'change_minor', 'discount_reason', 'discount_approved_by', 'note', 'created_by', 'brought_by',
     ];
 
@@ -70,6 +74,16 @@ final class Sale extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(SaleLine::class)->orderBy('id');
+    }
+
+    /**
+     * L'ardoise que ce passage porte (produits pris sans payer).
+     *
+     * @return BelongsTo<SaleTab, $this>
+     */
+    public function tab(): BelongsTo
+    {
+        return $this->belongsTo(SaleTab::class, 'tab_id');
     }
 
     /**
@@ -176,8 +190,13 @@ final class Sale extends Model
     public function status(): SaleStatus
     {
         $returns = $this->returns();
+        // Ardoise abandonnée par le gérant : ce qui restait dû ne sera pas payé.
+        if ($returns->contains(fn (SaleRefund $r): bool => $r->isTabRemoval() && $r->reason_key === RefundReason::WrittenOff)) {
+            return SaleStatus::WrittenOff;
+        }
         if ($this->refunded_at !== null) {
-            return $returns->contains(fn (SaleRefund $r): bool => $r->isCancel()) ? SaleStatus::Cancelled : SaleStatus::Refunded;
+            // Annulée par le vendeur, ou retirée en entier de l'ardoise : rien n'a été vendu.
+            return $returns->contains(fn (SaleRefund $r): bool => $r->isCancel() || $r->isTabRemoval()) ? SaleStatus::Cancelled : SaleStatus::Refunded;
         }
         if ($returns->isNotEmpty()) {
             return SaleStatus::PartlyRefunded;

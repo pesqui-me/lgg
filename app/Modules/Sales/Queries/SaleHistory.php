@@ -70,16 +70,17 @@ final readonly class SaleHistory
         }
         $seller = $name($sale->created_by);
         $sold = match (true) {
+            $sale->tab_id !== null => $t('on_tab', ['name' => $seller]),
             $parts === [] && $sale->total_minor === 0 => $t('given', ['name' => $seller]),
             $parts === [] => $t('recorded', ['name' => $seller]),
             $sale->change_minor > 0 => $t('collected_change', ['name' => $seller, 'parts' => implode(', ', $parts), 'change' => $money($sale->change_minor)]),
             default => $t('collected', ['name' => $seller, 'parts' => implode(', ', $parts)]),
         };
-        $add($sale->created_at, $sale->created_by === null ? $t('online', ['parts' => implode(', ', $parts)]) : $sold, 'shopping-bag', 'success');
+        $add($sale->created_at, $sale->created_by === null ? $t('online', ['parts' => implode(', ', $parts)]) : $sold, $sale->tab_id !== null ? 'notebook-pen' : 'shopping-bag', 'success');
 
         foreach ($sale->payments as $i => $p) {
-            if ($p->amount_minor > 0 && ! $first->has($i)) {
-                $add($p->created_at, $t('payment', ['amount' => $money($p->amount_minor), 'method' => self::by($p->method, $locale), 'name' => $name($p->created_by)]), 'wallet');
+            if ($p->amount_minor > 0 && ($sale->tab_id !== null || ! $first->has($i))) {
+                $add($p->created_at, $t($p->tab_payment_id !== null ? 'tab_payment' : 'payment', ['amount' => $money($p->amount_minor), 'method' => self::by($p->method, $locale), 'name' => $name($p->created_by)]), 'wallet');
             }
         }
 
@@ -95,7 +96,7 @@ final readonly class SaleHistory
             $labels[$line->id] = ['label' => $line->label, 'product' => $line->isProduct()];
         }
         foreach ($sale->refunds as $refund) {
-            $add($refund->created_at, $this->refundText($refund, $labels, $name, $money, $t, $locale), $refund->isCancel() ? 'x' : 'undo-2', 'danger');
+            $add($refund->created_at, $this->refundText($refund, $labels, $name, $money, $t, $locale), $refund->isCancel() || $refund->isTabRemoval() ? 'x' : 'undo-2', 'danger');
         }
         if ($sale->refunded_at !== null && $sale->refunds->isEmpty()) {
             $add($sale->refunded_at, $t('refunded_whole', ['name' => $name($sale->refunded_by), 'reason' => (string) $sale->refund_reason]), 'undo-2', 'danger');
@@ -142,6 +143,8 @@ final readonly class SaleHistory
         $by = $name($refund->created_by);
         $how = $refund->method !== null ? self::by($refund->method, $locale) : $t('as_paid');
         $text = match (true) {
+            $refund->isTabRemoval() && $refund->lines->isEmpty() => $t('tab_written_off', ['name' => $by, 'amount' => $money($refund->value_minor)]),
+            $refund->isTabRemoval() => $t('tab_removed', ['name' => $by, 'what' => implode(', ', $what)]),
             $refund->isCancel() && $refund->amount_minor > 0 => $t('cancelled', ['name' => $by, 'amount' => $money($refund->amount_minor), 'method' => $how]),
             $refund->isCancel() => $t('cancelled_free', ['name' => $by]),
             $refund->amount_minor > 0 => $t('refunded', ['name' => $by, 'amount' => $money($refund->amount_minor), 'method' => $how, 'what' => implode(', ', $what)]),

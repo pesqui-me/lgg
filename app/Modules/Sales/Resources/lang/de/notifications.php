@@ -15,5 +15,10 @@ return [
             'title' => 'Verkauf :reference storniert',
             'body' => ':amount zurückgegeben. Grund: :reason',
         ],
+        'tab_limit_reached' => [
+            'label' => 'Rechnung: Grenze erreicht',
+            'title' => 'Rechnungsgrenze von :client',
+            'body' => 'Der Empfang konnte :amount nicht hinzufügen: Die Rechnung steht bei :due von :limit.',
+        ],
     ],
 ];

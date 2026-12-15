@@ -15,5 +15,10 @@ return [
             'title' => '销售 :reference 已取消',
             'body' => '已退还 :amount。原因：:reason',
         ],
+        'tab_limit_reached' => [
+            'label' => '赊账：已达上限',
+            'title' => ':client 的赊账上限',
+            'body' => '前台无法再添加 :amount：赊账已达 :due / :limit。',
+        ],
     ],
 ];

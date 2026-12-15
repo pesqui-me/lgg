@@ -15,6 +15,8 @@ enum SaleStatus: string
     case PartlyRefunded = 'partly_refunded';
     case Refunded = 'refunded';
     case Cancelled = 'cancelled';
+    /** Ardoise abandonnée par le gérant : le reste dû ne sera pas payé. */
+    case WrittenOff = 'written_off';
 
     public function tone(): string
     {
@@ -22,7 +24,7 @@ enum SaleStatus: string
             self::Paid => 'success',
             self::Partial, self::PartlyRefunded => 'warning',
             self::Unpaid => 'danger',
-            self::Refunded, self::Cancelled => 'neutral',
+            self::Refunded, self::Cancelled, self::WrittenOff => 'neutral',
         };
     }
 

@@ -15,5 +15,10 @@ return [
             'title' => 'Vente :reference annulée',
             'body' => ':amount rendus. Motif : :reason',
         ],
+        'tab_limit_reached' => [
+            'label' => 'Ardoise : plafond atteint',
+            'title' => 'Plafond de l\'ardoise de :client',
+            'body' => 'L\'accueil n\'a pas pu ajouter :amount : l\'ardoise est à :due sur :limit.',
+        ],
     ],
 ];

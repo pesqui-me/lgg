@@ -17,8 +17,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 
 /**
- * Un retour sur une vente, en ajout seul : annulation par le vendeur dans les 15 minutes, ou
- * remboursement de tout ou partie des lignes. L'argent rendu est un encaissement négatif.
+ * Un retour sur une vente, en ajout seul : annulation par le vendeur dans les 15 minutes,
+ * remboursement de tout ou partie des lignes, ou retrait d'une ardoise. L'argent rendu est un
+ * encaissement négatif. Un abandon de ce qui reste dû (ardoise que le client ne paiera pas) n'a
+ * pas de ligne : il ne porte que la valeur.
  *
  * @property int $id
  * @property string $public_id
@@ -46,6 +48,9 @@ final class SaleRefund extends Model
     public const string CANCEL = 'cancel';
 
     public const string REFUND = 'refund';
+
+    /** Retiré de l'ardoise (le client ne l'a pas pris, l'a rendu, ou ne paiera pas). */
+    public const string TAB = 'tab';
 
     public const UPDATED_AT = null;
 
@@ -83,6 +88,12 @@ final class SaleRefund extends Model
     public function isCancel(): bool
     {
         return $this->kind === self::CANCEL;
+    }
+
+    /** Retiré d'une ardoise : rien n'avait été payé pour ce qui est retiré. */
+    public function isTabRemoval(): bool
+    {
+        return $this->kind === self::TAB;
     }
 
     /** L'argent rendu au client. */

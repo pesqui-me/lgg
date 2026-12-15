@@ -16,7 +16,8 @@ final readonly class EmailReceiptOnSale
     public function handle(SaleRecorded $event): void
     {
         $sale = Sale::query()->withoutGlobalScope('branch')->find($event->saleId);
-        if ($sale !== null) {
+        // Un produit mis sur l'ardoise : le client le voit sur son téléphone ; le reçu part au règlement.
+        if ($sale !== null && $sale->tab_id === null) {
             $this->email->handle($sale);
         }
     }

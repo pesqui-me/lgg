@@ -133,6 +133,38 @@
                 </div>
             @endforeach
         </section>
+
+        {{-- Ardoise : l'autoriser, le plafond par client, le rappel par e-mail au client. --}}
+        <section aria-labelledby="tab-title" class="grid grid-cols-1 content-start gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
+            <div class="flex items-start gap-3.5">
+                <div class="grid min-w-0 flex-1 gap-1">
+                    <h2 id="tab-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="notebook-pen" :size="19" />{{ $t('tab') }}</h2>
+                    <p class="text-[14px] text-ink-muted">{{ $tab['enabled'] ? $t('tab_hint') : $t('tab_off_hint') }}</p>
+                    @if ($atBranch && $tabOwn['enabled'] !== null)<button type="button" wire:click="inheritTab('enabled')" class="justify-self-start text-[13px] font-bold text-brand-ink hover:underline">{{ $t('use_common') }}</button>@endif
+                </div>
+                <button type="button" role="switch" aria-checked="{{ $tab['enabled'] ? 'true' : 'false' }}" aria-label="{{ $t('tab_switch') }}" wire:click="switchTab" class="{{ $switch }} mt-1"><span class="{{ $knob }}"></span></button>
+            </div>
+            @if ($tab['enabled'])
+                @foreach (['limit' => $tabLimits, 'remind' => $tabDays] as $f => $options)
+                    <div class="grid gap-2">
+                        <p class="{{ $label }}"><span id="tab-{{ $f }}">{{ $t('tab_'.$f) }}</span>
+                            @if ($atBranch && $tabOwn[$f] !== null)<button type="button" wire:click="inheritTab('{{ $f }}')" class="font-bold text-brand-ink hover:underline">{{ $t('use_common') }}</button>@endif
+                        </p>
+                        <div role="group" aria-labelledby="tab-{{ $f }}" class="flex flex-wrap rounded-sm border border-line-control bg-surface p-0.5">
+                            @foreach ($options as $o)
+                                @php $value = is_array($o) ? $o['value'] : $o; @endphp
+                                <button type="button" wire:key="t-{{ $f }}-{{ $value }}" wire:click="pickTabRule('{{ $f }}', {{ $value }})" aria-pressed="{{ $tab[$f] === $value ? 'true' : 'false' }}"
+                                        @class(['ng-press min-h-11 flex-1 rounded-[5px] px-3 text-[14px] font-bold tabular-nums whitespace-nowrap', 'bg-ink text-ink-inverse' => $tab[$f] === $value, 'hover:bg-surface-sunken' => $tab[$f] !== $value])>{{ is_array($o) ? $o['label'] : trans_choice('sales::sales.receipt_settings.tab_days', $value, ['count' => $value]) }}</button>
+                            @endforeach
+                        </div>
+                        @if ($errorField === 'tab_'.$f)
+                            <p role="alert" class="flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>
+                        @endif
+                    </div>
+                @endforeach
+                <p class="text-[13px] text-ink-muted">{{ $t('tab_rules_note') }}</p>
+            @endif
+        </section>
         </div>
 
         <aside aria-label="{{ $t('preview') }}" class="grid grid-cols-1 gap-3 lg:sticky lg:top-20">

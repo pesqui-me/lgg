@@ -45,7 +45,8 @@
                                         <span class="rounded-full bg-success-soft px-2 py-0.5 text-[12px] font-bold text-success">{{ __('sales::sales.desk.new_client_tag') }}</span>
                                     @endif
                                 </p>
-                                <p class="mt-0.5 text-[14px] text-ink-muted"><span class="font-mono">{{ $client->code }}</span>@if ($status) · <span class="{{ $statusTones[$status->tone] ?? 'text-ink-muted' }}">{{ $status->label }}</span>@endif</p>
+                                <p class="mt-0.5 text-[14px] text-ink-muted"><span class="font-mono">{{ $client->code }}</span>@if ($status) · <span class="{{ $statusTones[$status->tone] ?? 'text-ink-muted' }}">{{ $status->label }}</span>@endif
+                                    @if ($tabDue?->isPositive() && $tabLimit !== null && ! $soldTab) · <a href="{{ $tabUrl }}" wire:navigate class="font-semibold text-ink hover:underline">{{ __('sales::sales.tab.card_line', ['due' => $tabDue->format($locale), 'limit' => $tabLimit->format($locale)]) }}</a>@endif</p>
                                 @if ($standing?->coveredUntil && $standing->lastOffer)
                                     <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.start.covered', ['offer' => $standing->lastOffer, 'date' => \App\Modules\Catalog\Presenters\OfferTerms::day($standing->coveredUntil, $locale)]) }}</p>
                                 @endif
@@ -111,7 +112,52 @@
                     {{-- Vente encaissée : la monnaie à rendre, puis le reçu (imprimer, WhatsApp, e-mail) et la vente suivante. --}}
                     <section aria-labelledby="sold-title" class="grid grid-cols-1 justify-items-start gap-4 rounded-md border border-line bg-surface p-5 sm:p-7"
                              x-data="{ printed: {{ $receipt?->isCopy() ? 'true' : 'false' }}, print(url) { let f = document.getElementById('ng-print-frame'); if (! f) { f = document.createElement('iframe'); f.id = 'ng-print-frame'; f.title = 'print'; f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0'; document.body.appendChild(f); } f.src = url; this.printed = true; } }">
-                      @if ($cancelled)
+                      @if ($soldTab && ! $cancelled)
+                        {{-- Sur l'ardoise : rien à encaisser, le client paiera plus tard. --}}
+                        <span class="flex size-16 items-center justify-center rounded-full bg-brand-soft text-brand-ink"><x-ui.icon name="notebook-pen" :size="30" :stroke="2" /></span>
+                        <h2 id="sold-title" class="text-[30px] font-extrabold leading-none ng-condensed">{{ __('sales::sales.tab.desk_done_title', ['name' => $client?->name ?? '']) }}</h2>
+                        @if ($tabDue !== null && $tabLimit !== null)
+                            <p class="w-full rounded-sm bg-surface-sunken px-4 py-3.5 text-[18px] font-extrabold">{{ __('sales::sales.tab.desk_done_due', ['due' => $tabDue->format($locale), 'limit' => $tabLimit->format($locale)]) }}</p>
+                        @endif
+                        <p class="text-[16px] leading-snug">{{ __('sales::sales.tab.desk_done_text', ['reference' => $saleRef]) }}</p>
+                        <div class="flex flex-wrap gap-2.5">
+                            @if ($tabUrl)
+                                <a href="{{ $tabUrl }}" wire:navigate class="ng-press inline-flex h-12 items-center gap-2 rounded-sm bg-ink px-4.5 text-[15px] font-extrabold text-ink-inverse"><x-ui.icon name="notebook-pen" :size="18" />{{ __('sales::sales.tab.see_tab') }}</a>
+                            @endif
+                            <button type="button" wire:click="newSale" class="ng-press inline-flex h-12 items-center rounded-sm border border-line-control bg-surface px-4.5 text-[15px] font-bold hover:border-ink">{{ __('sales::sales.desk.new_sale') }}</button>
+                        </div>
+                        @if ($canCancel && ! $cancelling)
+                            <p class="text-[13px] text-ink-muted">
+                                {{ __('sales::sales.cancel.desk_hint', ['time' => $cancelUntil]) }}
+                                <button type="button" wire:click="openCancel" class="font-bold text-danger underline-offset-2 hover:underline">{{ __('sales::sales.cancel.button') }}</button>
+                            </p>
+                        @elseif ($canCancel)
+                            <div role="group" aria-labelledby="desk-cancel-title" class="grid w-full gap-3 rounded-sm border-2 border-danger/40 bg-danger-soft/40 p-4">
+                                <p id="desk-cancel-title" class="text-[16px] font-extrabold">{{ __('sales::sales.cancel.title') }}</p>
+                                <p class="text-[14px] leading-snug">{{ __('sales::sales.tab.desk_cancel_explain') }}</p>
+                                <fieldset>
+                                    <legend class="mb-1.5 text-[13px] font-bold">{{ __('sales::sales.refund.why') }}</legend>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        @foreach ($cancelReasons as $why)
+                                            <button type="button" wire:click="pickCancelWhy('{{ $why->value }}')" aria-pressed="{{ $cancelWhy === $why->value ? 'true' : 'false' }}"
+                                                    @class(['ng-press inline-flex min-h-10 items-center rounded-sm border px-3 py-1.5 text-sm font-bold', 'border-ink bg-ink text-ink-inverse' => $cancelWhy === $why->value, 'border-line-control bg-surface hover:border-ink' => $cancelWhy !== $why->value])>{{ $why->label() }}</button>
+                                        @endforeach
+                                    </div>
+                                </fieldset>
+                                @if ($cancelWhy === 'other')
+                                    <x-ui.input name="cancelOther" wire:model="cancelOther" :label="__('sales::sales.refund.other_label')" />
+                                @endif
+                                @if ($cancelError !== '')
+                                    <p role="alert" class="text-[13px] font-bold text-danger">{{ $cancelError }}</p>
+                                @endif
+                                <div class="flex flex-wrap gap-2">
+                                    <x-ui.button variant="danger" wire:click="cancelSale" wire:loading.attr="disabled" wire:target="cancelSale" :disabled="$cancelWhy === ''">{{ __('sales::sales.cancel.confirm') }}</x-ui.button>
+                                    <x-ui.button variant="ghost" wire:click="$set('cancelling', false)">{{ __('sales::sales.cancel.keep') }}</x-ui.button>
+                                </div>
+                            </div>
+                        @endif
+                        <a href="{{ route('sales.show', $sale->public_id) }}" wire:navigate class="text-[14px] font-bold text-brand-ink hover:underline">{{ __('sales::sales.desk.see_sale_ref', ['reference' => $saleRef]) }}</a>
+                      @elseif ($cancelled)
                         {{-- Annulée par le vendeur : ce qu'il rend au client, puis la vente suivante. --}}
                         <span class="flex size-16 items-center justify-center rounded-full bg-danger-soft text-danger"><x-ui.icon name="x" :size="32" :stroke="2" /></span>
                         <h2 id="sold-title" class="text-[30px] font-extrabold leading-none ng-condensed">{{ __('sales::sales.cancel.done_title') }}</h2>
@@ -482,10 +528,11 @@
             <aside id="ticket" x-ref="ticket" x-intersect:enter="ticketSeen = true" x-intersect:leave="ticketSeen = false" aria-label="{{ __('sales::sales.desk.ticket') }}" class="grid scroll-mt-20 grid-cols-1 overflow-hidden rounded-md border border-line bg-surface lg:sticky lg:top-20">
                 @if ($sale)
                     {{-- Le reçu tel qu'il s'imprime (aperçu), avec son QR code. --}}
-                    <p class="px-4 pt-3.5 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ __('sales::sales.desk.receipt_preview') }}</p>
+                    @php $paper = $tabPaper ?? $receipt; @endphp
+                    <p class="px-4 pt-3.5 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ $tabPaper ? __('sales::sales.tab.desk_paper') : __('sales::sales.desk.receipt_preview') }}</p>
                     <div class="flex justify-center overflow-hidden bg-surface-sunken px-3 py-5">
-                        <div @class(['shadow-[0_18px_30px_-22px_rgb(29_29_27/0.55)]', 'origin-top scale-[0.45] -mb-[60%] w-[190mm]' => ! $receipt->layout->format->isThermal()])>
-                            @include('sales::partials.receipt-paper', ['r' => $receipt])
+                        <div @class(['shadow-[0_18px_30px_-22px_rgb(29_29_27/0.55)]', 'origin-top scale-[0.45] -mb-[60%] w-[190mm]' => ! $paper->layout->format->isThermal()])>
+                            @include('sales::partials.receipt-paper', ['r' => $paper])
                         </div>
                     </div>
                 @else
@@ -818,6 +865,16 @@
                             <button type="submit" class="ng-press flex h-13 w-full items-center justify-center gap-2 rounded-sm bg-brand text-[17px] font-extrabold text-on-brand hover:bg-brand-strong disabled:opacity-50" wire:loading.attr="disabled" wire:target="save">
                                 {{ $gift ? __('sales::sales.desk.gift_save') : __('sales::sales.desk.collect', ['total' => $totals['total']->format($locale)]) }}
                             </button>
+                            @if ($tabOn && $client && ! $gift && ! $hasOffer && $basketRows !== [])
+                                {{-- Produits seuls d'un client connu : il les prend maintenant et paiera plus tard. --}}
+                                <button type="button" wire:click="putOnTab" wire:loading.attr="disabled" wire:target="putOnTab" class="ng-press -mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-line-control bg-surface text-[14px] font-bold hover:border-ink disabled:opacity-50">
+                                    <x-ui.icon name="notebook-pen" :size="16" />{{ __('sales::sales.tab.desk_button') }}
+                                </button>
+                                @if ($tabLimit !== null)
+                                    @php $tabLeft = max(0, $tabLimit->amountMinor - ($tabDue?->amountMinor ?? 0)); @endphp
+                                    <p @class(['-mt-1.5 text-[13px]', 'font-semibold text-warning' => $totals['total']->amountMinor > $tabLeft, 'text-ink-muted' => $totals['total']->amountMinor <= $tabLeft])>{{ __('sales::sales.tab.desk_left', ['left' => \App\Support\Money\Money::of($tabLeft, $tabLimit->currency->code)->format($locale), 'limit' => $tabLimit->format($locale)]) }}</p>
+                                @endif
+                            @endif
                             <details class="text-[13px]">
                                 <summary class="cursor-pointer font-semibold text-ink-muted hover:text-ink">{{ __('sales::sales.desk.note') }}</summary>
                                 <textarea id="f-note" wire:model="note" rows="2" class="mt-2 w-full rounded-sm border border-line-control bg-surface px-3 py-2 text-[14px]"></textarea>

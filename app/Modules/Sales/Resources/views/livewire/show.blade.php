@@ -26,7 +26,7 @@
             <x-ui.badge :tone="$status->tone()">{{ $status->label() }}</x-ui.badge>
         </div>
         <p class="mt-1 text-ink-muted">
-            {{ ucfirst($at->locale($locale)->isoFormat('dddd D MMMM, LT')) }}@if ($seller !== '') · {{ __('sales::sales.show.sold_by', ['name' => $seller]) }}@endif · {{ $branch?->name }}
+            {{ ucfirst($at->locale($locale)->isoFormat('dddd D MMMM, LT')) }}@if ($seller !== '') · {{ $sale->tab_id !== null ? __('sales::sales.tab.show_by', ['name' => $seller]) : __('sales::sales.show.sold_by', ['name' => $seller]) }}@endif · {{ $branch?->name }}
         </p>
     </header>
 
@@ -162,6 +162,13 @@
                         <x-ui.input name="reference" wire:model="reference" :label="__('sales::sales.desk.reference')" />
                         <x-ui.button type="submit" variant="secondary">{{ __('sales::sales.show.collect') }}</x-ui.button>
                     </form>
+                @elseif ($tabUrl)
+                    {{-- Sur l'ardoise : le client règle l'ardoise entière, en une ou plusieurs fois. --}}
+                    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line bg-surface-sunken px-4 py-3 text-[14px] sm:px-5">
+                        <x-ui.icon name="notebook-pen" :size="16" class="shrink-0" />
+                        <span class="min-w-0">{{ $sale->refunded_at === null && $sale->balance()->isPositive() ? __('sales::sales.tab.show_open', ['name' => $client?->name ?? '']) : __('sales::sales.tab.show_settled', ['name' => $client?->name ?? '']) }}</span>
+                        <a href="{{ $tabUrl }}" wire:navigate class="font-bold text-brand-ink hover:underline">{{ __('sales::sales.tab.see_tab') }}</a>
+                    </p>
                 @endif
             </div>
 

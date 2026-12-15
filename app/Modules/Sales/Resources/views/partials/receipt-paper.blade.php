@@ -9,6 +9,7 @@
     $narrow = $format === \App\Modules\Sales\Enums\ReceiptFormat::Thermal58;
     $qr ??= true;
     $l = $r->locale;
+    $title = $r->title ?? __('sales::sales.receipt.title', [], $l);
 @endphp
 <article data-receipt-paper data-format="{{ $format->value }}" lang="{{ str_replace('_', '-', $l) }}"
          @class([
@@ -30,7 +31,7 @@
         </div>
         @unless ($thermal)
             <div class="shrink-0 text-right">
-                <p class="text-[22px] font-extrabold uppercase tracking-wide">{{ __('sales::sales.receipt.title', [], $l) }}</p>
+                <p class="text-[22px] font-extrabold uppercase tracking-wide">{{ $title }}</p>
                 <p class="font-mono text-[15px] font-bold">{{ $r->reference }}</p>
                 <p data-copy @if (! $r->isCopy()) hidden @endif class="font-mono text-[13px] font-extrabold">*** {{ __('sales::sales.receipt.copy', [], $l) }} ***</p>
             </div>
@@ -38,7 +39,7 @@
     </header>
 
     @if ($thermal)
-        <p class="mt-2.5 text-center font-extrabold uppercase">{{ __('sales::sales.receipt.title', [], $l) }} {{ $r->reference }}</p>
+        <p class="mt-2.5 text-center font-extrabold uppercase">{{ $title }} {{ $r->reference }}</p>
         <p data-copy @if (! $r->isCopy()) hidden @endif class="text-center font-extrabold">*** {{ __('sales::sales.receipt.copy', [], $l) }} ***</p>
         <p class="text-center">{{ $r->when }}@if ($r->cashier !== '') · {{ $r->cashier }}@endif</p>
         <p class="mt-2">{{ $r->client }}</p>
@@ -72,7 +73,7 @@
 
     <p @class(['my-2 border-t border-dashed border-[#8b877e]' => $thermal, 'mt-3 border-t border-[#1d1d1b]' => ! $thermal])></p>
     <p @class(['flex justify-between gap-2 font-extrabold', 'text-[15px]' => $thermal && ! $narrow, 'text-[13px]' => $narrow, 'pt-1 text-[18px]' => ! $thermal])>
-        <span class="uppercase">{{ __('sales::sales.receipt.total', [], $l) }}</span><span class="whitespace-nowrap tabular-nums">{{ $r->total }}</span>
+        <span class="uppercase">{{ $r->totalLabel ?? __('sales::sales.receipt.total', [], $l) }}</span><span class="whitespace-nowrap tabular-nums">{{ $r->total }}</span>
     </p>
     <div @class(['grid gap-0.5', 'mt-2 gap-1 text-[14px]' => ! $thermal])>
         @foreach ($r->payments as $p)
@@ -84,6 +85,9 @@
     </div>
     @if ($r->refunded)
         <p @class(['mt-2 text-center font-extrabold uppercase', 'border border-[#1d1d1b] py-1' => $thermal, 'rounded-sm border-2 border-[#b42318] py-2 text-[#b42318]' => ! $thermal])>{{ __($r->cancelled ? 'sales::sales.receipt.cancelled_stamp' : 'sales::sales.receipt.refunded_stamp', [], $l) }}</p>
+    @endif
+    @if ($r->stamp !== null)
+        <p @class(['mt-2 text-center font-extrabold uppercase', 'border border-[#1d1d1b] py-1' => $thermal, 'rounded-sm border-2 border-[#1f7a4d] py-2 text-[#1f7a4d]' => ! $thermal])>{{ $r->stamp }}</p>
     @endif
     @if ($r->words)
         <p @class(['mt-2', 'text-[11px]' => $thermal, 'mt-4 text-[13px] italic' => ! $thermal])>{{ $r->words }}</p>
@@ -97,7 +101,7 @@
             <div @class(['flex flex-col items-center gap-1', 'order-2 shrink-0' => ! $thermal])>
                 <div wire:ignore data-ng-qr="{{ $r->link }}" x-data x-init="window.ngQrInto && ngQrInto($el, $el.dataset.ngQr)"
                      @class(['bg-white', 'size-[26mm]' => $thermal && ! $narrow, 'size-[22mm]' => $narrow, 'size-[28mm]' => ! $thermal])></div>
-                <p @class(['text-[11px]' => $thermal, 'text-[12px] text-[#5d5a53]' => ! $thermal])>{{ __('sales::sales.receipt.scan', [], $l) }}</p>
+                <p @class(['text-[11px]' => $thermal, 'text-[12px] text-[#5d5a53]' => ! $thermal])>{{ $r->scan ?? __('sales::sales.receipt.scan', [], $l) }}</p>
             </div>
         @endif
         <p @class(['font-semibold', 'mt-1 text-[11px]' => $thermal, 'text-[15px]' => ! $thermal])>{{ $r->layout->footer }}</p>
