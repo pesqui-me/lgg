@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Sur MariaDB 10.6 (explicit_defaults_for_timestamp désactivé), la première colonne timestamp
+ * d'une table, sans défaut explicite, reçoit ON UPDATE CURRENT_TIMESTAMP : la date d'un encaissement
+ * changerait si la ligne était modifiée. Un défaut explicite retire cette mise à jour automatique.
+ * SQLite n'est pas concerné.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
+        Schema::table('sale_payments', function (Blueprint $table): void {
+            $table->timestamp('created_at')->useCurrent()->change();
+        });
+    }
+
+    public function down(): void
+    {
+        // Rien à rétablir : l'ancienne mise à jour automatique était un défaut.
+    }
+};
