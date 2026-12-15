@@ -56,6 +56,17 @@ interface Offers
     public function quote(string $publicId, int $branchId, ?int $personId, ?string $locale = null, ?string $promoCode = null): ?PriceQuote;
 
     /**
+     * Ce qu'un client connu (lien de sa carte) peut reprendre en ligne pour renouveler son abonnement :
+     * les durées de la même offre que celle de ce code (figé sur son droit), en vente dans la
+     * succursale, chacune à son prix en ligne (promotion du site ou tarif réservé auquel il a droit ;
+     * jamais une promotion « nouveaux clients »). Vide si ce n'est pas un abonnement ou s'il n'est
+     * plus vendu ici.
+     *
+     * @return list<PriceQuote>
+     */
+    public function renewals(string $durationCode, int $branchId, int $personId, ?string $locale = null): array;
+
+    /**
      * Les durées en vente sur le site, au prix en ligne : prix public ou promotion en cours pour
      * tout le monde (un code promo donné en ouvre une de plus). Une promotion « nouveaux clients »
      * s'y affiche (vérifiée à la commande puis à l'accueil), sauf pour un contact déjà client

@@ -14,7 +14,7 @@
 @endif
 </x-mail::panel>
 
-{{ __('site::site.order.next', ['club' => $branch?->name ?? '']) }}
+{{ $next }}
 
 <x-mail::button :url="$url">
 {{ __('site::site.receipt.button') }}

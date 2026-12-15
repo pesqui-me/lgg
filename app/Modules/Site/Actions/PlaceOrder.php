@@ -173,7 +173,8 @@ final readonly class PlaceOrder
         }
     }
 
-    private function uniqueCode(): string
+    /** Un code de commande court, lisible au téléphone, jamais deux fois le même. */
+    public function uniqueCode(): string
     {
         do {
             $code = '';

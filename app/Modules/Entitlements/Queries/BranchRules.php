@@ -9,7 +9,7 @@ use App\Modules\Organization\Contracts\Settings;
 
 /**
  * Les règles des abonnements d'une succursale, fixées par la direction (Réglages › Abonnements) :
- * pauses (dont les demandes depuis le téléphone) et préventes.
+ * pauses (dont les demandes depuis le téléphone), renouvellement en ligne et préventes.
  */
 final readonly class BranchRules
 {
@@ -25,6 +25,9 @@ final readonly class BranchRules
 
     /** Le client demande sa pause depuis son téléphone (« Mon abonnement »). */
     public const string PHONE_REQUESTS = 'entitlements.pause_phone_requests';
+
+    /** Le client renouvelle son abonnement en ligne depuis son téléphone, à la suite. */
+    public const string RENEW_ONLINE = 'entitlements.renew_online';
 
     /** Une prévente commence au plus tard dans tant de jours (sauf « à la suite »). */
     public const string PRESALE = 'entitlements.presale_max_days';
@@ -47,6 +50,11 @@ final readonly class BranchRules
             max($max, (int) $this->settings->get(self::MEDICAL_MAX, $branchId)),
             (bool) $this->settings->get(self::PHONE_REQUESTS, $branchId),
         );
+    }
+
+    public function renewOnline(int $branchId): bool
+    {
+        return (bool) $this->settings->get(self::RENEW_ONLINE, $branchId);
     }
 
     public function presaleDays(int $branchId): int

@@ -115,6 +115,8 @@ return [
         'fee_offered' => ':label (au lieu de :price)',
         'reserved' => 'Réservation confirmée',
         'free' => 'Offert',
+        'next_renewal' => 'Votre :offer commence le :date, à la suite de ce qui est déjà payé. Rien à faire à l\'accueil.',
+        'next_renewal_today' => 'Votre :offer commence aujourd\'hui. Rien à faire à l\'accueil.',
     ],
     'receipt' => [
         'subject' => ':brand — votre reçu :code',
@@ -179,6 +181,8 @@ return [
             'use_chain' => 'Commencer à la suite, le :date',
             'chained' => 'À la suite de :offer : commence le :date, aucun jour perdu.',
         ],
+        'renewal' => 'Renouvelé depuis son téléphone',
+        'starts' => 'commence le :date',
     ],
     'images' => [
         'title' => 'Images du site',

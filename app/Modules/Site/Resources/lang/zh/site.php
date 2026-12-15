@@ -115,6 +115,8 @@ return [
         'fee_offered' => ':label（原价 :price）',
         'reserved' => '预约已确认',
         'free' => '免费',
+        'next_renewal' => '您的 :offer 将于 :date 开始，紧接已付款的会籍。前台无需操作。',
+        'next_renewal_today' => '您的 :offer 今天开始。前台无需操作。',
     ],
     'receipt' => [
         'subject' => ':brand — 您的收据 :code',
@@ -179,6 +181,8 @@ return [
             'use_chain' => '改为续接，:date 开始',
             'chained' => '续接 :offer：:date 开始，不损失天数。',
         ],
+        'renewal' => '客户在手机上续费',
+        'starts' => ':date 开始',
     ],
     'images' => [
         'title' => '网站图片',

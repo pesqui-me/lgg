@@ -115,6 +115,8 @@ return [
         'fee_offered' => ':label (instead of :price)',
         'reserved' => 'Booking confirmed',
         'free' => 'Free',
+        'next_renewal' => 'Your :offer starts on :date, right after what is already paid. Nothing to do at the front desk.',
+        'next_renewal_today' => 'Your :offer starts today. Nothing to do at the front desk.',
     ],
     'receipt' => [
         'subject' => ':brand — your receipt :code',
@@ -179,6 +181,8 @@ return [
             'use_chain' => 'Start right after, on :date',
             'chained' => 'Right after :offer: starts on :date, no days lost.',
         ],
+        'renewal' => 'Renewed from their phone',
+        'starts' => 'starts on :date',
     ],
     'images' => [
         'title' => 'Site images',

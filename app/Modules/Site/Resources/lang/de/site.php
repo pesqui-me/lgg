@@ -115,6 +115,8 @@ return [
         'fee_offered' => ':label (statt :price)',
         'reserved' => 'Reservierung bestätigt',
         'free' => 'Kostenlos',
+        'next_renewal' => 'Ihr :offer beginnt am :date, direkt nach dem bereits Bezahlten. Am Empfang ist nichts zu tun.',
+        'next_renewal_today' => 'Ihr :offer beginnt heute. Am Empfang ist nichts zu tun.',
     ],
     'receipt' => [
         'subject' => ':brand — Ihre Quittung :code',
@@ -179,6 +181,8 @@ return [
             'use_chain' => 'Im Anschluss beginnen, am :date',
             'chained' => 'Im Anschluss an :offer: beginnt am :date, kein Tag verloren.',
         ],
+        'renewal' => 'Am Handy verlängert',
+        'starts' => 'beginnt am :date',
     ],
     'images' => [
         'title' => 'Bilder der Website',

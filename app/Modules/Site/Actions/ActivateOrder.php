@@ -7,9 +7,11 @@ namespace App\Modules\Site\Actions;
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientInput;
+use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementSource;
+use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Site\Exceptions\OrderRefused;
 use App\Modules\Site\Models\SiteOrder;
 use App\Support\Money\Money;
@@ -34,6 +36,8 @@ final readonly class ActivateOrder
      * @param  bool  $grantAnyway  l'accueil accorde quand même une promotion « nouveaux clients » à un ancien client
      *
      * @throws OrderRefused
+     * @throws EntitlementRefused
+     * @throws ClientRefused
      */
     public function handle(SiteOrder $order, ?string $clientRef, CarbonImmutable $startsOn, ?int $by = null, bool $grantAnyway = false): SiteOrder
     {
@@ -65,6 +69,7 @@ final readonly class ActivateOrder
             $order->fill([
                 'person_id' => $client->id,
                 'entitlement_id' => $entitlementId,
+                'starts_on' => $startsOn->toDateString(),
                 'handled_at' => $order->handled_at ?? CarbonImmutable::now(),
                 'handled_by' => $order->handled_by ?? $by,
             ])->save();

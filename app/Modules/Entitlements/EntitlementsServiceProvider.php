@@ -131,6 +131,8 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $registry->declare(new SettingDefinition(BranchRules::MEDICAL, SettingType::Boolean, true, SettingScope::Branch));
         $registry->declare(new SettingDefinition(BranchRules::MEDICAL_MAX, SettingType::Integer, 90, SettingScope::Branch, 1, BranchRules::LIMIT));
         $registry->declare(new SettingDefinition(BranchRules::PHONE_REQUESTS, SettingType::Boolean, true, SettingScope::Branch));
+        // Renouvellement en ligne depuis le téléphone : il faut aussi le paiement en ligne.
+        $registry->declare(new SettingDefinition(BranchRules::RENEW_ONLINE, SettingType::Boolean, true, SettingScope::Branch));
         // Préventes : un début choisi jusqu'à tant de jours ; au-delà, seul « à la suite » est possible.
         $registry->declare(new SettingDefinition(BranchRules::PRESALE, SettingType::Integer, 30, SettingScope::Branch, 1, BranchRules::LIMIT));
 

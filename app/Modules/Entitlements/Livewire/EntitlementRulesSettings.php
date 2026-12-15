@@ -13,13 +13,15 @@ use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Data\BranchCard;
 use App\Support\Branches\BranchContext;
 use App\Support\I18n\Translate;
+use App\Support\Offers\OnlineRenewals;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Réglages › Abonnements (direction) : les règles de pause et de prévente de chaque succursale.
+ * Réglages › Abonnements (direction) : les règles de pause, de renouvellement en ligne et de
+ * prévente de chaque succursale.
  * Chaque changement s'enregistre aussitôt ; l'accueil et le gérant les appliquent sans avoir à
  * les connaître (le tiroir « Mettre en pause » les montre déjà).
  */
@@ -69,9 +71,14 @@ final class EntitlementRulesSettings extends Component
     public function flip(string $field, BranchRules $rules, UpdateEntitlementRules $update, Branches $branches, BranchContext $context): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
-        abort_unless(in_array($field, ['onePerMonth', 'medical', 'phoneRequests'], true), 404);
+        abort_unless(in_array($field, ['onePerMonth', 'medical', 'phoneRequests', 'renewOnline'], true), 404);
         $branch = $this->branch((int) $this->branchId, $branches, $context);
         $now = $rules->pause($branch->id);
+        if ($field === 'renewOnline') {
+            $this->save($branch, $now, $rules->presaleDays($branch->id), $update, ! $rules->renewOnline($branch->id));
+
+            return;
+        }
         $next = match ($field) {
             'onePerMonth' => $now->switched(! $now->onePerMonth, $now->medical),
             'medical' => $now->switched($now->onePerMonth, ! $now->medical),
@@ -113,6 +120,9 @@ final class EntitlementRulesSettings extends Component
             'branch' => $branch,
             'pause' => $pause,
             'presale' => $branch instanceof BranchCard ? $rules->presaleDays($branch->id) : null,
+            'renewOnline' => $branch instanceof BranchCard && $rules->renewOnline($branch->id),
+            // Sans paiement en ligne actif, le bouton « Renouveler » ne s'affiche pas : on le dit.
+            'paymentsOn' => $branch instanceof BranchCard && app()->bound(OnlineRenewals::class) && app(OnlineRenewals::class)->available($branch->id),
             'others' => $branch instanceof BranchCard ? $this->others($branch, $branches) : [],
             'limit' => BranchRules::LIMIT,
         ])->title(Translate::text('entitlements::entitlements.rules.title'));
@@ -139,11 +149,11 @@ final class EntitlementRulesSettings extends Component
         $this->save($branch, $pause, $presale, $update);
     }
 
-    private function save(BranchCard $branch, PauseRules $pause, int $presale, UpdateEntitlementRules $update): void
+    private function save(BranchCard $branch, PauseRules $pause, int $presale, UpdateEntitlementRules $update, ?bool $renewOnline = null): void
     {
         $this->reset('notice', 'error');
         try {
-            $update->handle($branch->id, $pause, $presale, $this->actorId());
+            $update->handle($branch->id, $pause, $presale, $this->actorId(), $renewOnline);
         } catch (EntitlementRefused $e) {
             $this->error = $e->getMessage();
 

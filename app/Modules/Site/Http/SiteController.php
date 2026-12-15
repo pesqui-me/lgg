@@ -51,10 +51,13 @@ final class SiteController
 
     public function order(SiteOrder $order, Branches $branches, Payments $payments): View
     {
+        $club = collect($branches->directory())->firstWhere('id', $order->branch_id);
+
         return view('site::pages.order', [
             'order' => $order,
             'payUrl' => ! $order->isPaid() && $order->payment_public_id !== null ? $payments->checkoutUrl($order->payment_public_id) : null,
-            'club' => collect($branches->directory())->firstWhere('id', $order->branch_id),
+            'club' => $club,
+            'next' => $order->nextStep($club->name ?? '', app()->getLocale(), $branches->timezone($order->branch_id)),
             'locale' => app()->getLocale(),
         ]);
     }

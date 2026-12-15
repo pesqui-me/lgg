@@ -1,6 +1,7 @@
 {{--
     « Mon abonnement » sur le téléphone du client (page de sa carte, sans compte) : abonnement en
-    cours, jours restants, déjà payé ensuite, carnets, demande de pause (feuille du bas).
+    cours, jours restants, déjà payé ensuite, carnets, renouvellement en ligne et demande de pause
+    (feuilles du bas).
 --}}
 @php
     // Une date abrégée en fin de phrase (« 31 déc. ») garde un seul point.
@@ -13,6 +14,44 @@
     $pending = $request?->isPending() === true;
 @endphp
 <div class="grid gap-4">
+    {{-- Retour de la page de paiement d'un renouvellement. --}}
+    @if ($returned !== null)
+        @if ($returned->paid)
+            @php
+                $startsDay = $returned->startsOn !== null ? \Carbon\CarbonImmutable::parse($returned->startsOn) : null;
+                $startsToday = $startsDay !== null && $membership !== null && $startsDay->isSameDay($membership['today']);
+            @endphp
+            <div role="status" class="flex items-start gap-2.5 rounded-[12px] bg-success-soft px-3.5 py-3 text-success">
+                <x-ui.icon name="check" :size="20" :stroke="2.25" class="mt-0.5 shrink-0" />
+                <div class="grid min-w-0 flex-1 gap-0.5 text-[15px] leading-snug">
+                    <p class="font-extrabold">{{ $m('renew_paid') }}</p>
+                    <p class="font-semibold">{{ match (true) {
+                        $startsDay === null => $m('renew_paid_desk'),
+                        $startsToday => $m('renew_paid_today', ['offer' => $returned->offerName]),
+                        default => $m('renew_paid_from', ['offer' => $returned->offerName, 'date' => $d($startsDay)]),
+                    } }}</p>
+                    @if ($returned->email !== '')
+                        <p class="text-[13px] break-all">{{ $m('renew_mailed', ['email' => $returned->email]) }}</p>
+                    @endif
+                </div>
+                <button type="button" wire:click="dismissRenewal" x-on:click="history.replaceState(null, '', location.pathname)"
+                        class="ng-press -me-1 -mt-1 grid size-9 shrink-0 place-items-center rounded-sm" aria-label="{{ $m('close') }}"><x-ui.icon name="x" :size="18" /></button>
+            </div>
+        @else
+            {{-- La confirmation du fournisseur peut arriver quelques secondes après le retour. --}}
+            <div role="status" wire:poll.5s class="flex items-start gap-2.5 rounded-[12px] bg-warning-soft px-3.5 py-3 text-warning">
+                <x-ui.icon name="clock" :size="20" class="mt-0.5 shrink-0" />
+                <div class="grid min-w-0 flex-1 gap-1 text-[15px] leading-snug">
+                    <p class="font-extrabold">{{ $m('renew_waiting') }}</p>
+                    <p class="text-[14px] text-ink">{{ $m('renew_waiting_hint') }}</p>
+                    @if ($returned->payUrl !== null)
+                        <p><a href="{{ $returned->payUrl }}" class="text-[14px] font-bold text-ink underline underline-offset-2">{{ $m('renew_resume', ['amount' => $returned->amount->format($locale)]) }}</a></p>
+                    @endif
+                </div>
+            </div>
+        @endif
+    @endif
+
     @if ($membership !== null)
         @php
             $right = $membership['right'];
@@ -74,9 +113,9 @@
             @endforeach
 
             @if ($state === 'ended')
-                <p class="text-[14px] text-ink-muted">{{ $m('ended_hint') }}</p>
+                <p class="text-[14px] text-ink-muted">{{ $renew !== null ? $m('ended_hint_renew') : $m('ended_hint') }}</p>
             @elseif ($state === 'active' && $membership['next'] === [] && $membership['left'] !== null && $membership['left'] <= 7)
-                <p class="flex items-start gap-2 text-[14px]"><x-ui.icon name="calendar-clock" :size="18" class="mt-0.5 shrink-0 text-brand-ink" /><span>{{ $m('ending_hint') }}</span></p>
+                <p class="flex items-start gap-2 text-[14px]"><x-ui.icon name="calendar-clock" :size="18" class="mt-0.5 shrink-0 text-brand-ink" /><span>{{ $renew !== null ? $m('ending_hint_renew') : $m('ending_hint') }}</span></p>
             @endif
 
             @if ($request !== null)
@@ -106,6 +145,12 @@
                         <span><b>{{ $m('refused') }}</b> {{ $m('refused_why', ['why' => $request->refusal ?? '']) }}</span>
                     </p>
                 @endif
+            @endif
+
+            @if ($renew !== null)
+                <button type="button" wire:click="openRenewal" class="ng-press flex min-h-[54px] items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-[17px] font-extrabold text-on-brand">
+                    <x-ui.icon name="repeat" :size="20" />{{ $renew['today']->isSameDay($renew['startsOn']) ? $m('renew_now') : $m('renew') }}
+                </button>
             @endif
 
             @if ($askable)
@@ -155,6 +200,71 @@
             <p class="text-[16px] font-bold">{{ $m('none') }}</p>
             <p class="text-[14px] text-ink-muted">{{ $m('none_hint') }}</p>
         </section>
+    @endif
+
+    {{-- Feuille « Renouveler » : durée, dates, paiement en ligne. --}}
+    @if ($renewSheet !== null)
+        @php
+            $picked = $renewSheet['picked'];
+        @endphp
+        <div class="fixed inset-0 z-50 flex flex-col justify-end bg-scrim" wire:key="renew-sheet" x-data x-on:keydown.escape.window="$wire.close()">
+            <button type="button" class="flex-1 cursor-default" tabindex="-1" aria-hidden="true" wire:click="close"></button>
+            <section role="dialog" aria-modal="true" aria-labelledby="renew-title" x-trap.noscroll="true"
+                     class="mx-auto grid max-h-[92dvh] w-full max-w-md gap-4 overflow-y-auto rounded-t-[18px] bg-surface px-[18px] pt-2.5 pb-[max(18px,env(safe-area-inset-bottom))] shadow-sheet">
+                <span aria-hidden="true" class="mx-auto h-1 w-10 rounded-full bg-[#d6d2c9]"></span>
+                <div class="flex items-start gap-2">
+                    <div class="min-w-0 flex-1">
+                        <h2 id="renew-title" class="text-[22px] font-extrabold ng-condensed">{{ $m('renew_title') }}</h2>
+                        <p class="text-[14px] text-ink-muted break-words">{{ $picked->offer->offerName !== '' ? $picked->offer->offerName : $picked->offer->name }}</p>
+                    </div>
+                    <button type="button" wire:click="close" class="ng-press grid size-11 place-items-center rounded-sm" aria-label="{{ $m('close') }}"><x-ui.icon name="x" :size="20" /></button>
+                </div>
+
+                <div role="radiogroup" aria-labelledby="renew-title" class="grid gap-2">
+                    @foreach ($renewSheet['rows'] as $row)
+                        @php
+                            $q = $row['quote'];
+                            $on = $q->offer->publicId === $picked->offer->publicId;
+                        @endphp
+                        <button type="button" role="radio" aria-checked="{{ $on ? 'true' : 'false' }}" wire:click="$set('pick', '{{ $q->offer->publicId }}')" wire:key="renew-{{ $q->offer->publicId }}"
+                                @class(['ng-press flex min-h-[62px] items-center gap-3 rounded-[12px] border-2 px-3.5 py-2 text-start', 'border-ink bg-brand-soft' => $on, 'border-line-control bg-surface' => ! $on])>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-[16px] font-extrabold">{{ $q->offer->durationLabel !== '' ? $q->offer->durationLabel : $q->offer->name }}</span>
+                                @if ($row['perMonth'] !== null)
+                                    <span class="block text-[13px] text-ink-muted">{{ $m('renew_per_month', ['amount' => $row['perMonth']->format($locale)]) }}</span>
+                                @endif
+                                @if ($q->isReduced())
+                                    <span class="block text-[13px] font-semibold text-brand-ink">{{ $q->label }}</span>
+                                @endif
+                            </span>
+                            <span class="shrink-0 text-end">
+                                <span class="block text-[18px] font-extrabold ng-tabular">{{ $q->price->format($locale) }}</span>
+                                @if ($q->isReduced() && $q->offer->price->greaterThan($q->price))
+                                    <span class="block text-[12px] text-ink-muted line-through ng-tabular">{{ $q->offer->price->format($locale) }}</span>
+                                @endif
+                            </span>
+                        </button>
+                    @endforeach
+                </div>
+
+                <p class="flex items-start gap-2 rounded-[10px] bg-success-soft px-3 py-2.5 text-[14px] leading-snug font-semibold text-success">
+                    <x-ui.icon name="calendar" :size="18" class="mt-0.5 shrink-0" />
+                    <span>{{ $renewSheet['today'] ? $m('renew_starts_today') : $m('renew_starts', ['date' => $d($renewSheet['startsOn'])]) }}
+                        @if ($renewSheet['endsOn'] !== null) {{ $m('renew_until', ['date' => $d($renewSheet['endsOn'])]) }} @endif</span>
+                </p>
+
+                @if ($error !== '')
+                    <p role="alert" class="text-[14px] font-semibold text-danger">{{ $error }}</p>
+                @endif
+
+                <button type="button" wire:click="renew" wire:loading.attr="disabled" wire:target="renew"
+                        class="ng-press flex min-h-[56px] items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-[17px] font-extrabold text-on-brand disabled:opacity-60">
+                    <span wire:loading.remove wire:target="renew">{{ $m('renew_pay', ['amount' => $picked->price->format($locale)]) }}</span>
+                    <span wire:loading wire:target="renew">{{ $m('renew_going') }}</span>
+                </button>
+                <p class="text-center text-[12px] leading-snug text-ink-muted">{{ $m('renew_how') }} {{ $email !== '' ? $m('renew_receipt_mail') : $m('renew_receipt_here') }}</p>
+            </section>
+        </div>
     @endif
 
     {{-- Feuille « Demander une pause ». --}}
