@@ -9,6 +9,7 @@ use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Payments\Contracts\Payments;
 use App\Modules\Site\Models\SiteOrder;
+use App\Modules\Site\Queries\OfferCards;
 use App\Modules\Site\Queries\SiteTexts;
 use Illuminate\Contracts\View\View;
 
@@ -17,13 +18,13 @@ use Illuminate\Contracts\View\View;
  */
 final class SiteController
 {
-    public function home(Branches $branches, SiteTexts $texts, Offers $offers): View
+    public function home(Branches $branches, SiteTexts $texts, Offers $offers, OfferCards $cards): View
     {
         $clubs = $branches->directory();
         $locale = app()->getLocale();
 
         // Offres mises en avant : celles du premier club, l'accueil renvoie vers chaque club.
-        $featured = $clubs === [] ? [] : array_slice($offers->publicQuotes($clubs[0]->id, $locale), 0, 3);
+        $featured = $clubs === [] ? [] : array_slice($cards->cards($offers->publicQuotes($clubs[0]->id, $locale)), 0, 3);
 
         return view('site::pages.home', [
             'texts' => $texts,
@@ -34,7 +35,7 @@ final class SiteController
         ]);
     }
 
-    public function club(string $code, Branches $branches, Offers $offers, Payments $payments, Settings $settings): View
+    public function club(string $code, Branches $branches, Offers $offers, Payments $payments, Settings $settings, OfferCards $cards): View
     {
         $club = $branches->findByCode($code);
         abort_if($club === null, 404);
@@ -42,7 +43,7 @@ final class SiteController
 
         return view('site::pages.club', [
             'club' => $club,
-            'offers' => $offers->publicQuotes($club->id, $locale),
+            'offers' => $cards->cards($offers->publicQuotes($club->id, $locale)),
             'canBuy' => $payments->isAvailable((string) $settings->get('organization.currency', $club->id)),
             'locale' => $locale,
         ]);

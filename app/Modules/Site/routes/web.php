@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['web', SetSiteLocale::class])->group(function (): void {
     Route::get('/', [SiteController::class, 'home'])->name('home');
     Route::get('/clubs/{code}', [SiteController::class, 'club'])->name('site.club');
-    Route::livewire('/clubs/{club}/acheter/{offer}', Purchase::class)->name('site.purchase');
+    // Une page par offre ; l'ancienne adresse « acheter » (une durée) y mène toujours.
+    Route::livewire('/clubs/{club}/offres/{offer}', Purchase::class)->name('site.purchase');
+    Route::redirect('/clubs/{club}/acheter/{offer}', '/clubs/{club}/offres/{offer}', 301);
     Route::get('/commande/{order}', [SiteController::class, 'order'])->name('site.order');
 });
 

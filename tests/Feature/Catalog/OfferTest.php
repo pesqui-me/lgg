@@ -142,14 +142,14 @@ it('ne garde ni durée ni séances pour une séance unique', function (): void {
         ->and($duration->sessions)->toBeNull();
 });
 
-it('garde une découverte hors du site, et une pause seulement pour un abonnement', function (): void {
+it('met une découverte sur le site si on le choisit, et une pause seulement pour un abonnement', function (): void {
     $trial = app(CreateOffer::class)->handle(new OfferInput(['fr' => 'Semaine découverte'], OfferKind::Trial, [new DurationInput(1, DurationUnit::Week, prices: [$this->branchA => '0'])], isPublic: true));
     $pass = app(CreateOffer::class)->handle(new OfferInput(['fr' => 'Carnet'], OfferKind::Pass, [new DurationInput(2, DurationUnit::Month, 10, [$this->branchA => '17000'])], allowPause: true));
 
-    expect($trial->is_public)->toBeFalse()
+    expect($trial->is_public)->toBeTrue()
         ->and($trial->code)->toBe('SEMAINE-DECOUVERTE')
         ->and($pass->allow_pause)->toBeFalse()
-        ->and(app(Offers::class)->publicForBranch($this->branchA))->toHaveCount(1)
+        ->and(app(Offers::class)->publicForBranch($this->branchA))->toHaveCount(2)
         ->and(app(Offers::class)->forBranch($this->branchA))->toHaveCount(2);
 });
 

@@ -1,7 +1,7 @@
 <x-mail::message>
 # {{ __('site::site.receipt.title', ['name' => $order->customer_name]) }}
 
-{{ __('site::site.receipt.intro', ['brand' => $brandName]) }}
+{{ $order->amount->isZero() ? __('site::site.receipt.intro_free', ['brand' => $brandName]) : __('site::site.receipt.intro', ['brand' => $brandName]) }}
 
 <x-mail::panel>
 **{{ __('site::site.order.code_label') }}** : {{ $order->code }}<br>

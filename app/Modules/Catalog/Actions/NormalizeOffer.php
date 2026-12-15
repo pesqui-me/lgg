@@ -83,9 +83,9 @@ final readonly class NormalizeOffer
                 'status' => $input->status,
                 'all_branches_access' => $input->allBranchesAccess,
                 'allow_pause' => $kind->canPause() && $input->allowPause,
-                // La découverte se vend au comptoir : le site ne sait pas encore vérifier
-                // qu'elle est réservée aux nouveaux clients.
-                'is_public' => $kind !== OfferKind::Trial && $conventionId === null && $input->isPublic,
+                // Une offre réservée à une convention ne va jamais sur le site. La découverte peut y aller :
+                // la commande en ligne vérifie que la personne est nouvelle (téléphone, e-mail).
+                'is_public' => $conventionId === null && $input->isPublic,
                 'convention_id' => $conventionId,
             ],
             'durations' => $durations,

@@ -147,8 +147,8 @@
                         <label for="f-desk" class="cursor-pointer"><span class="block text-[15px] font-bold">{{ $p('at_desk') }}</span><span class="block text-[13px] text-ink-muted">{{ $p('at_desk_hint') }}</span></label>
                     </div>
                     <div class="flex items-start gap-3.5 p-4">
-                        <button type="button" role="switch" id="f-site" aria-checked="{{ $onSite && ! $newOnly ? 'true' : 'false' }}" wire:click="$toggle('onSite')" @disabled($newOnly) class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>
-                        <label for="f-site" @class(['cursor-pointer', 'opacity-70' => $newOnly])><span class="block text-[15px] font-bold">{{ $p('on_site') }}</span><span class="block text-[13px] text-ink-muted">{{ $newOnly ? $p('on_site_new') : $p('on_site_hint') }}</span></label>
+                        <button type="button" role="switch" id="f-site" aria-checked="{{ $onSite ? 'true' : 'false' }}" wire:click="$toggle('onSite')" class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>
+                        <label for="f-site" class="cursor-pointer"><span class="block text-[15px] font-bold">{{ $p('on_site') }}</span><span class="block text-[13px] text-ink-muted">{{ $newOnly && $onSite ? $p('on_site_new') : $p('on_site_hint') }}</span></label>
                     </div>
                     <div class="flex items-start gap-3.5 p-4">
                         <button type="button" role="switch" id="f-code-on" aria-checked="{{ $codeOn ? 'true' : 'false' }}" wire:click="$toggle('codeOn')" class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>

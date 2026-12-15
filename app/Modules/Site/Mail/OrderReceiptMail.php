@@ -36,7 +36,9 @@ final class OrderReceiptMail extends Mailable
             'order' => $this->order,
             'branch' => $card,
             'brandName' => app(Branding::class)->current()->name,
-            'amount' => $this->order->amount->format($this->order->locale),
+            'amount' => $this->order->amount->isZero()
+                ? Translate::text('site::site.order.free', [], $this->order->locale)
+                : $this->order->amount->format($this->order->locale),
             'url' => route('site.order', $this->order),
         ]);
     }

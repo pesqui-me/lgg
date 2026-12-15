@@ -103,7 +103,7 @@ final readonly class PromotionPreview
         $discountText = $draft !== null ? PromotionTerms::discountOf($draft, $locale) : '';
         $to = $this->validDay($state['to']);
         $from = $this->validDay($state['from']);
-        $channels = array_filter([$state['atDesk'] ? $t('sum_desk') : null, $state['onSite'] && $state['who'] !== PromotionAudience::NewClients->value ? $t('sum_site') : null]);
+        $channels = array_filter([$state['atDesk'] ? $t('sum_desk') : null, $state['onSite'] ? $t('sum_site') : null]);
         $where = array_values(array_intersect_key($names, array_flip($state['branches'])));
 
         return [

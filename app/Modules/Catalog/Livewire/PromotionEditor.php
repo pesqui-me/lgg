@@ -168,7 +168,6 @@ final class PromotionEditor extends Component
         abort_unless(Gate::allows('catalog.manage_offers'), 403);
         $this->reset('error', 'errorField');
         $promotion = $this->promotion();
-        $new = $this->who === PromotionAudience::NewClients->value;
         try {
             $saved = $save->handle(new PromotionInput(
                 [(string) config('app.locale') => $this->name],
@@ -180,7 +179,7 @@ final class PromotionEditor extends Component
                 PromotionAudience::from($this->who),
                 $this->branches,
                 $this->atDesk,
-                $this->onSite && ! $new,
+                $this->onSite,
                 $this->codeOn ? $this->code : null,
                 $this->limitOn ? ((int) preg_replace('/\D/', '', $this->limit) ?: 0) : null,
             ), $promotion, $this->actorId());

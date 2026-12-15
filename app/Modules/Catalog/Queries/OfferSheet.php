@@ -409,7 +409,7 @@ final readonly class OfferSheet
         }
         if ($offer->kind === OfferKind::Trial) {
             $rules[] = ['label' => $t('rule_trial'), 'value' => $t('rule_trial_value'), 'note' => ''];
-            $rules[] = ['label' => $t('rule_buy'), 'value' => $t('rule_buy_counter'), 'note' => $t('rule_buy_trial_note')];
+            $rules[] = ['label' => $t('rule_buy'), 'value' => $offer->is_public ? $t('rule_buy_both') : $t('rule_buy_counter'), 'note' => $offer->is_public ? $t('rule_buy_trial_note') : ''];
         } else {
             $rules[] = ['label' => $t('rule_buy'), 'value' => $offer->is_public ? $t('rule_buy_both') : $t('rule_buy_counter'), 'note' => ''];
             $rateNames = array_map(fn (OfferRate $r): string => $this->best->name($r, $conventions, $locale), $offer->rates->all());
