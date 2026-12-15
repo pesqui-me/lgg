@@ -47,6 +47,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Collection<int, SaleReceiptPrint> $prints
  * @property-read Collection<int, SaleRefund> $refunds
  * @property-read SaleTab|null $tab
+ * @property-read Collection<int, SaleInvoice> $invoices
  */
 final class Sale extends Model
 {
@@ -122,6 +123,16 @@ final class Sale extends Model
     public function refunds(): HasMany
     {
         return $this->hasMany(SaleRefund::class)->orderBy('id');
+    }
+
+    /**
+     * Les factures tirées de la vente et les avoirs qui les annulent, dans l'ordre d'émission.
+     *
+     * @return HasMany<SaleInvoice, $this>
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(SaleInvoice::class)->orderBy('id');
     }
 
     /**

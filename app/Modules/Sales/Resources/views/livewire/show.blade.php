@@ -1,5 +1,5 @@
 {{-- La vente : à gauche ce qui a été vendu, payé, rendu, puis l'historique ; à droite ce qu'on peut en faire
-     (rembourser, annuler dans les 15 minutes, reçu). Le remboursement s'ouvre dans un tiroir. --}}
+     (rembourser, annuler dans les 15 minutes, facture, reçu). Le remboursement et la facture s'ouvrent dans un tiroir. --}}
 @php
     $field = 'h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-base';
     $chip = 'ng-press inline-flex min-h-10 items-center gap-1.5 rounded-sm border px-3 py-1.5 text-sm font-bold';
@@ -56,6 +56,28 @@
                                 {{ $what }}.
                             @endif
                             {{ __('sales::sales.history.reason', ['reason' => $done->reasonText()]) }}
+                        </p>
+                    </div>
+                </div>
+            @endif
+
+            @if ($doneInvoiceDoc)
+                @php
+                    $docRef = $doneInvoiceDoc->reference($branchCode);
+                    $cancelledRef = $doneInvoiceDoc->isCredit() ? $sale->invoices->firstWhere('id', $doneInvoiceDoc->cancels_id)?->reference($branchCode) : null;
+                @endphp
+                <div role="status" wire:key="invoice-done-{{ $doneInvoiceDoc->public_id }}" class="flex items-start gap-3 rounded-md border border-success/30 bg-success-soft px-4 py-3.5 text-success">
+                    <x-ui.icon :name="$doneInvoiceDoc->isCredit() ? 'file-x' : 'file-text'" :size="22" class="mt-0.5 shrink-0" />
+                    <div class="min-w-0">
+                        <p class="text-base font-extrabold">{{ __($doneInvoiceDoc->isCredit() ? 'sales::sales.invoice.done_credit' : 'sales::sales.invoice.done_invoice', ['reference' => $docRef]) }}</p>
+                        <p class="mt-0.5 text-sm text-ink">
+                            @if ($doneInvoiceDoc->isCredit())
+                                {{ __('sales::sales.invoice.done_credit_text', ['invoice' => (string) $cancelledRef]) }}
+                            @else
+                                {{ $doneInvoiceDoc->customer_email !== null ? __('sales::sales.invoice.done_sent', ['email' => $doneInvoiceDoc->customer_email]) : __('sales::sales.invoice.done_no_email') }}
+                                {{ __('sales::sales.invoice.done_frozen') }}
+                            @endif
+                            <a href="{{ route('sales.invoice', $doneInvoiceDoc->public_id) }}" target="_blank" class="font-bold text-brand-ink hover:underline">{{ __('sales::sales.invoice.open_short') }}</a>
                         </p>
                     </div>
                 </div>
@@ -224,6 +246,56 @@
                 @endif
             @endif
 
+            @if ($canInvoice)
+                <button type="button" wire:click="openInvoice" class="{{ $ghost }}"><x-ui.icon name="file-text" :size="18" />{{ __('sales::sales.invoice.button') }}</button>
+            @endif
+            @if ($invoice)
+                <div class="grid gap-1.5">
+                    <a href="{{ route('sales.invoice', $invoice->public_id) }}" target="_blank" class="{{ $ghost }}"><x-ui.icon name="file-text" :size="18" />{{ __('sales::sales.invoice.open', ['reference' => $invoice->reference($branchCode)]) }}</a>
+                    <p class="text-[13px] leading-snug text-ink-muted">
+                        {{ __('sales::sales.invoice.for_customer', ['name' => $invoice->customer_name]) }}@if ($invoice->customer_email !== null) · @if ($invoiceSentTo !== ''){{ __('sales::sales.invoice.sent_again', ['email' => $invoiceSentTo]) }}@else<button type="button" wire:click="emailInvoice" class="font-bold text-brand-ink hover:underline">{{ __('sales::sales.invoice.send_again') }}</button>@endif @endif
+                    </p>
+                    @if ($invoiceOutdated)
+                        <p class="flex items-start gap-2 rounded-sm bg-warning-soft px-3 py-2 text-[13px] leading-snug"><x-ui.icon name="file-warning" :size="15" class="mt-px shrink-0" /><span>{{ $canRefund ? __('sales::sales.invoice.outdated') : __('sales::sales.invoice.outdated_ask') }}</span></p>
+                    @endif
+                    @if ($canRefund && ! $crediting)
+                        <button type="button" wire:click="openCredit" class="inline-flex min-h-10 items-center gap-1.5 self-start text-[14px] font-bold text-danger hover:underline"><x-ui.icon name="file-x" :size="16" />{{ __('sales::sales.invoice.credit_button') }}</button>
+                    @elseif ($canRefund)
+                        <form wire:submit="creditInvoice" class="grid gap-3 rounded-sm border-2 border-danger/40 bg-danger-soft/40 p-3" aria-labelledby="credit-title">
+                            <p id="credit-title" class="text-[15px] font-extrabold">{{ __('sales::sales.invoice.credit_title') }}</p>
+                            <p class="text-[13px] leading-snug">{{ __('sales::sales.invoice.credit_explain') }}</p>
+                            <x-ui.input name="creditWhy" wire:model.live.debounce.300ms="creditWhy" :label="__('sales::sales.invoice.credit_why')" maxlength="200" />
+                            @if ($invoiceError !== '' && ! $invoicing)
+                                <p role="alert" class="text-[13px] font-bold text-danger">{{ $invoiceError }}</p>
+                            @endif
+                            <div class="flex flex-wrap gap-2">
+                                <x-ui.button type="submit" variant="danger" :disabled="mb_strlen(trim($creditWhy)) < 3">{{ __('sales::sales.invoice.credit_confirm') }}</x-ui.button>
+                                <x-ui.button variant="ghost" wire:click="$set('crediting', false)">{{ __('sales::sales.invoice.credit_keep') }}</x-ui.button>
+                            </div>
+                        </form>
+                    @endif
+                </div>
+            @endif
+            @php
+                $pastDocs = $sale->invoices->reject(fn ($i) => $invoice !== null && $i->id === $invoice->id);
+            @endphp
+            @if ($pastDocs->isNotEmpty())
+                <div class="grid gap-1">
+                    <p class="text-[13px] font-bold text-ink-muted">{{ __('sales::sales.invoice.past') }}</p>
+                    <ul class="grid gap-0.5">
+                        @foreach ($pastDocs as $doc)
+                            <li wire:key="doc-{{ $doc->public_id }}">
+                                <a href="{{ route('sales.invoice', $doc->public_id) }}" target="_blank" class="inline-flex min-h-9 items-center gap-2 text-[14px] hover:underline">
+                                    <x-ui.icon :name="$doc->isCredit() ? 'file-x' : 'file-text'" :size="15" class="shrink-0 text-ink-muted" />
+                                    <span class="font-mono font-bold">{{ $doc->reference($branchCode) }}</span>
+                                    <span class="text-ink-muted">{{ $doc->isCredit() ? __('sales::sales.invoice.credit_short') : __('sales::sales.invoice.cancelled_short') }}</span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             <button type="button" x-on:click="print('{{ $printUrl }}')" class="{{ $ghost }}">
                 <x-ui.icon name="printer" :size="18" /><span x-text="printed ? @js(__('sales::sales.receipt.reprint')) : @js(__('sales::sales.receipt.print_receipt'))">{{ $sale->prints->isNotEmpty() ? __('sales::sales.receipt.reprint') : __('sales::sales.receipt.print_receipt') }}</span>
             </button>
@@ -248,5 +320,8 @@
 
     @if ($drawer)
         @include('sales::partials.refund-drawer')
+    @endif
+    @if ($invoiceDrawer)
+        @include('sales::partials.invoice-drawer')
     @endif
 </div>

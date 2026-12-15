@@ -14,21 +14,21 @@ use Carbon\CarbonImmutable;
 
 /**
  * L'historique d'une vente, dans l'ordre : remise accordée, encaissement, paiements suivants,
- * reçu imprimé ou envoyé, annulation, remboursements. Tout se lit dans des tables en ajout seul.
+ * reçu imprimé ou envoyé, annulation, remboursements, factures et avoirs. Tout se lit dans des tables en ajout seul.
  */
 final readonly class SaleHistory
 {
     /** Les encaissements faits avec la vente (même requête) ; au-delà, ce sont des paiements suivants. */
     private const int SAME_SALE_SECONDS = 60;
 
-    public function __construct(private StaffDirectory $staff) {}
+    public function __construct(private StaffDirectory $staff, private BranchCodes $codes) {}
 
     /**
      * @return list<array{time: string, text: string, icon: string, tone: string}>
      */
     public function for(Sale $sale, string $timezone, string $locale, ?string $email = null): array
     {
-        $sale->loadMissing(['lines', 'payments', 'planChange', 'prints', 'refunds.lines']);
+        $sale->loadMissing(['lines', 'payments', 'planChange', 'prints', 'refunds.lines', 'invoices']);
         $ids = [$sale->created_by, $sale->discount_approved_by, $sale->planChange?->approved_by, $sale->refunded_by];
         foreach ($sale->payments as $payment) {
             $ids[] = $payment->created_by;
@@ -39,6 +39,9 @@ final readonly class SaleHistory
         foreach ($sale->refunds as $refund) {
             $ids[] = $refund->created_by;
             $ids[] = $refund->approved_by;
+        }
+        foreach ($sale->invoices as $invoice) {
+            $ids[] = $invoice->created_by;
         }
         $names = $this->staff->names(array_values(array_unique(array_filter($ids, fn (?int $id): bool => $id !== null))));
         $someone = __('sales::sales.history.someone', [], $locale);
@@ -100,6 +103,28 @@ final readonly class SaleHistory
         }
         if ($sale->refunded_at !== null && $sale->refunds->isEmpty()) {
             $add($sale->refunded_at, $t('refunded_whole', ['name' => $name($sale->refunded_by), 'reason' => (string) $sale->refund_reason]), 'undo-2', 'danger');
+        }
+
+        // Factures et avoirs : émis, envoyés à la comptabilité, annulés.
+        $code = $this->codes->code($sale->branch_id);
+        foreach ($sale->invoices as $invoice) {
+            if ($invoice->isCredit()) {
+                $cancelled = $sale->invoices->firstWhere('id', $invoice->cancels_id);
+                $add($invoice->created_at, $t('invoice_cancelled', [
+                    'credit' => $invoice->reference($code),
+                    'invoice' => $cancelled !== null ? $cancelled->reference($code) : '',
+                    'name' => $name($invoice->created_by),
+                    'reason' => (string) $invoice->reason,
+                ]), 'file-x', 'danger');
+
+                continue;
+            }
+            $add($invoice->created_at, $t($invoice->customer_email !== null ? 'invoice_sent' : 'invoice_issued', [
+                'reference' => $invoice->reference($code),
+                'customer' => $invoice->customer_name,
+                'name' => $name($invoice->created_by),
+                'email' => (string) $invoice->customer_email,
+            ]), 'file-text');
         }
 
         usort($events, fn (array $a, array $b): int => $a['at'] <=> $b['at']);

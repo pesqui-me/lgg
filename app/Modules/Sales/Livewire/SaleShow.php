@@ -9,9 +9,13 @@ use App\Modules\Identity\Contracts\StaffApprovals;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Identity\Exceptions\StationRefused;
 use App\Modules\Sales\Actions\AddSalePayment;
+use App\Modules\Sales\Actions\CancelInvoice;
 use App\Modules\Sales\Actions\CancelSale;
+use App\Modules\Sales\Actions\EmailInvoice;
 use App\Modules\Sales\Actions\EmailSaleReceipt;
+use App\Modules\Sales\Actions\IssueInvoice;
 use App\Modules\Sales\Actions\RefundSaleLines;
+use App\Modules\Sales\Data\InvoiceCustomer;
 use App\Modules\Sales\Data\PaymentInput;
 use App\Modules\Sales\Data\RefundRequest;
 use App\Modules\Sales\Data\ReturnableLine;
@@ -23,6 +27,7 @@ use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\CashDrawers;
+use App\Modules\Sales\Queries\Invoices;
 use App\Modules\Sales\Queries\ReceiptSheet;
 use App\Modules\Sales\Queries\SaleHistory;
 use App\Modules\Sales\Queries\SaleReturns;
@@ -37,7 +42,8 @@ use Livewire\Component;
 
 /**
  * Détail d'une vente : lignes, encaissements, historique ; annuler (le vendeur, 15 minutes) ou
- * rembourser tout ou partie, ligne par ligne (à l'accueil, avec le code d'un gérant).
+ * rembourser tout ou partie, ligne par ligne (à l'accueil, avec le code d'un gérant) ; faire la
+ * facture d'une entreprise, et l'avoir qui l'annule (le gérant).
  */
 #[Layout('layouts::admin')]
 final class SaleShow extends Component
@@ -89,6 +95,33 @@ final class SaleShow extends Component
     /** Le reçu vient de partir par e-mail, à cette adresse. */
     public string $emailedTo = '';
 
+    /** Le tiroir « Facture pour une entreprise » est ouvert. */
+    public bool $invoicing = false;
+
+    /** L'entreprise choisie parmi celles proposées (son rang), ou -1 : une autre. */
+    public int $company = -1;
+
+    public string $invoiceName = '';
+
+    public string $invoiceTaxId = '';
+
+    public string $invoiceAddress = '';
+
+    public string $invoiceEmail = '';
+
+    public string $invoiceError = '';
+
+    /** L'encadré « Faire un avoir » est ouvert (le gérant). */
+    public bool $crediting = false;
+
+    public string $creditWhy = '';
+
+    /** La dernière facture ou le dernier avoir émis sur cette page (bandeau de confirmation). */
+    public string $doneInvoice = '';
+
+    /** La facture vient de repartir par e-mail, à cette adresse. */
+    public string $invoiceSentTo = '';
+
     public function mount(string $sale, AcceptedMethods $methods): void
     {
         abort_unless(Gate::allows('sales.view'), 403);
@@ -126,7 +159,7 @@ final class SaleShow extends Component
         abort_unless(Gate::allows('sales.sell'), 403);
         $sale = $this->sale($this->publicId);
         $open = array_filter($returns->lines($sale), fn (ReturnableLine $l): bool => ! $l->isDone());
-        $this->reset('picks', 'damaged', 'refundWhy', 'refundOther', 'refundReference', 'approverId', 'approverPin', 'approvalError', 'error', 'cancelling');
+        $this->reset('picks', 'damaged', 'refundWhy', 'refundOther', 'refundReference', 'approverId', 'approverPin', 'approvalError', 'error', 'cancelling', 'crediting', 'invoicing');
         if (count($open) === 1) {
             $line = array_values($open)[0];
             $this->picks = [$line->id => $line->left()];
@@ -248,7 +281,7 @@ final class SaleShow extends Component
     public function openCancel(): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
-        $this->reset('cancelWhy', 'cancelOther', 'error');
+        $this->reset('cancelWhy', 'cancelOther', 'error', 'crediting');
         $this->cancelling = true;
     }
 
@@ -291,9 +324,87 @@ final class SaleShow extends Component
         $this->emailedTo = $email->handle($this->sale($this->publicId), asked: true) ?? '';
     }
 
-    public function render(Clients $clients, BranchCodes $codes, BranchClock $clock, StaffDirectory $directory, ReceiptSheet $sheet, EmailSaleReceipt $email, SaleReturns $returns, SaleHistory $history, StaffApprovals $approvals): View
+    /** Ouvre le tiroir de la facture : l'entreprise déjà facturée pour ce client est choisie d'office. */
+    public function openInvoice(Invoices $invoices): void
     {
-        $sale = $this->sale($this->publicId)->load(['lines', 'payments', 'planChange', 'prints', 'refunds.lines', 'tab']);
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->reset('invoiceName', 'invoiceTaxId', 'invoiceAddress', 'invoiceEmail', 'invoiceError', 'crediting', 'refunding', 'cancelling', 'invoiceSentTo');
+        $this->pickCompany($invoices->suggestions($this->sale($this->publicId)) !== [] ? 0 : -1, $invoices);
+        $this->invoicing = true;
+    }
+
+    public function closeInvoice(): void
+    {
+        $this->invoicing = false;
+    }
+
+    /** Une entreprise proposée : ses champs sont repris (modifiables) ; -1 : une autre, tout est à taper. */
+    public function pickCompany(int $index, Invoices $invoices): void
+    {
+        $this->invoiceError = '';
+        $picked = $invoices->suggestions($this->sale($this->publicId))[$index] ?? null;
+        if ($picked === null) {
+            $this->company = -1;
+            $this->reset('invoiceName', 'invoiceTaxId', 'invoiceAddress', 'invoiceEmail');
+
+            return;
+        }
+        $this->company = $index;
+        ['name' => $this->invoiceName, 'taxId' => $this->invoiceTaxId, 'address' => $this->invoiceAddress, 'email' => $this->invoiceEmail] = $picked['customer']->toArray();
+    }
+
+    public function issueInvoice(IssueInvoice $issue): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->invoiceError = '';
+        try {
+            $invoice = $issue->handle($this->sale($this->publicId), $this->customer(), $this->actor());
+            $this->doneInvoice = $invoice->public_id;
+            $this->invoicing = false;
+        } catch (SaleRefused $e) {
+            $this->invoiceError = $e->getMessage();
+        }
+    }
+
+    /** Renvoie la facture en cours à la comptabilité de l'entreprise. */
+    public function emailInvoice(EmailInvoice $email, Invoices $invoices): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $active = $invoices->active($this->sale($this->publicId));
+        $this->invoiceSentTo = $active !== null ? ($email->handle($active) ?? '') : '';
+    }
+
+    public function openCredit(): void
+    {
+        abort_unless(Gate::allows('sales.refund'), 403);
+        $this->reset('creditWhy', 'invoiceError', 'cancelling');
+        $this->crediting = true;
+    }
+
+    /** L'avoir : la facture en cours est annulée, une nouvelle peut être faite. */
+    public function creditInvoice(CancelInvoice $cancel, Invoices $invoices): void
+    {
+        abort_unless(Gate::allows('sales.refund'), 403);
+        $this->invoiceError = '';
+        $active = $invoices->active($this->sale($this->publicId));
+        if ($active === null) {
+            $this->crediting = false;
+
+            return;
+        }
+        try {
+            $credit = $cancel->handle($active, $this->creditWhy, $this->actor());
+            $this->doneInvoice = $credit->public_id;
+            $this->crediting = false;
+            $this->creditWhy = '';
+        } catch (SaleRefused $e) {
+            $this->invoiceError = $e->getMessage();
+        }
+    }
+
+    public function render(Clients $clients, BranchCodes $codes, BranchClock $clock, StaffDirectory $directory, ReceiptSheet $sheet, EmailSaleReceipt $email, SaleReturns $returns, SaleHistory $history, StaffApprovals $approvals, Invoices $invoices): View
+    {
+        $sale = $this->sale($this->publicId)->load(['lines', 'payments', 'planChange', 'prints', 'refunds.lines', 'tab', 'invoices']);
         $tz = $clock->timezone($sale->branch_id);
         $locale = app()->getLocale();
         $names = $directory->names(array_values(array_filter([$sale->planChange?->approved_by, $sale->discount_approved_by, $sale->brought_by, $sale->created_by])));
@@ -304,6 +415,7 @@ final class SaleShow extends Component
         $canRefund = Gate::allows('sales.refund');
         $until = $returns->cancelUntil($sale);
         $actor = $this->actor();
+        $invoice = $invoices->active($sale);
 
         return view('sales::livewire.show', [
             'sale' => $sale,
@@ -341,6 +453,17 @@ final class SaleShow extends Component
             'drawer' => $this->refunding ? $this->drawer($sale, $lines, $returns, $approvals, $client?->name, $locale) : null,
             'done' => $this->doneRefund !== '' ? $sale->refunds->firstWhere('public_id', $this->doneRefund) : null,
             'doneLabels' => $sale->lines->pluck('label', 'id')->all(),
+            // Facture : une seule en cours par vente ; un avoir l'annule (le gérant) et en permet une nouvelle.
+            'branchCode' => $codes->code($sale->branch_id),
+            'invoice' => $invoice,
+            'canInvoice' => $canSell && $invoice === null && $invoices->net($sale) > 0,
+            'invoiceOutdated' => $invoice !== null && $invoices->outdated($sale, $invoice),
+            'invoiceDrawer' => $this->invoicing ? [
+                'suggestions' => $invoices->suggestions($sale),
+                'paper' => $invoices->preview($sale, $this->customer()),
+                'first' => $client !== null ? ($client->firstName !== '' ? $client->firstName : $client->name) : '',
+            ] : null,
+            'doneInvoiceDoc' => $this->doneInvoice !== '' ? $sale->invoices->firstWhere('public_id', $this->doneInvoice) : null,
         ]);
     }
 
@@ -421,6 +544,11 @@ final class SaleShow extends Component
         }
 
         return $out;
+    }
+
+    private function customer(): InvoiceCustomer
+    {
+        return new InvoiceCustomer($this->invoiceName, $this->invoiceTaxId, $this->invoiceAddress, $this->invoiceEmail);
     }
 
     private function actor(): ?int
