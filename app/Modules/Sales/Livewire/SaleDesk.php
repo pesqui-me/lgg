@@ -13,12 +13,15 @@ use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Identity\Contracts\StaffApprovals;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Identity\Exceptions\StationRefused;
+use App\Modules\Inventory\Contracts\Stock;
+use App\Modules\Inventory\Data\SellableProduct;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Sales\Actions\RecordSale;
 use App\Modules\Sales\Data\NewSale;
 use App\Modules\Sales\Data\PaymentInput;
 use App\Modules\Sales\Data\PlanChangeQuote;
 use App\Modules\Sales\Data\SaleLineInput;
+use App\Modules\Sales\Data\SaleProductInput;
 use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
@@ -41,8 +44,9 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Caisse : le client, ses offres en tuiles (chacune à son meilleur prix et avec la raison), puis
- * le ticket : début, remise accueil, code promo, moyen de paiement, « Encaisser ».
+ * Caisse : le client (ou un client de passage), ses offres en tuiles (chacune à son meilleur prix
+ * et avec la raison) et les produits de la salle (les plus vendus d'abord, code-barres à la
+ * douchette), puis le ticket : début, quantités, remise accueil, code promo, paiement, « Encaisser ».
  * La vente se fait toujours dans la succursale choisie dans l'en-tête.
  */
 #[Layout('layouts::admin')]
@@ -58,6 +62,19 @@ final class SaleDesk extends Component
     public ?int $personId = null;
 
     public string $clientSearch = '';
+
+    /** Client de passage : une boisson ou un accessoire se vend sans fiche client. */
+    public bool $walkIn = false;
+
+    /**
+     * Les produits du panier, dans l'ordre où ils ont été ajoutés : identifiant public → quantité.
+     *
+     * @var array<string, int>
+     */
+    public array $basket = [];
+
+    /** Le rayon affiché : tout, les formules, ou une famille de produits. */
+    public string $shelf = 'all';
 
     /**
      * Chaque ligne du ticket : l'offre, et son début. « follow » : l'abonnement commence à la suite
@@ -155,6 +172,7 @@ final class SaleDesk extends Component
         $this->personId = $client?->id;
         $this->clientRef = $client !== null ? $client->code : '';
         $this->clientSearch = '';
+        $this->walkIn = false;
         $this->skipFee = false;
         $this->dropUnavailable($offers, $context);
         $this->dropChange();
@@ -163,10 +181,70 @@ final class SaleDesk extends Component
     public function clearClient(Offers $offers, BranchContext $context): void
     {
         $this->personId = null;
+        $this->walkIn = false;
         $this->clientRef = '';
         $this->skipFee = false;
         $this->dropUnavailable($offers, $context);
         $this->dropChange();
+    }
+
+    /**
+     * « Client de passage » : des produits sans fiche client. Une formule déjà dans le ticket y
+     * reste, signalée : elle demande la fiche du client.
+     */
+    public function passBy(Offers $offers, BranchContext $context): void
+    {
+        $this->personId = null;
+        $this->clientRef = '';
+        $this->clientSearch = '';
+        $this->walkIn = true;
+        $this->skipFee = false;
+        $this->gift = false;
+        $this->dropUnavailable($offers, $context);
+        $this->dropChange();
+        if ($this->shelf === 'offers') {
+            $this->shelf = 'all';
+        }
+    }
+
+    /** Un rayon : tout, les formules, ou une famille de produits. */
+    public function pickShelf(string $shelf): void
+    {
+        $this->shelf = in_array($shelf, ['all', 'offers', 'drink', 'supplement', 'accessory', 'other'], true) ? $shelf : 'all';
+    }
+
+    /** Une tuile de produit, ou un code-barres : une unité de plus dans le panier. */
+    public function addProduct(string $publicId, BranchContext $context, Stock $stock): void
+    {
+        $branchId = $context->id();
+        if ($branchId === null || $stock->priced([$publicId], $branchId, app()->getLocale()) === []) {
+            return;
+        }
+        if ($this->gift) {
+            $this->scanMessage = __('sales::sales.errors.gift_offers_only');
+
+            return;
+        }
+        $this->basket[$publicId] = min(RecordSale::MAX_QUANTITY, ($this->basket[$publicId] ?? 0) + 1);
+        $this->scanMessage = '';
+    }
+
+    public function lessProduct(string $publicId): void
+    {
+        if (! isset($this->basket[$publicId])) {
+            return;
+        }
+        if ($this->basket[$publicId] <= 1) {
+            unset($this->basket[$publicId]);
+
+            return;
+        }
+        $this->basket[$publicId]--;
+    }
+
+    public function removeProduct(string $publicId): void
+    {
+        unset($this->basket[$publicId]);
     }
 
     /** Les frais d'inscription baissent le prix : comme une remise, seulement pour qui peut en faire. */
@@ -183,6 +261,11 @@ final class SaleDesk extends Component
     public function toggleGift(): void
     {
         abort_unless(Gate::allows('sales.give'), 403);
+        if (! $this->gift && $this->basket !== []) {
+            $this->error = __('sales::sales.errors.gift_offers_only');
+
+            return;
+        }
         $this->gift = ! $this->gift;
         $this->discountPercent = '';
         $this->error = '';
@@ -199,7 +282,7 @@ final class SaleDesk extends Component
             return;
         }
         $tile = $this->tile($offerPublicId, $offers, $branchId);
-        if ($tile === null || $tile['off']) {
+        if ($tile === null || $tile['off'] || $this->walkIn) {
             return;
         }
         $this->picked = $offerPublicId;
@@ -221,18 +304,35 @@ final class SaleDesk extends Component
         }
     }
 
-    /** Entrée dans la recherche : un code d'offre scanné ou tapé va directement au ticket. */
-    public function scan(Offers $offers, BranchContext $context): void
+    /**
+     * Entrée dans la recherche : un code d'offre ou un code-barres de produit, scanné ou tapé,
+     * va directement au ticket.
+     */
+    public function scan(Offers $offers, BranchContext $context, Stock $stock): void
     {
         $branchId = $context->id();
         $code = trim($this->offerSearch);
         if ($branchId === null || $code === '') {
             return;
         }
+        $product = $stock->find($code, $branchId, app()->getLocale());
+        if ($product !== null) {
+            $this->addProduct($product->publicId, $context, $stock);
+            if ($this->scanMessage === '') {
+                $this->offerSearch = '';
+            }
+
+            return;
+        }
         $found = $offers->findByCode($code, $branchId);
         $quote = $found !== null ? ($this->quotes($offers, $branchId)[$found->publicId] ?? null) : null;
         if ($quote === null) {
-            $this->scanMessage = __('sales::sales.desk.scan_unknown', ['code' => mb_strtoupper($code)]);
+            $this->scanMessage = __($stock->sellable($branchId, app()->getLocale()) !== [] ? 'sales::sales.desk.scan_unknown_any' : 'sales::sales.desk.scan_unknown', ['code' => mb_strtoupper($code)]);
+
+            return;
+        }
+        if ($this->walkIn) {
+            $this->scanMessage = __('sales::sales.errors.offer_needs_client');
 
             return;
         }
@@ -445,8 +545,8 @@ final class SaleDesk extends Component
             return;
         }
         $personId = $this->personId;
-        if ($personId === null) {
-            $this->error = __('sales::sales.errors.unknown_client');
+        if ($personId === null && ! $this->walkIn) {
+            $this->error = __('sales::sales.errors.client_or_walk_in');
 
             return;
         }
@@ -505,6 +605,10 @@ final class SaleDesk extends Component
                     $payment['reference'],
                 );
             }
+            $products = [];
+            foreach ($this->basket as $publicId => $quantity) {
+                $products[] = new SaleProductInput((string) $publicId, $quantity);
+            }
             $id = auth()->id();
             $sale = $record->handle(new NewSale(
                 $personId,
@@ -518,6 +622,7 @@ final class SaleDesk extends Component
                 $this->skipFee && $totals['fee'] !== null,
                 $this->gift,
                 $approvedBy,
+                $products,
             ), is_int($id) ? $id : null);
         } catch (SaleRefused $e) {
             $this->error = $e->getMessage();
@@ -535,7 +640,7 @@ final class SaleDesk extends Component
     /** Ticket suivant : on garde la succursale, on repart de zéro. */
     public function newSale(BranchContext $context, BranchClock $clock): void
     {
-        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor');
+        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'walkIn', 'basket', 'shelf', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor');
         $this->lines = [self::line('', $clock->today($context->id()))];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
@@ -550,6 +655,11 @@ final class SaleDesk extends Component
         $today = $clock->today($branchId);
         $standing = $this->standing($today);
         $tiles = $catalog->tiles(array_values($quotes), $standing, $this->offerSearch, $locale);
+        $sellable = $branchId !== null ? app(Stock::class)->sellable($branchId, $locale) : [];
+        $byId = [];
+        foreach ($sellable as $product) {
+            $byId[$product->publicId] = $product;
+        }
         $status = $this->personId !== null && app()->bound(ClientStatuses::class)
             ? (app(ClientStatuses::class)->for([$this->personId], $branchId)[$this->personId] ?? null)
             : null;
@@ -582,11 +692,14 @@ final class SaleDesk extends Component
             'tiles' => $tiles,
             'pickedTile' => collect($tiles)->firstWhere('offer', $this->picked),
             'ticket' => $this->ticket($quotes, $standing, $today, $branchId, $locale),
+            'basketRows' => $this->basketRows($byId, $locale),
+            'productTiles' => $this->productTiles($sellable, $locale),
+            'shelves' => $this->shelves($tiles, $sellable),
             'standing' => $standing,
             'today' => $today,
             'clientUrl' => $client !== null ? route('clients.show', $client->publicId) : null,
             'methods' => PaymentMethod::desk(),
-            'totals' => $this->totals($offers, $context, $settings, $quotes),
+            'totals' => $this->totals($offers, $context, $settings, $quotes, $byId),
             'canDiscount' => Gate::allows('sales.discount'),
             'canGive' => Gate::allows('sales.give'),
             'sale' => $sale,
@@ -717,6 +830,102 @@ final class SaleDesk extends Component
         return ['offer' => $offer, 'startsOn' => $today, 'follow' => true, 'change' => false];
     }
 
+    /**
+     * Les produits du panier pour le ticket : quantité, total, et ce que la vente laisse en stock.
+     *
+     * @param  array<string, SellableProduct>  $products
+     * @return list<array{id: string, name: string, unit: string, total: string, quantity: int, after: int, low: bool, negative: bool}>
+     */
+    private function basketRows(array $products, string $locale): array
+    {
+        $rows = [];
+        foreach ($this->basket as $publicId => $quantity) {
+            $product = $products[$publicId] ?? null;
+            if ($product === null) {
+                continue;
+            }
+            $after = $product->stock - $quantity;
+            $rows[] = [
+                'id' => $product->publicId,
+                'name' => $product->name,
+                'unit' => $product->price->format($locale),
+                'total' => Money::of($product->price->amountMinor * $quantity, $product->price->currency->code)->format($locale),
+                'quantity' => $quantity,
+                'after' => $after,
+                'low' => $product->lowAfter($quantity),
+                'negative' => $after < 0,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Les tuiles des produits du rayon choisi, filtrées par la recherche (nom, code, code-barres).
+     *
+     * @param  list<SellableProduct>  $products
+     * @return list<array{id: string, name: string, price: string, photo: string|null, icon: string, stock: int, state: string, inBasket: int}>
+     */
+    private function productTiles(array $products, string $locale): array
+    {
+        if ($this->walkIn === false && $this->shelf === 'offers') {
+            return [];
+        }
+        $term = mb_strtolower(trim($this->offerSearch));
+        $tiles = [];
+        foreach ($products as $product) {
+            if (! in_array($this->shelf, ['all', 'offers'], true) && $product->category !== $this->shelf) {
+                continue;
+            }
+            if ($term !== '' && ! str_contains(mb_strtolower($product->name), $term) && mb_strtolower($product->code) !== $term && $product->barcode !== trim($this->offerSearch)) {
+                continue;
+            }
+            $tiles[] = [
+                'id' => $product->publicId,
+                'name' => $product->name,
+                'price' => $product->price->format($locale),
+                'photo' => $product->photoUrl,
+                'icon' => $product->icon,
+                'stock' => $product->stock,
+                'state' => match (true) {
+                    $product->stock < 0 => 'negative',
+                    $product->threshold > 0 && $product->stock <= $product->threshold => 'low',
+                    default => 'ok',
+                },
+                'inBasket' => $this->basket[$product->publicId] ?? 0,
+            ];
+        }
+
+        return $tiles;
+    }
+
+    /**
+     * Les rayons : tout, les formules (pas pour un client de passage), puis chaque famille de produits.
+     *
+     * @param  list<array<string, mixed>>  $tiles
+     * @param  list<SellableProduct>  $products
+     * @return list<array{key: string, label: string, count: int}>
+     */
+    private function shelves(array $tiles, array $products): array
+    {
+        if ($products === []) {
+            return [];
+        }
+        $shelves = [['key' => 'all', 'label' => __('sales::sales.desk.shelf.all'), 'count' => ($this->walkIn ? 0 : count($tiles)) + count($products)]];
+        if (! $this->walkIn && $tiles !== []) {
+            $shelves[] = ['key' => 'offers', 'label' => __('sales::sales.desk.shelf.offers'), 'count' => count($tiles)];
+        }
+        $families = [];
+        foreach ($products as $product) {
+            $families[$product->category] ??= ['key' => $product->category, 'label' => $product->categoryLabel, 'count' => 0];
+            $families[$product->category]['count']++;
+        }
+        $order = ['drink', 'supplement', 'accessory', 'other'];
+        uksort($families, fn (string $a, string $b): int => array_search($a, $order, true) <=> array_search($b, $order, true));
+
+        return [...$shelves, ...array_values($families)];
+    }
+
     private function staffName(int $staffId): string
     {
         return app(StaffDirectory::class)->names([$staffId])[$staffId] ?? '';
@@ -830,9 +1039,10 @@ final class SaleDesk extends Component
 
     /**
      * @param  array<string, PriceQuote>|null  $quotes
-     * @return array{currency: string, list: Money, reduced: Money, subtotal: Money, discount: Money, percent: int, total: Money, paid: Money, rest: Money, maxDiscount: int, credit: bool, tooHigh: bool, fee: RegistrationFee|null, feeDue: Money, change: PlanChangeQuote|null, planCredit: Money}|null
+     * @param  array<string, SellableProduct>|null  $products
+     * @return array{currency: string, list: Money, reduced: Money, subtotal: Money, discount: Money, percent: int, total: Money, paid: Money, rest: Money, maxDiscount: int, credit: bool, tooHigh: bool, fee: RegistrationFee|null, feeDue: Money, change: PlanChangeQuote|null, planCredit: Money, items: int}|null
      */
-    private function totals(Offers $offers, BranchContext $context, Settings $settings, ?array $quotes = null): ?array
+    private function totals(Offers $offers, BranchContext $context, Settings $settings, ?array $quotes = null, ?array $products = null): ?array
     {
         $branchId = $context->id();
         if ($branchId === null) {
@@ -849,6 +1059,17 @@ final class SaleDesk extends Component
             $subtotal += $quote !== null ? $quote->price->amountMinor : 0;
             if ($quote !== null) {
                 $picked[] = $quote;
+            }
+        }
+        // Les produits du panier, au prix du jour : comptés dans la remise, jamais dans les frais.
+        $products ??= $this->basket !== [] ? app(Stock::class)->priced(array_keys($this->basket), $branchId, app()->getLocale()) : [];
+        $items = count($picked);
+        foreach ($this->basket as $publicId => $quantity) {
+            $product = $products[$publicId] ?? null;
+            if ($product !== null) {
+                $list += $product->price->amountMinor * $quantity;
+                $subtotal += $product->price->amountMinor * $quantity;
+                $items += $quantity;
             }
         }
         $max = (int) $settings->get('sales.max_discount_percent', $branchId);
@@ -881,12 +1102,14 @@ final class SaleDesk extends Component
             'paid' => Money::of($paid, $currency),
             'rest' => Money::of($total - $paid, $currency),
             'maxDiscount' => $max,
-            'credit' => (bool) $settings->get('sales.allow_credit', $branchId),
+            // Personne à qui faire crédit pour un client de passage.
+            'credit' => $this->personId !== null && (bool) $settings->get('sales.allow_credit', $branchId),
             'tooHigh' => $tooHigh,
             'fee' => $fee,
             'feeDue' => Money::of($feeDue, $currency),
             'change' => $change,
             'planCredit' => Money::of($planCredit, $currency),
+            'items' => $items,
         ];
     }
 

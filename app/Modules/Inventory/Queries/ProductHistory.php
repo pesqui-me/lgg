@@ -12,6 +12,7 @@ use App\Modules\Organization\Contracts\Branches;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Route;
 
 /**
  * L'histoire du stock d'un produit dans une salle, du plus récent au plus ancien : chaque
@@ -28,7 +29,7 @@ final readonly class ProductHistory
     ) {}
 
     /**
-     * @return array{stock: int, rows: list<array{when: string, kind: string, label: string, quantity: int, after: int, detail: string, by: string}>, more: bool}
+     * @return array{stock: int, rows: list<array{when: string, kind: string, label: string, quantity: int, after: int, detail: string, link: string|null, by: string}>, more: bool}
      */
     public function handle(Product $product, int $branchId, string $locale): array
     {
@@ -53,6 +54,7 @@ final readonly class ProductHistory
                 'quantity' => $m->quantity,
                 'after' => $after,
                 'detail' => $this->detail($m, $locale),
+                'link' => $m->source_id !== null && Route::has('sales.show') ? route('sales.show', $m->source_id) : null,
                 'by' => $m->created_by !== null ? ($names[$m->created_by] ?? '') : '',
             ];
             $after -= $m->quantity;
@@ -72,6 +74,9 @@ final readonly class ProductHistory
 
     private function detail(StockMovement $m, string $locale): string
     {
+        if ($m->kind === MovementKind::Sale || $m->kind === MovementKind::Return) {
+            return (string) $m->reference;
+        }
         if ($m->kind === MovementKind::Receipt) {
             $parts = [];
             if ($m->unit_cost_minor !== null && $m->currency !== null) {

@@ -92,7 +92,7 @@ final class SaleShow extends Component
             'sale' => $sale,
             'saleRef' => $sale->reference($codes->code($sale->branch_id)),
             'branch' => $codes->card($sale->branch_id),
-            'client' => $clients->findById($sale->person_id),
+            'client' => $sale->person_id !== null ? $clients->findById($sale->person_id) : null,
             'status' => $sale->status(),
             'at' => $sale->created_at->setTimezone($tz),
             'tz' => $tz,

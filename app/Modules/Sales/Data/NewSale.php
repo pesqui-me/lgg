@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Data;
 
 /**
- * Ce qu'on saisit pour enregistrer une vente au comptoir.
+ * Ce qu'on saisit pour enregistrer une vente au comptoir : des offres (pour un client) et des
+ * produits. Sans client (personId null), c'est un client de passage : des produits seulement.
  */
 final readonly class NewSale
 {
     /**
      * @param  list<SaleLineInput>  $lines
      * @param  list<PaymentInput>  $payments
+     * @param  list<SaleProductInput>  $products
      */
     public function __construct(
-        public int $personId,
+        public ?int $personId,
         public int $branchId,
         public array $lines,
         public array $payments,
@@ -35,5 +37,7 @@ final readonly class NewSale
          * son code de poste. Sans lui, seul un vendeur qui en a le droit peut changer de formule.
          */
         public ?int $approvedBy = null,
+        /** Les produits du panier, vendus au prix du jour et sortis du stock de la salle. */
+        public array $products = [],
     ) {}
 }

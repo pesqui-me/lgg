@@ -8,6 +8,7 @@ use App\Modules\Inventory\Enums\ProductCategory;
 use App\Modules\Inventory\Models\Product;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 
 /**
  * L'écran « Produits et stock » d'une salle : chaque produit avec son prix, son coût moyen, son
@@ -35,6 +36,7 @@ final readonly class StockBoard
         $ids = array_values(array_map(intval(...), $products->pluck('id')->all()));
         $levels = $this->levels->in($branchId, $ids);
         $costs = $this->levels->averageCosts($branchId, $ids);
+        $sold = $this->levels->soldSince($branchId, CarbonImmutable::now()->subDays(InventoryStock::RECENT_DAYS), $ids);
 
         $all = [];
         $value = null;
@@ -58,7 +60,7 @@ final readonly class StockBoard
                 'category' => $product->category->value,
                 'categoryLabel' => $product->category->label($locale),
                 'icon' => $product->category->icon(),
-                'photo' => $product->photo_path !== null ? route('inventory.photo', ['product' => $product->public_id, 'v' => substr(md5($product->photo_path), 0, 8)]) : null,
+                'photo' => $product->photoUrl(),
                 'barcode' => $product->barcode,
                 'price' => $product->price->format($locale),
                 'priceMinor' => $product->price_minor,
@@ -67,6 +69,7 @@ final readonly class StockBoard
                 'margin' => $cost !== null && $product->price_minor > 0 ? (int) round(($product->price_minor - $cost) * 100 / $product->price_minor) : null,
                 'stock' => $stock,
                 'threshold' => $product->low_stock_threshold,
+                'sold' => $sold[$product->id] ?? 0,
                 'state' => $state,
                 'archived' => $archived,
             ];

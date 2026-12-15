@@ -23,6 +23,8 @@ return [
     'kinds' => [
         'receipt' => 'Réception',
         'count' => 'Inventaire',
+        'sale' => 'Vente',
+        'return' => 'Remboursement',
     ],
     'reasons' => [
         'breakage' => 'Casse',
@@ -47,6 +49,7 @@ return [
         'expected' => 'Attendu',
         'counted' => 'Compté',
         'gap' => 'Écart et motif',
+        'sold' => 'Vendus en 30 j',
     ],
     'state' => [
         'negative' => 'à vérifier',
@@ -159,5 +162,6 @@ return [
         'counted' => 'Le nombre compté pour « :name » doit aller de 0 à 100 000.',
         'counted_short' => 'Tapez un nombre entier.',
         'reason_required' => 'Choisissez pourquoi « :name » a un écart.',
+        'sold_quantity' => 'Tapez une quantité vendue de 1 à 9 999.',
     ],
 ];

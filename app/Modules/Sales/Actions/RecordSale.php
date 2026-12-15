@@ -15,6 +15,9 @@ use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Enums\EntitlementSource;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Identity\Contracts\StaffApprovals;
+use App\Modules\Inventory\Contracts\Stock;
+use App\Modules\Inventory\Data\SellableProduct;
+use App\Modules\Inventory\Exceptions\StockRefused;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Sales\Data\NewSale;
 use App\Modules\Sales\Data\PaymentInput;
@@ -27,6 +30,7 @@ use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\SalePayment;
 use App\Modules\Sales\Models\SalePlanChange;
 use App\Modules\Sales\Queries\BranchClock;
+use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\PlanChanges;
 use App\Support\Money\Money;
 use App\Support\Offers\OfferHolders;
@@ -41,9 +45,15 @@ use Illuminate\Support\Facades\DB;
  * sans frais ni paiement ; le plafond de remise de l'accueil ne s'y applique pas.
  * Un changement de formule (gérant, ou accueil avec son code) arrête l'abonnement en cours et
  * déduit du total ses jours payés restants : l'avoir.
+ * Le panier mêle offres et produits (boissons, compléments, accessoires) : les produits sortent du
+ * stock de la salle, sans jamais bloquer la vente. Sans fiche client (client de passage), seuls des
+ * produits se vendent, payés en entier.
  */
 final readonly class RecordSale
 {
+    /** Quantité d'un même produit dans un panier. */
+    public const int MAX_QUANTITY = 999;
+
     public function __construct(
         private Clients $clients,
         private Offers $offers,
@@ -52,15 +62,23 @@ final readonly class RecordSale
         private PlanChanges $planChanges,
         private StaffApprovals $approvals,
         private BranchClock $clock,
+        private Stock $stock,
+        private BranchCodes $codes,
     ) {}
 
     public function handle(NewSale $input, ?int $by = null): Sale
     {
-        $client = $this->clients->findById($input->personId);
-        if ($client === null || $client->id !== $input->personId) {
-            throw SaleRefused::because('unknown_client');
+        $personId = $input->personId;
+        if ($personId !== null) {
+            $client = $this->clients->findById($personId);
+            if ($client === null || $client->id !== $personId) {
+                throw SaleRefused::because('unknown_client');
+            }
+        } elseif ($input->lines !== []) {
+            // Une formule ouvre un droit d'accès : elle demande la fiche du client.
+            throw SaleRefused::because('offer_needs_client');
         }
-        if ($input->lines === []) {
+        if ($input->lines === [] && $input->products === []) {
             throw SaleRefused::because('no_lines');
         }
 
@@ -69,9 +87,9 @@ final readonly class RecordSale
         $quotes = [];
         $currency = null;
         $subtotal = 0;
-        foreach ($input->lines as $line) {
+        foreach ($personId !== null ? $input->lines : [] as $line) {
             // Le client paie le plus bas des prix auxquels il a droit : prix public, promotion ou tarif réservé.
-            $quote = $this->offers->quote($line->offerPublicId, $input->branchId, $input->personId, $locale, $input->promoCode);
+            $quote = $this->offers->quote($line->offerPublicId, $input->branchId, $personId, $locale, $input->promoCode);
             if ($quote === null) {
                 throw SaleRefused::because($this->offers->find($line->offerPublicId, $input->branchId, $locale) !== null ? 'offer_reserved' : 'offer_not_sold');
             }
@@ -82,14 +100,25 @@ final readonly class RecordSale
             $quotes[] = $quote;
             $subtotal += $quote->price->amountMinor;
         }
+        $items = $this->products($input, $locale);
+        foreach ($items as $item) {
+            $currency ??= $item['product']->price->currency->code;
+            if ($item['product']->price->currency->code !== $currency) {
+                throw SaleRefused::because('mixed_currencies');
+            }
+            $subtotal += $item['product']->price->amountMinor * $item['quantity'];
+        }
+        if ($input->gift && $items !== []) {
+            throw SaleRefused::because('gift_offers_only');
+        }
         /** @var string $currency */
-        $fee = $this->fee($input, $quotes, $locale);
+        $fee = $personId !== null ? $this->fee($personId, $input, $quotes, $locale) : null;
         if ($fee !== null && $fee->amount->currency->code !== $currency) {
             throw SaleRefused::because('mixed_currencies');
         }
         $feeDue = $fee !== null && ! $input->skipFee && ! $input->gift ? $fee->due()->amountMinor : 0;
 
-        // La remise de l'accueil porte sur les offres, pas sur les frais d'inscription.
+        // La remise de l'accueil porte sur les offres et les produits, pas sur les frais d'inscription.
         $discount = $input->gift ? $subtotal : $input->discountMinor;
         $reason = trim((string) $input->discountReason);
         if ($discount < 0 || $discount > $subtotal) {
@@ -117,18 +146,22 @@ final readonly class RecordSale
 
         $payments = $input->gift ? [] : $this->withoutChange($input->payments, $total);
         $paid = array_sum(array_map(fn (PaymentInput $p): int => $p->amountMinor, $payments));
+        if ($paid < $total && $personId === null) {
+            // Personne à qui faire crédit : le client de passage paie tout.
+            throw SaleRefused::because('walk_in_pays_in_full');
+        }
         if ($paid < $total && ! (bool) $this->settings->get('sales.allow_credit', $input->branchId)) {
             throw SaleRefused::because('must_pay_in_full');
         }
 
-        return DB::transaction(function () use ($input, $by, $quotes, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue, $change, $approver): Sale {
+        return DB::transaction(function () use ($input, $personId, $by, $quotes, $items, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue, $change, $approver): Sale {
             $number = (int) Sale::query()->withoutGlobalScope('branch')
                 ->where('branch_id', $input->branchId)->lockForUpdate()->max('number') + 1;
 
             $sale = Sale::query()->create([
                 'branch_id' => $input->branchId,
                 'number' => $number,
-                'person_id' => $input->personId,
+                'person_id' => $personId,
                 'currency' => $currency,
                 'subtotal_minor' => $subtotal,
                 'discount_minor' => $discount,
@@ -143,36 +176,39 @@ final readonly class RecordSale
                 $this->endCurrent($change, $sale, $approver, $by);
             }
 
-            foreach ($input->lines as $i => $line) {
-                $quote = $quotes[$i];
-                $offer = $quote->offer;
-                try {
-                    $entitlementId = $this->entitlements->grant(new GrantInput(
-                        $input->personId,
-                        $offer->publicId,
-                        $input->branchId,
-                        $line->startsOn,
-                        EntitlementSource::Desk,
-                        $sale->public_id,
-                    ), $by);
-                } catch (EntitlementRefused $e) {
-                    // Ex. une découverte déjà utilisée : la vente entière est annulée, avec la raison.
-                    throw new SaleRefused($e->getMessage(), previous: $e);
-                }
+            // Les formules ouvrent un droit d'accès : seulement avec la fiche du client.
+            if ($personId !== null) {
+                foreach ($input->lines as $i => $line) {
+                    $quote = $quotes[$i];
+                    $offer = $quote->offer;
+                    try {
+                        $entitlementId = $this->entitlements->grant(new GrantInput(
+                            $personId,
+                            $offer->publicId,
+                            $input->branchId,
+                            $line->startsOn,
+                            EntitlementSource::Desk,
+                            $sale->public_id,
+                        ), $by);
+                    } catch (EntitlementRefused $e) {
+                        // Ex. une découverte déjà utilisée : la vente entière est annulée, avec la raison.
+                        throw new SaleRefused($e->getMessage(), previous: $e);
+                    }
 
-                SaleLine::query()->create([
-                    'sale_id' => $sale->id,
-                    'offer_code' => $offer->code,
-                    'label' => $offer->name,
-                    'quantity' => 1,
-                    'unit_price_minor' => $quote->price->amountMinor,
-                    'list_price_minor' => $offer->price->amountMinor,
-                    'price_rule' => $quote->rule,
-                    'price_label' => $quote->isReduced() ? mb_substr($quote->label, 0, 190) : null,
-                    'total_minor' => $quote->price->amountMinor,
-                    'starts_on' => $line->startsOn->toDateString(),
-                    'entitlement_id' => $entitlementId,
-                ]);
+                    SaleLine::query()->create([
+                        'sale_id' => $sale->id,
+                        'offer_code' => $offer->code,
+                        'label' => $offer->name,
+                        'quantity' => 1,
+                        'unit_price_minor' => $quote->price->amountMinor,
+                        'list_price_minor' => $offer->price->amountMinor,
+                        'price_rule' => $quote->rule,
+                        'price_label' => $quote->isReduced() ? mb_substr($quote->label, 0, 190) : null,
+                        'total_minor' => $quote->price->amountMinor,
+                        'starts_on' => $line->startsOn->toDateString(),
+                        'entitlement_id' => $entitlementId,
+                    ]);
+                }
             }
 
             if ($fee !== null) {
@@ -199,12 +235,39 @@ final readonly class RecordSale
                 ]);
             }
 
+            // Les produits, au prix du jour, sortent du stock de la salle (jamais bloqué : le gérant est prévenu).
+            if ($items !== []) {
+                $quantities = [];
+                foreach ($items as $item) {
+                    $product = $item['product'];
+                    SaleLine::query()->create([
+                        'sale_id' => $sale->id,
+                        'offer_code' => '',
+                        'label' => mb_substr($product->name, 0, 190),
+                        'quantity' => $item['quantity'],
+                        'unit_price_minor' => $product->price->amountMinor,
+                        'list_price_minor' => $product->price->amountMinor,
+                        'total_minor' => $product->price->amountMinor * $item['quantity'],
+                        'starts_on' => null,
+                        'entitlement_id' => null,
+                        'product_ref' => $product->publicId,
+                        'product_code' => $product->code,
+                    ]);
+                    $quantities[$product->publicId] = $item['quantity'];
+                }
+                try {
+                    $this->stock->withdraw($input->branchId, $quantities, $sale->reference($this->codes->code($input->branchId)), $sale->public_id, $by);
+                } catch (StockRefused $e) {
+                    throw new SaleRefused($e->getMessage(), previous: $e);
+                }
+            }
+
             // Une place par vente et par promotion (la limite compte des ventes, pas des lignes) ;
             // elle tient même si deux caisses vendent la dernière en même temps.
             $promotions = array_unique(array_filter(array_map(fn (PriceQuote $q): ?string => $q->promotion, $quotes)));
-            foreach ($promotions as $promotion) {
+            foreach ($personId !== null ? $promotions : [] as $promotion) {
                 try {
-                    $this->offers->claimPromotion($promotion, $input->branchId, $input->personId, 'sale', $sale->public_id);
+                    $this->offers->claimPromotion($promotion, $input->branchId, $personId, 'sale', $sale->public_id);
                 } catch (InvalidOffer $e) {
                     throw new SaleRefused($e->getMessage(), previous: $e);
                 }
@@ -259,6 +322,9 @@ final readonly class RecordSale
         if ($input->lines[$index]->startsOn->toDateString() !== $this->clock->today($input->branchId)) {
             throw SaleRefused::because('change_starts_today');
         }
+        if ($input->personId === null) {
+            throw SaleRefused::because('offer_needs_client');
+        }
         $change = $this->planChanges->quote($input->personId, $input->branchId, $quote->price);
         if ($change === null) {
             throw SaleRefused::because('change_nothing');
@@ -309,14 +375,42 @@ final readonly class RecordSale
      *
      * @param  list<PriceQuote>  $quotes
      */
-    private function fee(NewSale $input, array $quotes, string $locale): ?RegistrationFee
+    private function fee(int $personId, NewSale $input, array $quotes, string $locale): ?RegistrationFee
     {
         $fee = $this->offers->registrationFee($input->branchId, $quotes, $locale);
         if ($fee === null || ! app()->bound(OfferHolders::class)) {
             return null;
         }
 
-        return app(OfferHolders::class)->standing($input->personId, CarbonImmutable::now()->toDateString())->isNew ? $fee : null;
+        return app(OfferHolders::class)->standing($personId, CarbonImmutable::now()->toDateString())->isNew ? $fee : null;
+    }
+
+    /**
+     * Les produits du panier, au prix du jour : une ligne par produit (les doublons s'additionnent).
+     *
+     * @return list<array{product: SellableProduct, quantity: int}>
+     */
+    private function products(NewSale $input, string $locale): array
+    {
+        $wanted = [];
+        foreach ($input->products as $item) {
+            $wanted[$item->productPublicId] = ($wanted[$item->productPublicId] ?? 0) + $item->quantity;
+        }
+        foreach ($wanted as $quantity) {
+            if ($quantity < 1 || $quantity > self::MAX_QUANTITY) {
+                throw SaleRefused::because('quantity_invalid', ['max' => self::MAX_QUANTITY]);
+            }
+        }
+        $priced = $this->stock->priced(array_keys($wanted), $input->branchId, $locale);
+        $items = [];
+        foreach ($wanted as $publicId => $quantity) {
+            if (! isset($priced[$publicId])) {
+                throw SaleRefused::because('product_not_sold');
+            }
+            $items[] = ['product' => $priced[$publicId], 'quantity' => $quantity];
+        }
+
+        return $items;
     }
 
     /**

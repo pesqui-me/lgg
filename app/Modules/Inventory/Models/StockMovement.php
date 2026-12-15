@@ -25,6 +25,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CountReason|null $reason
  * @property string|null $supplier
  * @property string|null $note
+ * @property string|null $reference
+ * @property string|null $source_id
  * @property int|null $stock_count_id
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
@@ -38,7 +40,7 @@ final class StockMovement extends Model
 
     protected $table = 'stock_movements';
 
-    protected $fillable = ['branch_id', 'product_id', 'kind', 'quantity', 'unit_cost_minor', 'currency', 'counted', 'reason', 'supplier', 'note', 'stock_count_id', 'created_by'];
+    protected $fillable = ['branch_id', 'product_id', 'kind', 'quantity', 'unit_cost_minor', 'currency', 'counted', 'reason', 'supplier', 'note', 'reference', 'source_id', 'stock_count_id', 'created_by'];
 
     /**
      * @return BelongsTo<Product, $this>

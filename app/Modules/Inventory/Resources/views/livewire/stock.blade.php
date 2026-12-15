@@ -125,6 +125,7 @@
                                 <th scope="col" class="px-3 text-right">{{ $t('cols.cost') }}</th>
                                 <th scope="col" class="px-3">{{ $t('cols.stock') }}</th>
                                 <th scope="col" class="px-3 text-right">{{ $t('cols.threshold') }}</th>
+                                <th scope="col" class="px-3 text-right">{{ $t('cols.sold') }}</th>
                                 <th scope="col" class="px-5"><span class="sr-only">{{ $t('cols.actions') }}</span></th>
                             @endif
                         </tr>
@@ -211,6 +212,7 @@
                                         @endif
                                     </td>
                                     <td class="px-3 py-3 text-right tabular-nums text-ink-muted max-md:hidden">{{ $row['threshold'] > 0 ? $row['threshold'] : '–' }}</td>
+                                    <td class="px-3 py-3 text-right tabular-nums max-md:hidden">{{ $row['sold'] }}</td>
                                     <td class="px-5 py-3 max-md:col-start-2 max-md:row-start-2 max-md:-mr-2 max-md:p-0">
                                         <div class="flex items-center justify-end gap-1.5 max-md:gap-0">
                                             @if ($row['archived'])

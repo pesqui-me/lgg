@@ -34,7 +34,9 @@ final class HomeRecent extends Component
 
         $personIds = [];
         foreach ($sales as $sale) {
-            $personIds[$sale->person_id] = true;
+            if ($sale->person_id !== null) {
+                $personIds[$sale->person_id] = true;
+            }
         }
         $cards = $clients->findMany(array_keys($personIds));
         $timezone = $clock->timezone($branchId);
@@ -47,7 +49,11 @@ final class HomeRecent extends Component
                 'id' => $sale->public_id,
                 'reference' => $sale->reference($codes->code($sale->branch_id)),
                 'time' => $sale->created_at->setTimezone($timezone)->format('H:i'),
-                'client' => isset($cards[$sale->person_id]) ? $cards[$sale->person_id]->name : '',
+                'client' => match (true) {
+                    $sale->person_id === null => __('sales::sales.walk_in.name'),
+                    isset($cards[$sale->person_id]) => $cards[$sale->person_id]->name,
+                    default => '',
+                },
                 'total' => $sale->total()->format($locale),
                 'status' => $status,
             ];

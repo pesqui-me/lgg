@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Inventory;
 
+use App\Modules\Inventory\Contracts\Stock;
 use App\Modules\Inventory\Events\StockRanLow;
 use App\Modules\Inventory\Events\StockWentNegative;
 use App\Modules\Inventory\Livewire\StockPage;
+use App\Modules\Inventory\Queries\InventoryStock;
 use App\Modules\Inventory\Queries\StockLevels;
 use App\Support\Branches\BranchContext;
 use App\Support\Navigation\Navigation;
@@ -26,6 +28,11 @@ use Livewire\Livewire;
  */
 final class InventoryServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(Stock::class, InventoryStock::class);
+    }
+
     public function boot(Navigation $navigation, NotificationCatalog $catalog): void
     {
         $navigation->add(new NavItem('inventory', 'inventory::inventory.nav', 'inventory.index', 'package', ['inventory.view'], order: 30, activeRoutes: 'inventory.*',

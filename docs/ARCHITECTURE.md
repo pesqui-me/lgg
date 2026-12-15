@@ -24,7 +24,7 @@
 | `Clients` | Personnes (clients), code unique, consentements | Organization |
 | `Entitlements` | Droits d'accès, pauses, annulations | Clients, Catalog |
 | `Inventory` | Produits vendus au comptoir, stock par salle (somme de mouvements), réceptions, inventaires, alertes | Organization, Identity |
-| `Sales` | Commandes, lignes, remises, remboursements, reçus | Catalog, Clients, Entitlements |
+| `Sales` | Commandes, lignes (formules et produits, client de passage), remises, remboursements, reçus | Catalog, Clients, Entitlements, Inventory (contrat `Stock`) |
 | `Payments` | Encaissements, prestataires en ligne, webhooks | Sales |
 | `Finance` | Comptes, écritures, journées de caisse, catégories, rapports | Payments (par événements) |
 | `Access` | Points d'accès, identifiants, passages, visites | Clients, Entitlements |

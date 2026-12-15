@@ -66,7 +66,7 @@ final class SaleList extends Component
         }
 
         $names = [];
-        foreach ($sales->pluck('person_id')->unique() as $id) {
+        foreach ($sales->pluck('person_id')->filter()->unique() as $id) {
             $card = $clients->findById((int) $id);
             $names[(int) $id] = $card !== null ? $card->name : '';
         }

@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $public_id
  * @property int $branch_id
  * @property int $number
- * @property int $person_id
+ * @property int|null $person_id
  * @property string $currency
  * @property int $subtotal_minor
  * @property int $discount_minor
