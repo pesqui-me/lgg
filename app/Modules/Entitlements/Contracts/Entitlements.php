@@ -55,4 +55,12 @@ interface Entitlements
 
     /** La vente du changement est remboursée : l'abonnement retrouve ses jours. */
     public function undoChange(int $entitlementId, string $saleRef, ?int $by = null): void;
+
+    /**
+     * L'un de ces droits a été transféré par la direction (à une autre personne ou dans une autre
+     * salle) : sa vente ne se rembourse plus.
+     *
+     * @param  list<int>  $entitlementIds
+     */
+    public function transferred(array $entitlementIds): bool;
 }

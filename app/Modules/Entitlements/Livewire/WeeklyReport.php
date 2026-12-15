@@ -213,6 +213,9 @@ final class WeeklyReport extends Component
             if ($g->personId !== null) {
                 $ids[] = $g->personId;
             }
+            if ($g->toPersonId !== null) {
+                $ids[] = $g->toPersonId;
+            }
         }
 
         return $clients->findMany(array_values(array_unique($ids)));
@@ -293,6 +296,7 @@ final class WeeklyReport extends Component
         }
         $names = $staff->names(array_values(array_unique($staffIds)));
         $t = fn (string $key, array $replace = []): string => Translate::text('entitlements::entitlements.weekly.gestures.'.$key, $replace);
+        $allBranches = app(Branches::class)->names();
 
         $rows = [];
         foreach ($gestures as $g) {
@@ -301,6 +305,9 @@ final class WeeklyReport extends Component
             $title = match ($g->type) {
                 WeekGesture::GIFT => trans_choice('entitlements::entitlements.weekly.gestures.gift', $g->days, ['count' => $g->days, 'client' => $client]),
                 WeekGesture::CLOSURE => $t('closure', ['dates' => self::closureDates($g)]),
+                WeekGesture::TRANSFER => $g->toPersonId === $g->personId
+                    ? $t('transfer_moved', ['client' => $client, 'branch' => $allBranches[$g->toBranchId] ?? ''])
+                    : $t('transfer', ['client' => $client, 'to' => $g->toPersonId === null ? $t('someone') : ($people[$g->toPersonId]->name ?? $t('someone'))]),
                 default => $t($g->type, ['client' => $client]),
             };
             $by = $g->by === null ? null : ($names[$g->by] ?? null);
@@ -312,6 +319,7 @@ final class WeeklyReport extends Component
                     WeekGesture::BLOCK => 'ban',
                     WeekGesture::CANCEL => 'circle-x',
                     WeekGesture::SESSION => 'undo-2',
+                    WeekGesture::TRANSFER => 'arrow-right-left',
                     default => 'calendar-x',
                 },
                 'title' => $title,

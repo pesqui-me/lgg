@@ -16,6 +16,7 @@ use App\Modules\Entitlements\Events\AccessBlocked;
 use App\Modules\Entitlements\Events\BlockedAtDesk;
 use App\Modules\Entitlements\Events\BranchClosed;
 use App\Modules\Entitlements\Events\DaysGifted;
+use App\Modules\Entitlements\Events\EntitlementTransferred;
 use App\Modules\Entitlements\Events\GiftRequestAnswered;
 use App\Modules\Entitlements\Events\GiftRequested;
 use App\Modules\Entitlements\Events\PauseRequested;
@@ -30,6 +31,7 @@ use App\Modules\Entitlements\Livewire\BranchClosures;
 use App\Modules\Entitlements\Livewire\ClientEntitlements;
 use App\Modules\Entitlements\Livewire\ClientGiftRequests;
 use App\Modules\Entitlements\Livewire\ClientPauseRequests;
+use App\Modules\Entitlements\Livewire\ClientTransfer;
 use App\Modules\Entitlements\Livewire\EntitlementRulesSettings;
 use App\Modules\Entitlements\Livewire\HomeEntries;
 use App\Modules\Entitlements\Livewire\HomeRenewals;
@@ -108,6 +110,8 @@ final class EntitlementsServiceProvider extends ServiceProvider
         $panels->add('entitlements.client-gifts', 'entitlements.gift');
         Livewire::addComponent(name: 'entitlements.client', class: ClientEntitlements::class);
         $panels->add('entitlements.client', 'entitlements.view');
+        // Transférer un abonnement (à une autre personne ou dans une autre salle) : la direction.
+        Livewire::addComponent(name: 'entitlements.client-transfer', class: ClientTransfer::class);
 
         // « Mon abonnement » sur la carte du client (son téléphone, sans compte).
         Livewire::addComponent(name: 'entitlements.member', class: MemberSubscription::class);
@@ -148,6 +152,10 @@ final class EntitlementsServiceProvider extends ServiceProvider
             // Fermeture exceptionnelle notée par la direction : l'accueil et le gérant répondent aux clients.
             new EventDefinition(BranchClosed::KEY, BranchClosed::class, 'entitlements', ['dates', 'reason', 'effect', 'by'], [], defaultRules: [
                 new Rule('entitlements.branch_closed.team', BranchClosed::KEY, [Recipient::role('reception'), Recipient::role('manager')], [Channel::InApp]),
+            ]),
+            // Un abonnement transféré par la direction : la salle qui le reçoit accueille le client.
+            new EventDefinition(EntitlementTransferred::KEY, EntitlementTransferred::class, 'entitlements', ['client', 'offer', 'what', 'origin', 'reason', 'by'], [], defaultRules: [
+                new Rule('entitlements.transferred.team', EntitlementTransferred::KEY, [Recipient::role('reception'), Recipient::role('manager')], [Channel::InApp]),
             ]),
             // Le point du lundi : le gérant et la direction relisent la semaine de la succursale.
             new EventDefinition(WeeklyReportReady::KEY, WeeklyReportReady::class, 'entitlements', ['branch', 'week', 'summary'], ['due', 'lost'], defaultRules: [

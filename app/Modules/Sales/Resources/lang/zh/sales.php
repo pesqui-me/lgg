@@ -254,6 +254,7 @@ return [
         'change_credit_too_high' => '折扣和抵扣超过了价格：请降低折扣。',
         'change_stale' => '当前会员资格刚刚发生变化：请核对抵扣后重新收款。',
         'refund_changed_later' => '该会员资格已在一次更换套餐中抵扣（销售 :reference）：请先退款该笔销售。',
+        'refund_transferred' => '此销售中的会员资格已由管理层转让：无法再退款。',
     ],
     'home' => [
         'figure_cashed' => '收款',

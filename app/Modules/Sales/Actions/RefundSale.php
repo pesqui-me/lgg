@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\DB;
  * Rembourse une vente en entier : un encaissement négatif est ajouté (rien n'est effacé)
  * et les droits d'accès vendus sont annulés avec le même motif. Un changement de formule
  * remboursé rend à l'ancien abonnement ses jours ; un abonnement qui a servi d'avoir à un
- * changement se rembourse seulement après celui-ci.
+ * changement se rembourse seulement après celui-ci. Un abonnement transféré par la direction ne se
+ * rembourse plus : quelqu'un d'autre (ou une autre salle) en profite.
  */
 final readonly class RefundSale
 {
@@ -51,6 +52,9 @@ final readonly class RefundSale
             ->first();
         if ($later !== null) {
             throw SaleRefused::because('refund_changed_later', ['reference' => $later->sale->reference($this->branches->code($later->sale->branch_id))]);
+        }
+        if ($this->entitlements->transferred(array_values(array_map('intval', $rights)))) {
+            throw SaleRefused::because('refund_transferred');
         }
         $paid = $sale->paid();
 

@@ -254,6 +254,7 @@ return [
         'change_credit_too_high' => 'El descuento y el crédito superan el precio: baje el descuento.',
         'change_stale' => 'El abono en curso acaba de cambiar: revise el crédito y cobre de nuevo.',
         'refund_changed_later' => 'Este abono sirvió de crédito en un cambio de plan (venta :reference): reembolse primero esa.',
+        'refund_transferred' => 'Un abono de esta venta fue transferido por la dirección: ya no se puede reembolsar.',
     ],
     'home' => [
         'figure_cashed' => 'Cobrado',

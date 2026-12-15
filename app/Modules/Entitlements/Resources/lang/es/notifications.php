@@ -75,5 +75,10 @@ return [
             'title' => 'Balance de la semana · :branch',
             'body' => 'Semana :week: :summary',
         ],
+        'transferred' => [
+            'label' => 'Abono transferido',
+            'title' => 'Abono transferido: :client',
+            'body' => ':offer · :what · :origin · :reason · por :by.',
+        ],
     ],
 ];

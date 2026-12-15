@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Droit d'accès d'un client : abonnement, carnet ou séance, éventuellement à venir (prévente)
@@ -43,6 +44,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Collection<int, EntitlementPause> $pauses
  * @property-read Collection<int, EntitlementEntry> $entries
  * @property-read Collection<int, EntitlementGift> $gifts
+ * @property-read EntitlementTransfer|null $transferOut
+ * @property-read EntitlementTransfer|null $transferIn
  */
 final class Entitlement extends Model
 {
@@ -110,6 +113,26 @@ final class Entitlement extends Model
         return $this->hasMany(BranchClosureRight::class)->withoutGlobalScope('branch')
             ->whereHas('closure', fn (Builder $q) => $q->whereNull('cancelled_at'))
             ->orderBy('id');
+    }
+
+    /**
+     * Transféré par la direction : à qui, et ce qui restait.
+     *
+     * @return HasOne<EntitlementTransfer, $this>
+     */
+    public function transferOut(): HasOne
+    {
+        return $this->hasOne(EntitlementTransfer::class, 'from_entitlement_id')->withoutGlobalScope('branch');
+    }
+
+    /**
+     * Reçu d'un transfert : de qui, et pourquoi.
+     *
+     * @return HasOne<EntitlementTransfer, $this>
+     */
+    public function transferIn(): HasOne
+    {
+        return $this->hasOne(EntitlementTransfer::class, 'to_entitlement_id')->withoutGlobalScope('branch');
     }
 
     /** Jours de fermeture rendus (ils sont dans base_ends_on). */

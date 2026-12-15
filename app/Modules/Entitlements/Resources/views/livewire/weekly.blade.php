@@ -162,7 +162,7 @@
                                         'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full',
                                         'bg-brand-soft text-brand-ink' => $g['type'] === 'gift',
                                         'bg-danger-soft text-danger' => in_array($g['type'], ['block', 'cancel'], true),
-                                        'bg-surface-sunken text-ink' => in_array($g['type'], ['session', 'closure'], true),
+                                        'bg-surface-sunken text-ink' => in_array($g['type'], ['session', 'closure', 'transfer'], true),
                                     ]) aria-hidden="true"><x-ui.icon :name="$g['icon']" :size="17" /></span>
                                     <div class="min-w-0 flex-1">
                                         <p class="flex flex-wrap items-center gap-x-2 gap-y-1">

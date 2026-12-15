@@ -254,6 +254,7 @@ return [
         'change_credit_too_high' => 'Rabatt und Gutschrift übersteigen den Preis: Senken Sie den Rabatt.',
         'change_stale' => 'Das laufende Abo hat sich gerade geändert: Prüfen Sie die Gutschrift und kassieren Sie erneut.',
         'refund_changed_later' => 'Dieses Abo wurde bei einem Tarifwechsel gutgeschrieben (Verkauf :reference): Erstatten Sie zuerst diesen.',
+        'refund_transferred' => 'Ein Abo aus diesem Verkauf wurde von der Leitung übertragen: Er kann nicht mehr erstattet werden.',
     ],
     'home' => [
         'figure_cashed' => 'Eingenommen',

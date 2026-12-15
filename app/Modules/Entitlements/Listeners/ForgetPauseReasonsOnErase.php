@@ -10,6 +10,7 @@ use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementGift;
 use App\Modules\Entitlements\Models\EntitlementPause;
 use App\Modules\Entitlements\Models\EntitlementPauseRequest;
+use App\Modules\Entitlements\Models\EntitlementTransfer;
 use App\Modules\Entitlements\Models\RenewalResponse;
 
 /**
@@ -33,5 +34,9 @@ final class ForgetPauseReasonsOnErase
         // Les précisions écrites sur des jours offerts (et le mot d'un refus) : le motif reste.
         EntitlementGift::query()->withoutGlobalScope('branch')->where('person_id', $event->personId)
             ->update(['detail' => null, 'refusal' => null]);
+        // La précision d'un transfert, qu'il l'ait donné ou reçu : le motif reste.
+        EntitlementTransfer::query()->withoutGlobalScope('branch')
+            ->where(fn ($q) => $q->where('from_person_id', $event->personId)->orWhere('to_person_id', $event->personId))
+            ->update(['detail' => null]);
     }
 }

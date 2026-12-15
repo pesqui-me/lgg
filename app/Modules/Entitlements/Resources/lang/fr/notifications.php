@@ -75,5 +75,10 @@ return [
             'title' => 'Point de la semaine · :branch',
             'body' => 'Semaine :week : :summary',
         ],
+        'transferred' => [
+            'label' => 'Abonnement transféré',
+            'title' => 'Abonnement transféré : :client',
+            'body' => ':offer · :what · :origin · :reason · par :by.',
+        ],
     ],
 ];

@@ -72,7 +72,9 @@ final readonly class EndingRights
             ->where('branch_id', $branchId)
             ->where('kind', '!=', OfferKind::Single->value)
             ->whereNull('cancelled_at')
-            ->whereNotNull('base_ends_on');
+            ->whereNotNull('base_ends_on')
+            // Un abonnement transféré n'est pas « arrivé à sa fin » : rien à relancer.
+            ->whereDoesntHave('transferOut');
     }
 
     /**

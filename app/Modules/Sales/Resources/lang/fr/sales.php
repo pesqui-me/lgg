@@ -254,6 +254,7 @@ return [
         'change_credit_too_high' => 'La remise et l\'avoir dépassent le prix : baissez la remise.',
         'change_stale' => 'L\'abonnement en cours vient de changer : vérifiez l\'avoir et encaissez de nouveau.',
         'refund_changed_later' => 'Cet abonnement a servi d\'avoir à un changement de formule (vente :reference) : remboursez d\'abord celle-ci.',
+        'refund_transferred' => 'Un abonnement de cette vente a été transféré par la direction : elle ne se rembourse plus.',
     ],
     'home' => [
         'figure_cashed' => 'Encaissé',

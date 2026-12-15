@@ -24,6 +24,7 @@ use App\Modules\Entitlements\Models\AccessBlock;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Modules\Entitlements\Models\EntitlementGift;
+use App\Modules\Entitlements\Models\EntitlementTransfer;
 use App\Modules\Entitlements\Queries\BranchRules;
 use App\Modules\Entitlements\Queries\ClientTimeline;
 use App\Modules\Entitlements\Queries\GiftAllowance;
@@ -92,6 +93,9 @@ final class ClientEntitlements extends Component
 
     public string $error = '';
 
+    /** Après un transfert : la fiche de la personne qui a reçu l'abonnement. */
+    public ?string $doneOpen = null;
+
     /** « Bloquer l'accès » ouvert : les motifs s'affichent sous les gestes. */
     public bool $blockAsk = false;
 
@@ -108,6 +112,17 @@ final class ClientEntitlements extends Component
     #[On('pause-request-answered')]
     #[On('gift-request-answered')]
     public function refreshAfterRequest(): void {}
+
+    /** Le tiroir « Transférer » a fini : la phrase, et le lien vers la fiche qui l'a reçu. */
+    #[On('entitlement-transferred')]
+    public function transferred(string $text, ?string $link = null): void
+    {
+        $this->close();
+        $this->error = '';
+        $this->done = $text;
+        $this->doneLink = null;
+        $this->doneOpen = $link;
+    }
 
     public function open(string $publicId, string $action, BranchToday $today, BranchRules $rules): void
     {
@@ -307,6 +322,7 @@ final class ClientEntitlements extends Component
     {
         $this->done = '';
         $this->doneLink = null;
+        $this->doneOpen = null;
     }
 
     public function cancel(CancelEntitlement $cancel): void
@@ -321,7 +337,7 @@ final class ClientEntitlements extends Component
     {
         $blocked = AccessBlock::activeFor($this->personId);
         $list = Entitlement::withSessionsUsed(Entitlement::query()->withoutGlobalScope('branch'))
-            ->with(['pauses', 'gifts', 'closureRights', 'entries' => fn ($q) => $q->orderByDesc('entered_at')->orderByDesc('id')])
+            ->with(['pauses', 'gifts', 'closureRights', 'transferOut', 'transferIn', 'entries' => fn ($q) => $q->orderByDesc('entered_at')->orderByDesc('id')])
             ->where('person_id', $this->personId)
             ->orderByDesc('starts_on')->orderByDesc('id')
             ->get();
@@ -363,6 +379,8 @@ final class ClientEntitlements extends Component
             'canGift' => Gate::allows('entitlements.gift'),
             'canPause' => Gate::allows('entitlements.pause'),
             'canCancel' => Gate::allows('entitlements.cancel'),
+            'canTransfer' => Gate::allows('entitlements.transfer'),
+            'transfers' => $this->transferLines($list, $clients, $branches),
             'locale' => app()->getLocale(),
             'canEnter' => $canEnter,
             'enterable' => $canEnter && $blocked === null && $list->contains(fn (Entitlement $e): bool => $e->cancelled_at === null
@@ -469,6 +487,40 @@ final class ClientEntitlements extends Component
             'preview' => $days < 1 || $refusal !== null ? null : $preview->for($list, $right, $start, $days, $todayFor),
             'branch' => $this->branchName($right->branch_id),
         ];
+    }
+
+    /**
+     * Une ligne par droit transféré ou reçu d'un transfert : à qui, de qui, ou dans quelle salle.
+     *
+     * @param  Collection<int, Entitlement>  $list
+     * @return array<int, string>
+     */
+    private function transferLines(Collection $list, Clients $clients, Branches $branches): array
+    {
+        $transfers = $list->flatMap(fn (Entitlement $e): array => array_filter([$e->transferOut, $e->transferIn]));
+        if ($transfers->isEmpty()) {
+            return [];
+        }
+        $people = $clients->findMany(array_values(array_unique($transfers->flatMap(fn (EntitlementTransfer $t): array => [$t->from_person_id, $t->to_person_id])->all())));
+        $names = $branches->names();
+        $lines = [];
+        foreach ($list as $e) {
+            foreach (['out' => $e->transferOut, 'in' => $e->transferIn] as $way => $t) {
+                if (! $t instanceof EntitlementTransfer) {
+                    continue;
+                }
+                $moved = $t->from_person_id === $t->to_person_id;
+                $other = $way === 'out' ? $t->to_person_id : $t->from_person_id;
+                $lines[$e->id] = self::oneDot(Translate::text('entitlements::entitlements.transfer.line_'.$way.($moved ? '_moved' : ''), [
+                    'name' => $people[$other]->name ?? Translate::text('entitlements::entitlements.transfer.someone'),
+                    'branch' => $names[$way === 'out' ? $t->to_branch_id : $t->branch_id] ?? '',
+                    'date' => str_replace(' ', "\u{00A0}", $t->created_at->settings(['locale' => app()->getLocale()])->isoFormat('D MMM YYYY')),
+                    'reason' => $t->reasonText(),
+                ]));
+            }
+        }
+
+        return $lines;
     }
 
     private function branchName(int $branchId): string

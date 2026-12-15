@@ -15,6 +15,7 @@ use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Data\ChangeableRight;
 use App\Modules\Entitlements\Data\GrantInput;
 use App\Modules\Entitlements\Models\Entitlement;
+use App\Modules\Entitlements\Models\EntitlementTransfer;
 use App\Modules\Entitlements\Queries\BranchRules;
 use App\Modules\Entitlements\Queries\ChangeableRights;
 use Carbon\CarbonImmutable;
@@ -68,5 +69,10 @@ final readonly class EntitlementDesk implements Entitlements
     public function undoChange(int $entitlementId, string $saleRef, ?int $by = null): void
     {
         $this->undoChange->handle($entitlementId, $saleRef, $by);
+    }
+
+    public function transferred(array $entitlementIds): bool
+    {
+        return $entitlementIds !== [] && EntitlementTransfer::query()->withoutGlobalScope('branch')->whereIn('from_entitlement_id', $entitlementIds)->exists();
     }
 }

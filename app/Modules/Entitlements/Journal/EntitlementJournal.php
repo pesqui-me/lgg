@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Entitlements\Journal;
 
+use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Actions\CloseBranch;
 use App\Modules\Entitlements\Enums\ClosureReason;
 use App\Modules\Entitlements\Enums\ReminderStatus;
@@ -11,7 +12,9 @@ use App\Modules\Entitlements\Models\AccessBlock;
 use App\Modules\Entitlements\Models\EntitlementEvent;
 use App\Modules\Entitlements\Models\EntitlementGift;
 use App\Modules\Entitlements\Models\EntitlementReminder;
+use App\Modules\Entitlements\Models\EntitlementTransfer;
 use App\Modules\Entitlements\Models\RenewalResponse;
+use App\Modules\Organization\Contracts\Branches;
 use App\Support\Clients\JournalEntry;
 use App\Support\Clients\JournalSource;
 use App\Support\I18n\Translate;
@@ -20,10 +23,12 @@ use Carbon\CarbonImmutable;
 /**
  * La vie de l'abonnement dans le journal de la fiche : accordé, mis en pause (ou pause demandée
  * depuis le téléphone, refusée, retirée), repris, jours offerts (ou demandés à la direction),
- * annulé, et les réponses du client aux relances.
+ * annulé, transféré (à qui, de qui, ou dans quelle salle), et les réponses du client aux relances.
  */
 final readonly class EntitlementJournal implements JournalSource
 {
+    public function __construct(private Clients $clients, private Branches $branches) {}
+
     public function entries(int $personId, int $limit): array
     {
         $locale = app()->getLocale();
@@ -111,7 +116,7 @@ final readonly class EntitlementJournal implements JournalSource
             ))
             ->all();
 
-        $all = [...$events, ...array_values($answers), ...array_values($reminders), ...$this->gifts($personId, $limit), ...$this->blocks($personId, $limit)];
+        $all = [...$events, ...array_values($answers), ...array_values($reminders), ...$this->gifts($personId, $limit), ...$this->blocks($personId, $limit), ...$this->transfers($personId, $limit)];
         usort($all, fn (JournalEntry $a, JournalEntry $b): int => $b->at <=> $a->at);
 
         return array_slice($all, 0, $limit);
@@ -151,6 +156,48 @@ final readonly class EntitlementJournal implements JournalSource
             } elseif ($gift->decided_at !== null) {
                 $lines[] = new JournalEntry($gift->decided_at, 'rights', 'circle-x', $say('gift_refused'), $gift->decided_by, detail: $gift->refusal);
             }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Les transferts : donné à quelqu'un, reçu de quelqu'un, ou passé dans une autre salle ; le
+     * motif en détail.
+     *
+     * @return list<JournalEntry>
+     */
+    private function transfers(int $personId, int $limit): array
+    {
+        $transfers = EntitlementTransfer::query()->withoutGlobalScope('branch')
+            ->with(['from', 'to'])
+            ->where(fn ($q) => $q->where('from_person_id', $personId)->orWhere('to_person_id', $personId))
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+        if ($transfers->isEmpty()) {
+            return [];
+        }
+        $people = $this->clients->findMany(array_values(array_unique($transfers->flatMap(fn (EntitlementTransfer $t): array => [$t->from_person_id, $t->to_person_id])->all())));
+        $branches = $this->branches->names();
+        $locale = app()->getLocale();
+        $lines = [];
+        foreach ($transfers as $t) {
+            $way = match (true) {
+                $t->from_person_id === $t->to_person_id => 'moved',
+                $t->from_person_id === $personId => 'out',
+                default => 'in',
+            };
+            $other = $way === 'out' ? $t->to_person_id : $t->from_person_id;
+            $count = $t->sessions ?? $t->days ?? 0;
+            $lines[] = new JournalEntry($t->created_at, 'rights', 'arrow-right-left', trans_choice('entitlements::entitlements.journal.transfer_'.$way.($t->sessions !== null ? '_sessions' : ''), $count, [
+                'count' => $count,
+                'offer' => $t->from->offer_name,
+                'name' => $people[$other]->name ?? Translate::text('entitlements::entitlements.transfer.someone'),
+                'branch' => $branches[$t->to_branch_id] ?? '',
+                'from' => $branches[$t->branch_id] ?? '',
+                'date' => $t->to->starts_on->settings(['locale' => $locale])->isoFormat('D MMM'),
+            ]), $t->created_by, detail: $t->reasonText());
         }
 
         return $lines;

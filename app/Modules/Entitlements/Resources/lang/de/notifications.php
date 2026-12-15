@@ -75,5 +75,10 @@ return [
             'title' => 'Wochenbilanz · :branch',
             'body' => 'Woche :week: :summary',
         ],
+        'transferred' => [
+            'label' => 'Abo übertragen',
+            'title' => 'Abo übertragen: :client',
+            'body' => ':offer · :what · :origin · :reason · von :by.',
+        ],
     ],
 ];

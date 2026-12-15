@@ -38,6 +38,9 @@ final readonly class ReminderGrid
     /** Fermeture exceptionnelle notée par la direction. */
     public const string BRANCH_CLOSED = 'branch_closed';
 
+    /** Un abonnement transféré par la direction, vers cette salle. */
+    public const string TRANSFERRED = 'transferred';
+
     /** Le point du lundi au gérant et à la direction. */
     public const string WEEKLY_REPORT = 'weekly_report';
 
@@ -53,6 +56,7 @@ final readonly class ReminderGrid
         self::ACCESS_BLOCKED => 'entitlements.access_blocked.direction',
         self::BLOCKED_AT_DESK => 'entitlements.blocked_at_desk.manager',
         self::BRANCH_CLOSED => 'entitlements.branch_closed.team',
+        self::TRANSFERRED => 'entitlements.transferred.team',
         self::WEEKLY_REPORT => 'entitlements.weekly_report.team',
     ];
 
@@ -81,6 +85,7 @@ final readonly class ReminderGrid
             self::ACCESS_BLOCKED,
             self::BLOCKED_AT_DESK,
             self::BRANCH_CLOSED,
+            self::TRANSFERRED,
             self::WEEKLY_REPORT,
         ];
     }

@@ -75,5 +75,10 @@ return [
             'title' => 'Weekly review · :branch',
             'body' => 'Week :week: :summary',
         ],
+        'transferred' => [
+            'label' => 'Membership transferred',
+            'title' => 'Membership transferred: :client',
+            'body' => ':offer · :what · :origin · :reason · by :by.',
+        ],
     ],
 ];
