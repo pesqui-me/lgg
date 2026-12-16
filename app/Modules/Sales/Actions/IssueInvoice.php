@@ -34,7 +34,7 @@ final readonly class IssueInvoice
     public function __construct(
         private Invoices $invoices,
         private BranchClock $clock,
-        private EmailInvoice $email,
+        private DeliverInvoice $deliver,
     ) {}
 
     public function handle(Sale $sale, InvoiceCustomer $customer, ?int $by): SaleInvoice
@@ -76,7 +76,7 @@ final readonly class IssueInvoice
                 'created_by' => $by,
             ]);
         });
-        $this->email->handle($invoice);
+        $this->deliver->handle($invoice);
 
         return $invoice;
     }

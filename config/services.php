@@ -37,4 +37,13 @@ return [
         ],
     ],
 
+    // Factures normalisées de la DGI du Bénin (e-MECeF) : serveur d'essai et serveur réel.
+    'emecef' => [
+        'urls' => [
+            'test' => env('EMECEF_TEST_URL', 'https://developper.impots.bj/sygmef-emcf/api/'),
+            'production' => env('EMECEF_URL', 'https://sygmef.impots.bj/emcf/api/'),
+        ],
+        'timeout' => (int) env('EMECEF_TIMEOUT', 30),
+    ],
+
 ];

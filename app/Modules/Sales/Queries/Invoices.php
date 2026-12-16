@@ -229,7 +229,23 @@ final readonly class Invoices
             cancelledBy: $invoice->credit !== null ? Translate::text('sales::sales.invoice.cancelled_by', ['reference' => $invoice->credit->reference($code), 'date' => $day($invoice->credit->created_at)], $l) : null,
             link: $this->link($invoice),
             locale: $l,
+            emecef: $this->emecef($invoice),
         );
+    }
+
+    /**
+     * Les éléments de sécurité d'une facture normalisée, à imprimer dessus.
+     *
+     * @return array{code: string, nim: string, counters: string, at: string, qr: string}|null
+     */
+    private function emecef(SaleInvoice $invoice): ?array
+    {
+        $done = app(Emecef::class)->confirmed($invoice);
+        if ($done === null || $done->code === null) {
+            return null;
+        }
+
+        return ['code' => $done->code, 'nim' => (string) $done->nim, 'counters' => (string) $done->counters, 'at' => (string) $done->certified_at, 'qr' => (string) $done->qr_code];
     }
 
     /** L'aperçu, avant d'émettre : ce que la facture sera, avec le numéro à venir. */

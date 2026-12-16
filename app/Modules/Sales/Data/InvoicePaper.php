@@ -15,6 +15,7 @@ final readonly class InvoicePaper
     /**
      * @param  array{name: string, place: string, phone: string, tax_id: string, footer: string}  $issuer
      * @param  list<array{label: string, detail: list<string>, amount: string}>  $lines
+     * @param  array{code: string, nim: string, counters: string, at: string, qr: string}|null  $emecef
      */
     public function __construct(
         public InvoiceKind $kind,
@@ -47,5 +48,7 @@ final readonly class InvoicePaper
         public ?string $soldAs = null,
         /** Sur un pro-forma passé sa date sans être vendu. */
         public bool $expired = false,
+        /** Facture normalisée par l'e-MECeF : code MECeF/DGI, NIM, compteurs, date et heure, QR code de la DGI. */
+        public ?array $emecef = null,
     ) {}
 }

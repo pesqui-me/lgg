@@ -29,7 +29,7 @@ final readonly class CancelInvoice
     public function __construct(
         private Invoices $invoices,
         private BranchClock $clock,
-        private EmailInvoice $email,
+        private DeliverInvoice $deliver,
     ) {}
 
     public function handle(SaleInvoice $invoice, string $reason, ?int $by): SaleInvoice
@@ -74,7 +74,7 @@ final readonly class CancelInvoice
                 'created_by' => $by,
             ]);
         });
-        $this->email->handle($credit);
+        $this->deliver->handle($credit);
         $amount = Money::of($invoice->total_minor, $invoice->currency);
         CreditNoteIssued::dispatch(
             $credit->branch_id,
