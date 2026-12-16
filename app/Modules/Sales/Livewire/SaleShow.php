@@ -19,6 +19,7 @@ use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Enums\RefundReason;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
+use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\CashDrawers;
@@ -88,11 +89,13 @@ final class SaleShow extends Component
     /** Le reçu vient de partir par e-mail, à cette adresse. */
     public string $emailedTo = '';
 
-    public function mount(string $sale): void
+    public function mount(string $sale, AcceptedMethods $methods): void
     {
         abort_unless(Gate::allows('sales.view'), 403);
         // Le cloisonnement s'applique : la vente d'une autre succursale n'est pas trouvée.
-        $this->publicId = $this->sale($sale)->public_id;
+        $found = $this->sale($sale);
+        $this->publicId = $found->public_id;
+        $this->method = $methods->first($found->branch_id)->value;
     }
 
     public function pay(AddSalePayment $add, CashDrawers $drawers): void
@@ -311,7 +314,9 @@ final class SaleShow extends Component
             'at' => $sale->created_at->setTimezone($tz),
             'tz' => $tz,
             'seller' => $names[$sale->created_by ?? 0] ?? '',
-            'methods' => PaymentMethod::desk(),
+            // Encaisser : les moyens que la salle prend. Rembourser : l'argent peut repartir par le moyen qui a servi.
+            'methods' => app(AcceptedMethods::class)->forBranch($sale->branch_id),
+            'refundMethods' => PaymentMethod::desk(),
             // Sur l'ardoise : la vente se règle depuis l'ardoise du client, pas ici.
             'canPay' => $canSell && $sale->tab_id === null,
             'tabUrl' => $sale->tab !== null ? route('tabs.index', ['ardoise' => $sale->tab->public_id]) : null,

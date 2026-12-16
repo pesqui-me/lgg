@@ -34,6 +34,7 @@ use App\Modules\Sales\Enums\SaleStatus;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SaleTab;
+use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\CashDrawers;
@@ -226,7 +227,7 @@ final class SaleDesk extends Component
             }
         }
         $this->lines = [self::line($offer, $clock->today($branchId))];
-        $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
+        $this->payments = [['method' => app(AcceptedMethods::class)->first($branchId)->value, 'amount' => '', 'reference' => '']];
     }
 
     public function pickClient(string $publicId, Clients $clients, Offers $offers, BranchContext $context): void
@@ -628,9 +629,9 @@ final class SaleDesk extends Component
         $this->picked = '';
     }
 
-    public function pickMethod(string $method): void
+    public function pickMethod(string $method, AcceptedMethods $methods, BranchContext $context): void
     {
-        if (PaymentMethod::tryFrom($method) !== null && in_array(PaymentMethod::from($method), PaymentMethod::desk(), true)) {
+        if (PaymentMethod::tryFrom($method) !== null && in_array(PaymentMethod::from($method), $methods->forBranch($context->id()), true)) {
             $this->payments[0]['method'] = $method;
         }
     }
@@ -643,9 +644,9 @@ final class SaleDesk extends Component
         }
     }
 
-    public function addPayment(): void
+    public function addPayment(AcceptedMethods $methods, BranchContext $context): void
     {
-        $this->payments[] = ['method' => PaymentMethod::MobileMoney->value, 'amount' => '', 'reference' => ''];
+        $this->payments[] = ['method' => $methods->second($context->id())->value, 'amount' => '', 'reference' => ''];
     }
 
     public function removePayment(int $index): void
@@ -881,7 +882,7 @@ final class SaleDesk extends Component
     {
         $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'walkIn', 'basket', 'shelf', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor', 'emailedTo', 'discountReasonKey', 'discountOpen', 'discountApproverId', 'discountPin', 'discountApprovalError', 'discountApprovedBy', 'discountApprovedPercent', 'discountApprovedAt', 'broughtBy', 'cancelling', 'cancelWhy', 'cancelOther', 'cancelError');
         $this->lines = [self::line('', $clock->today($context->id()))];
-        $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
+        $this->payments = [['method' => app(AcceptedMethods::class)->first($context->id())->value, 'amount' => '', 'reference' => '']];
     }
 
     public function render(Clients $clients, Offers $offers, BranchContext $context, Settings $settings, DeskCatalog $catalog, BranchClock $clock, BranchCodes $codes, PlanChanges $changes, StaffApprovals $approvals): View
@@ -937,7 +938,7 @@ final class SaleDesk extends Component
             'standing' => $standing,
             'today' => $today,
             'clientUrl' => $client !== null ? route('clients.show', $client->publicId) : null,
-            'methods' => PaymentMethod::desk(),
+            'methods' => app(AcceptedMethods::class)->forBranch($branchId),
             'totals' => $this->totals($offers, $context, $settings, $quotes, $byId),
             'canDiscount' => Gate::allows('sales.discount'),
             'canGive' => Gate::allows('sales.give'),

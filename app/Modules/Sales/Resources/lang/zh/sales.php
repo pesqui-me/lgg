@@ -421,6 +421,9 @@ return [
         'cash_category_exists' => '“:name”已在列表中。',
         'cash_category_full' => '最多 :max 个类别：请先删除一个。',
         'cash_category_keep_other' => '“其他”始终保留。',
+        'method_invalid' => '柜台不提供此付款方式。',
+        'method_last' => '场馆至少需保留一种付款方式。',
+        'method_not_accepted' => '本场馆不接受此付款方式：:method。',
     ],
     'home' => [
         'figure_cashed' => '收款',
@@ -558,6 +561,11 @@ return [
             'XAF' => '中非法郎（BEAC）',
             'EUR' => '欧元',
         ],
+        'methods' => '接受的付款方式',
+        'methods_intro' => '前台在柜台可收取的付款方式，按场馆设置。在线支付不受这些设置影响。',
+        'methods_branch' => '场馆',
+        'method_at' => ':branch 的 :method',
+        'methods_note' => '每个场馆至少保留一种方式。已收款项不受影响，退款可按原付款方式退回。',
     ],
     'methods_by' => [
         'cash' => '现金',

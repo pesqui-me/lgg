@@ -421,6 +421,9 @@ return [
         'cash_category_exists' => '«:name» ya está en la lista.',
         'cash_category_full' => 'No más de :max categorías: quite una primero.',
         'cash_category_keep_other' => '«Otro» siempre se ofrece.',
+        'method_invalid' => 'Este medio de pago no se ofrece en el mostrador.',
+        'method_last' => 'Mantenga al menos un medio de pago en el club.',
+        'method_not_accepted' => 'Este club no acepta este medio de pago: :method.',
     ],
     'home' => [
         'figure_cashed' => 'Cobrado',
@@ -558,6 +561,11 @@ return [
             'XAF' => 'franco CFA (BEAC)',
             'EUR' => 'euro',
         ],
+        'methods' => 'Medios de pago aceptados',
+        'methods_intro' => 'Lo que recepción puede cobrar en el mostrador, club por club. El pago en línea no depende de estos ajustes.',
+        'methods_branch' => 'Club',
+        'method_at' => ':method en :branch',
+        'methods_note' => 'Cada club conserva siempre al menos un medio. Lo ya cobrado no cambia, y un reembolso puede devolver el dinero por el medio con que se pagó.',
     ],
     'methods_by' => [
         'cash' => 'en efectivo',

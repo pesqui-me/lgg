@@ -31,6 +31,7 @@ use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SaleLine;
 use App\Modules\Sales\Models\SalePayment;
 use App\Modules\Sales\Models\SalePlanChange;
+use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\CashDrawers;
@@ -72,6 +73,7 @@ final readonly class RecordSale
         private DiscountLimits $limits,
         private StaffDirectory $staff,
         private CashDrawers $drawers,
+        private AcceptedMethods $methods,
     ) {}
 
     public function handle(NewSale $input, ?int $by = null): Sale
@@ -169,6 +171,9 @@ final readonly class RecordSale
             throw SaleRefused::because('change_credit_too_high');
         }
 
+        foreach ($input->gift ? [] : $input->payments as $payment) {
+            $this->accepted($input->branchId, $payment->method);
+        }
         $payments = $input->gift ? [] : $this->withoutChange($input->payments, $total);
         // La monnaie rendue : ce que le client a donné au-delà du total, en espèces (le reçu l'affiche).
         $given = $input->gift ? 0 : array_sum(array_map(fn (PaymentInput $p): int => $p->amountMinor, $input->payments));
@@ -489,5 +494,13 @@ final readonly class RecordSale
         }
 
         return array_reverse($kept);
+    }
+
+    /** Un moyen que la salle ne prend plus au comptoir est refusé (Réglages › Caisse). */
+    private function accepted(int $branchId, PaymentMethod $method): void
+    {
+        if (! $this->methods->accepts($branchId, $method)) {
+            throw SaleRefused::because('method_not_accepted', ['method' => $method->label()]);
+        }
     }
 }

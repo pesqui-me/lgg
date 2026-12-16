@@ -23,6 +23,7 @@ use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\CashClosing;
 use App\Modules\Sales\Models\CashSession;
 use App\Modules\Sales\Models\SalePayment;
+use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\CashDrawers;
@@ -372,6 +373,7 @@ final class CashDrawerPage extends Component
         BranchCodes $codes,
         BranchClock $clock,
         OutCategories $categories,
+        AcceptedMethods $accepted,
     ): View {
         $title = Translate::text(Gate::allows('sales.cash_out') ? 'sales::sales.drawer.nav_manager' : 'sales::sales.drawer.title');
         $branchId = $context->id();
@@ -435,7 +437,7 @@ final class CashDrawerPage extends Component
             'approvers' => $amount > $outCode->amountMinor ? $approvals->approvers($branchId, 'sales.cash_out') : [],
             'outPhotoUrl' => $this->photoPreview(),
             'denominations' => Denominations::for($currency),
-            'others' => $this->others($summary->others, $currency),
+            'others' => $this->others($summary->others, $currency, in_array(PaymentMethod::MobileMoney, $accepted->forBranch($branchId), true)),
         ];
 
         if ($this->step === 'reveal') {
@@ -581,7 +583,7 @@ final class CashDrawerPage extends Component
      * @param  array<string, array{amount: Money, count: int}>  $others
      * @return list<array{method: string, label: string, amount: Money, count: int}>
      */
-    private function others(array $others, string $currency): array
+    private function others(array $others, string $currency, bool $momo): array
     {
         $rows = [];
         foreach (PaymentMethod::desk() as $method) {
@@ -589,8 +591,8 @@ final class CashDrawerPage extends Component
                 continue;
             }
             $seen = $others[$method->value] ?? null;
-            // Mobile Money se pointe chaque jour ; les autres moyens n'apparaissent qu'une fois utilisés.
-            if ($seen === null && $method !== PaymentMethod::MobileMoney) {
+            // Mobile Money se pointe chaque jour (si la salle le prend) ; les autres moyens n'apparaissent qu'une fois utilisés.
+            if ($seen === null && ($method !== PaymentMethod::MobileMoney || ! $momo)) {
                 continue;
             }
             $rows[] = [

@@ -12,6 +12,7 @@ use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Modules\Sales\Console\RemindOpenCashSessionsCommand;
 use App\Modules\Sales\Console\SendTabRemindersCommand;
+use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Events\CashFloatDiffers;
 use App\Modules\Sales\Events\CashGapLarge;
 use App\Modules\Sales\Events\CashGapReported;
@@ -37,6 +38,7 @@ use App\Modules\Sales\Livewire\SaleList;
 use App\Modules\Sales\Livewire\SaleShow;
 use App\Modules\Sales\Livewire\SalesSettings;
 use App\Modules\Sales\Livewire\TabBoard;
+use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\CashRules;
 use App\Modules\Sales\Queries\DiscountLimits;
@@ -170,6 +172,8 @@ final class SalesServiceProvider extends ServiceProvider
             new SettingDefinition(CashRules::REMIND_HOUR, SettingType::Integer, CashRules::DEFAULT_REMIND_HOUR, SettingScope::Branch, 12, 24),
             // Les catégories de sortie (liste JSON) ; vide : les six de NOGYM.
             new SettingDefinition(OutCategories::KEY, SettingType::String, '', SettingScope::Branch),
+            // Les moyens de paiement acceptés au comptoir, salle par salle (tous par défaut).
+            ...array_map(fn (PaymentMethod $m): SettingDefinition => new SettingDefinition(AcceptedMethods::key($m), SettingType::Boolean, true, SettingScope::Branch), PaymentMethod::desk()),
         );
 
         $catalog->declare(

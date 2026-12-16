@@ -73,7 +73,7 @@
                 <fieldset>
                     <legend class="mb-2 text-[13px] font-bold tracking-wide">{{ __('sales::sales.refund.money_out') }}</legend>
                     <div role="group" class="grid grid-cols-2 gap-1 rounded-sm bg-surface-sunken p-1 sm:grid-cols-4">
-                        @foreach ($methods as $m)
+                        @foreach ($refundMethods as $m)
                             <button type="button" wire:click="pickRefundMethod('{{ $m->value }}')" aria-pressed="{{ $refundMethod === $m->value ? 'true' : 'false' }}"
                                     @class(['ng-press h-10 rounded-[6px] px-2 text-[14px] font-bold', 'bg-surface shadow-float' => $refundMethod === $m->value, 'text-ink-muted hover:text-ink' => $refundMethod !== $m->value])>{{ $m->label() }}</button>
                         @endforeach
