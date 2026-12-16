@@ -23,6 +23,7 @@ use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Jobs\SendTabMail;
 use App\Modules\Sales\Models\SaleTab;
 use App\Modules\Sales\Queries\BranchClock;
+use App\Modules\Sales\Queries\CashDrawers;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\TabRules;
 use App\Modules\Sales\Queries\Tabs;
@@ -210,12 +211,18 @@ final class TabBoard extends Component
     }
 
     /** « Encaisser » : tout ou partie de l'ardoise, par le moyen choisi ; le reçu part par e-mail. */
-    public function pay(PayTab $pay, Tabs $tabs, BranchContext $context, TabStatement $statement): void
+    public function pay(PayTab $pay, Tabs $tabs, BranchContext $context, TabStatement $statement, CashDrawers $drawers): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
         $this->payError = '';
         $tab = $this->tab($tabs, $context);
         if ($tab === null) {
+            return;
+        }
+        // Des espèces entrent dans le tiroir : la caisse de la personne doit être ouverte.
+        if ($this->method === PaymentMethod::Cash->value && $drawers->idFor($tab->branch_id, $this->actor()) === null) {
+            $this->payError = Translate::text('sales::sales.errors.drawer_needed');
+
             return;
         }
         try {

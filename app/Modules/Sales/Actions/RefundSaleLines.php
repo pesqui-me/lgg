@@ -21,6 +21,7 @@ use App\Modules\Sales\Models\SalePlanChange;
 use App\Modules\Sales\Models\SaleRefund;
 use App\Modules\Sales\Models\SaleRefundLine;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\CashDrawers;
 use App\Modules\Sales\Queries\SaleReturns;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -45,6 +46,7 @@ final readonly class RefundSaleLines
         private Offers $offers,
         private Stock $stock,
         private StaffApprovals $approvals,
+        private CashDrawers $drawers,
     ) {}
 
     /**
@@ -99,6 +101,8 @@ final readonly class RefundSaleLines
                 'approved_by' => ! $cancel && $request->approvedBy !== null && $request->approvedBy !== $by ? $request->approvedBy : null,
                 'created_by' => $by,
             ]);
+            // L'argent rendu sort de la caisse ouverte ici.
+            $drawer = $outs !== [] ? $this->drawers->idFor($sale->branch_id, $by) : null;
             foreach ($outs as $paidBy => $minor) {
                 SalePayment::query()->create([
                     'sale_id' => $sale->id,
@@ -108,6 +112,7 @@ final readonly class RefundSaleLines
                     'currency' => $sale->currency,
                     'reference' => $reference !== '' ? $reference : null,
                     'sale_refund_id' => $refund->id,
+                    'cash_session_id' => $drawer,
                     'created_by' => $by,
                 ]);
             }

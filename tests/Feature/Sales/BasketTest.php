@@ -56,6 +56,7 @@ beforeEach(function (): void {
     basketReceive($this->branch->id, $this->bar, 4);
     basketReceive($this->other->id, $this->water, 50);
     $this->cashier = app(InviteStaff::class)->handle(new NewStaff('Caisse Démo', 'caisse@example.test', Role::Reception, $this->branch->id));
+    openDrawer($this->cashier->id, $this->branch->id);
     app(BranchContext::class)->set($this->branch->id);
 });
 

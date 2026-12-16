@@ -21,6 +21,7 @@ use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\CashDrawers;
 use App\Modules\Sales\Queries\ReceiptSheet;
 use App\Modules\Sales\Queries\SaleHistory;
 use App\Modules\Sales\Queries\SaleReturns;
@@ -94,11 +95,16 @@ final class SaleShow extends Component
         $this->publicId = $this->sale($sale)->public_id;
     }
 
-    public function pay(AddSalePayment $add): void
+    public function pay(AddSalePayment $add, CashDrawers $drawers): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
         $this->error = '';
         $sale = $this->sale($this->publicId);
+        if ($this->method === PaymentMethod::Cash->value && $this->drawerMissing($sale, $drawers)) {
+            $this->error = __('sales::sales.errors.drawer_needed');
+
+            return;
+        }
         try {
             $minor = Money::fromDecimal($this->amount, $sale->currency)->amountMinor;
             $add->handle($sale, new PaymentInput(PaymentMethod::from($this->method), $minor, $this->reference), $this->actor());
@@ -182,7 +188,7 @@ final class SaleShow extends Component
         }
     }
 
-    public function refund(RefundSaleLines $refund, StaffApprovals $approvals): void
+    public function refund(RefundSaleLines $refund, StaffApprovals $approvals, SaleReturns $returns, CashDrawers $drawers): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
         $this->error = '';
@@ -191,6 +197,12 @@ final class SaleShow extends Component
         $why = RefundReason::tryFrom($this->refundWhy);
         if ($why === null) {
             $this->error = __('sales::sales.errors.refund_why_required');
+
+            return;
+        }
+        $out = $returns->moneyOut($sale, $returns->value($sale, array_map(intval(...), $this->picks)));
+        if ($out > 0 && $this->refundMethod === PaymentMethod::Cash->value && $this->drawerMissing($sale, $drawers)) {
+            $this->error = __('sales::sales.errors.drawer_needed');
 
             return;
         }
@@ -243,7 +255,7 @@ final class SaleShow extends Component
         $this->cancelWhy = $why !== null && in_array($why, RefundReason::forCancel(), true) ? $why->value : '';
     }
 
-    public function cancel(CancelSale $cancel): void
+    public function cancel(CancelSale $cancel, CashDrawers $drawers): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
         $this->error = '';
@@ -253,8 +265,15 @@ final class SaleShow extends Component
 
             return;
         }
+        $sale = $this->sale($this->publicId);
+        $cash = (int) $sale->payments()->where('method', PaymentMethod::Cash->value)->sum('amount_minor');
+        if ($cash > 0 && $this->drawerMissing($sale, $drawers)) {
+            $this->error = __('sales::sales.errors.drawer_needed');
+
+            return;
+        }
         try {
-            $done = $cancel->handle($this->sale($this->publicId), $why, $this->cancelOther, $this->actor());
+            $done = $cancel->handle($sale, $why, $this->cancelOther, $this->actor());
             $this->doneRefund = $done->public_id;
             $this->cancelling = false;
         } catch (SaleRefused $e) {
@@ -409,5 +428,11 @@ final class SaleShow extends Component
     private function sale(string $publicId): Sale
     {
         return Sale::query()->where('public_id', $publicId)->firstOrFail();
+    }
+
+    /** Des espèces entrent ou sortent du tiroir : il faut que la caisse de la personne soit ouverte. */
+    private function drawerMissing(Sale $sale, CashDrawers $drawers): bool
+    {
+        return $drawers->idFor($sale->branch_id, $this->actor()) === null;
     }
 }

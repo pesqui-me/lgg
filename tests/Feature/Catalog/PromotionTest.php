@@ -77,6 +77,8 @@ beforeEach(function (): void {
     $this->owner = app(InviteStaff::class)->handle(new NewStaff('Propriétaire Démo', 'owner@example.test', Role::Owner));
     $this->manager = app(InviteStaff::class)->handle(new NewStaff('Gérant Démo', 'gerant@example.test', Role::Manager, $this->branchA));
     $this->reception = app(InviteStaff::class)->handle(new NewStaff('Accueil Démo', 'accueil@example.test', Role::Reception, $this->branchA));
+    openDrawer($this->manager->id, $this->branchA);
+    openDrawer($this->reception->id, $this->branchA);
 
     // « Illimité » : 1 mois à 15 000 F dans A, 17 000 F dans B ; 3 mois à 40 500 F dans A.
     $this->offer = app(CreateOffer::class)->handle(new OfferInput(['fr' => 'Illimité'], OfferKind::Membership, [

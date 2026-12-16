@@ -10,6 +10,7 @@ use App\Modules\Sales\Events\SalePaymentRecorded;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SalePayment;
+use App\Modules\Sales\Queries\CashDrawers;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class AddSalePayment
 {
+    public function __construct(private CashDrawers $drawers) {}
+
     public function handle(Sale $sale, PaymentInput $payment, ?int $by = null): SalePayment
     {
         if ($sale->refunded_at !== null) {
@@ -42,6 +45,7 @@ final readonly class AddSalePayment
                 'amount_minor' => $payment->amountMinor,
                 'currency' => $sale->currency,
                 'reference' => $payment->reference !== null && trim($payment->reference) !== '' ? trim($payment->reference) : null,
+                'cash_session_id' => $this->drawers->idFor($sale->branch_id, $by),
                 'created_by' => $by,
             ]);
             SalePaymentRecorded::dispatch($sale->id, $sale->branch_id);

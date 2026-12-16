@@ -10,6 +10,8 @@ use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Models\OfferDuration;
 use App\Modules\Licensing\Licence;
 use App\Modules\Licensing\LicenceVerifier;
+use App\Modules\Sales\Actions\OpenCashSession;
+use App\Modules\Sales\Models\CashSession;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -106,4 +108,10 @@ function seesInOrder(string $html, array $parts): void
         expect($found)->not->toBeFalse('« '.$part.' » manque après la position '.$at);
         $at = (int) $found + mb_strlen(e($part));
     }
+}
+
+/** Ouvre la caisse d'une personne (Ma caisse) : sans caisse ouverte, l'accueil n'encaisse pas d'espèces. */
+function openDrawer(int $staffId, int $branchId, int $floatMinor = 0): CashSession
+{
+    return app(OpenCashSession::class)->handle($branchId, null, $staffId, $floatMinor);
 }

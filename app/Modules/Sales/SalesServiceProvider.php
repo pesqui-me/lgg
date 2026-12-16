@@ -10,7 +10,12 @@ use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Modules\Sales\Console\RemindOpenCashSessionsCommand;
 use App\Modules\Sales\Console\SendTabRemindersCommand;
+use App\Modules\Sales\Events\CashFloatDiffers;
+use App\Modules\Sales\Events\CashGapLarge;
+use App\Modules\Sales\Events\CashGapReported;
+use App\Modules\Sales\Events\CashLeftOpen;
 use App\Modules\Sales\Events\SaleCancelled;
 use App\Modules\Sales\Events\SaleRecorded;
 use App\Modules\Sales\Events\SaleRefunded;
@@ -33,6 +38,7 @@ use App\Modules\Sales\Livewire\SaleShow;
 use App\Modules\Sales\Livewire\SalesSettings;
 use App\Modules\Sales\Livewire\TabBoard;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\CashRules;
 use App\Modules\Sales\Queries\DiscountLimits;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\SaleCommands;
@@ -81,7 +87,11 @@ final class SalesServiceProvider extends ServiceProvider
         // Une fiche fusionnée garde les ventes et l'ardoise du doublon.
         Event::listen(ClientsMerged::class, MoveSalesOnMerge::class);
         $navigation->add(new NavItem('sales', 'sales::sales.nav', 'sales.index', 'shopping-bag', ['sales.view'], order: 20, activeRoutes: 'sales.*'));
-        $navigation->add(new NavItem('sales-tabs', 'sales::sales.tab.nav', 'tabs.index', 'notebook-pen', ['sales.sell'], order: 21, activeRoutes: 'tabs.*',
+        // Ma caisse (accueil) : la caisse du poste, ouverte, sorties, fermeture. Le gérant et la direction
+        // ont « Caisses » à la place : leur caisse, celles de la salle et les ardoises (maquettes validées).
+        $navigation->add(new NavItem('sales-drawer', 'sales::sales.drawer.nav', 'drawer.index', 'banknote', ['sales.sell'], order: 21, activeRoutes: 'drawer.*', hiddenFor: ['sales.cash_out']));
+        $navigation->add(new NavItem('sales-drawers', 'sales::sales.drawer.nav_manager', 'drawer.index', 'banknote', ['sales.cash_out'], order: 21, activeRoutes: 'drawer.*|tabs.*'));
+        $navigation->add(new NavItem('sales-tabs', 'sales::sales.tab.nav', 'tabs.index', 'notebook-pen', ['sales.sell'], order: 22, activeRoutes: 'tabs.*', hiddenFor: ['sales.cash_out'],
             // Ardoises ouvertes depuis le délai du rappel, dans la salle regardée.
             badge: function (): ?int {
                 $branchId = app(BranchContext::class)->id();
@@ -106,7 +116,7 @@ final class SalesServiceProvider extends ServiceProvider
         $member->add('sales.member-tab', MemberPagePanels::TOP);
         $member->add('sales.member-receipts', MemberPagePanels::BOTTOM);
         if ($this->app->runningInConsole()) {
-            $this->commands([SendTabRemindersCommand::class]);
+            $this->commands([SendTabRemindersCommand::class, RemindOpenCashSessionsCommand::class]);
         }
         // Sur la fiche, les ventes vivent dans le journal ; « Vendre » est dans l'en-tête.
         $journal->add('sales', SalesJournal::class, 'sales.view', 'shopping-bag');
@@ -151,6 +161,12 @@ final class SalesServiceProvider extends ServiceProvider
             new SettingDefinition(TabRules::ENABLED, SettingType::Boolean, TabRules::DEFAULT_ENABLED, SettingScope::Branch),
             new SettingDefinition(TabRules::LIMIT, SettingType::Integer, TabRules::DEFAULT_LIMIT, SettingScope::Branch, 1),
             new SettingDefinition(TabRules::REMIND, SettingType::Integer, TabRules::DEFAULT_REMIND, SettingScope::Branch, 1, 60),
+            // La journée de caisse : seuil du code du gérant pour une sortie, écart toléré, écart qui
+            // prévient la direction (unités mineures), heure du rappel d'une caisse encore ouverte.
+            new SettingDefinition(CashRules::OUT_CODE, SettingType::Integer, CashRules::DEFAULT_OUT_CODE, SettingScope::Branch, 0),
+            new SettingDefinition(CashRules::GAP_TOLERANCE, SettingType::Integer, CashRules::DEFAULT_GAP_TOLERANCE, SettingScope::Branch, 0),
+            new SettingDefinition(CashRules::GAP_DIRECTION, SettingType::Integer, CashRules::DEFAULT_GAP_DIRECTION, SettingScope::Branch, 0),
+            new SettingDefinition(CashRules::REMIND_HOUR, SettingType::Integer, CashRules::DEFAULT_REMIND_HOUR, SettingScope::Branch, 12, 24),
         );
 
         $catalog->declare(
@@ -170,6 +186,20 @@ final class SalesServiceProvider extends ServiceProvider
             // L'accueil n'a pas pu mettre un produit sur une ardoise (plafond) : le gérant le voit.
             new EventDefinition(TabLimitReached::KEY, TabLimitReached::class, 'sales', ['client', 'due', 'limit', 'amount'], ['due_minor'], defaultRules: [
                 new Rule(TabLimitReached::KEY.'.manager', TabLimitReached::KEY, [Recipient::role('manager')], [Channel::InApp]),
+            ]),
+            // La journée de caisse : fond différent à l'ouverture, écart à la fermeture (gérant ; au-delà
+            // du seuil, direction), caisse encore ouverte le soir.
+            new EventDefinition(CashFloatDiffers::KEY, CashFloatDiffers::class, 'sales', ['staff', 'float', 'proposed'], ['gap_minor'], defaultRules: [
+                new Rule(CashFloatDiffers::KEY.'.manager', CashFloatDiffers::KEY, [Recipient::role('manager')], [Channel::InApp]),
+            ]),
+            new EventDefinition(CashGapReported::KEY, CashGapReported::class, 'sales', ['staff', 'gap', 'reason'], ['gap_minor'], defaultRules: [
+                new Rule(CashGapReported::KEY.'.manager', CashGapReported::KEY, [Recipient::role('manager')], [Channel::InApp]),
+            ]),
+            new EventDefinition(CashGapLarge::KEY, CashGapLarge::class, 'sales', ['staff', 'gap', 'reason'], ['gap_minor'], defaultRules: [
+                new Rule(CashGapLarge::KEY.'.direction', CashGapLarge::KEY, [Recipient::role('director'), Recipient::role('owner')], [Channel::InApp], allBranches: true),
+            ]),
+            new EventDefinition(CashLeftOpen::KEY, CashLeftOpen::class, 'sales', ['staff', 'since'], [], defaultRules: [
+                new Rule(CashLeftOpen::KEY.'.manager', CashLeftOpen::KEY, [Recipient::role('manager')], [Channel::InApp]),
             ]),
         );
     }

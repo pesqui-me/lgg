@@ -77,6 +77,8 @@ enum Permission: string
     case SalesChangePlan = 'sales.change_plan';
     /** Réglages › Caisse (reçu, et la suite du module Caisse) : direction seule. */
     case SalesConfigure = 'sales.configure';
+    /** Accorder une sortie de caisse au-delà du seuil (code de poste à l'accueil) : gérant et direction. */
+    case SalesCashOut = 'sales.cash_out';
     /** Voir les produits et le stock de la salle (prix, coût moyen, alertes) : gérant et direction. */
     case InventoryView = 'inventory.view';
     /** Entrer une livraison en stock, avec son coût : gérant et direction. */
@@ -108,6 +110,7 @@ enum Permission: string
             self::SalesDiscount,
             self::SalesRefund,
             self::SalesChangePlan,
+            self::SalesCashOut,
         ];
     }
 }

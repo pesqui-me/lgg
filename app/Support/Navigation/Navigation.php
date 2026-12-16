@@ -35,7 +35,9 @@ final class Navigation
     {
         $items = array_values(array_filter(
             $this->items,
-            fn (NavItem $item): bool => $item->section === $section && ($item->abilities === [] || $allows($item->abilities)),
+            fn (NavItem $item): bool => $item->section === $section
+                && ($item->abilities === [] || $allows($item->abilities))
+                && ($item->hiddenFor === [] || ! $allows($item->hiddenFor)),
         ));
 
         usort($items, fn (NavItem $a, NavItem $b): int => [$a->order, $a->key] <=> [$b->order, $b->key]);

@@ -138,6 +138,7 @@ it('numérote les ventes par succursale et refuse une offre non vendue', functio
 
 it('vend depuis la caisse et cache la vente aux autres succursales', function (): void {
     $cashier = app(InviteStaff::class)->handle(new NewStaff('Caisse Démo', 'caisse@example.test', Role::Cashier, $this->branch->id));
+    openDrawer($cashier->id, $this->branch->id);
     app(BranchContext::class)->set($this->branch->id);
 
     Livewire::actingAs($cashier)->test(SaleDesk::class, ['clientRef' => $this->person->code])
@@ -166,6 +167,7 @@ it('vend depuis la caisse et cache la vente aux autres succursales', function ()
 it('réserve la remise et le remboursement aux bons rôles', function (): void {
     $reception = app(InviteStaff::class)->handle(new NewStaff('Accueil Démo', 'accueil@example.test', Role::Reception, $this->branch->id));
     $coach = app(InviteStaff::class)->handle(new NewStaff('Coach Démo', 'coach@example.test', Role::Coach, $this->branch->id));
+    openDrawer($reception->id, $this->branch->id);
     app(BranchContext::class)->set($this->branch->id);
 
     // L'accueil fait une remise jusqu'à sa part (10 %) ; au-delà, le gérant tape son code.

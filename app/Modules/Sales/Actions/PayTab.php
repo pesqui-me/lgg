@@ -13,6 +13,7 @@ use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SalePayment;
 use App\Modules\Sales\Models\SaleTab;
 use App\Modules\Sales\Models\SaleTabPayment;
+use App\Modules\Sales\Queries\CashDrawers;
 use App\Modules\Sales\Queries\Tabs;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,8 @@ use Illuminate\Support\Facades\DB;
  */
 final readonly class PayTab
 {
+    public function __construct(private CashDrawers $drawers) {}
+
     public function handle(SaleTab $tab, PaymentInput $payment, ?int $by = null): SaleTabPayment
     {
         if ($payment->amountMinor <= 0 || $payment->method === PaymentMethod::Online) {
@@ -54,6 +57,7 @@ final readonly class PayTab
                 'created_by' => $by,
             ]);
             $left = $payment->amountMinor;
+            $drawer = $this->drawers->idFor($locked->branch_id, $by);
             foreach ($locked->sales as $sale) {
                 /** @var Sale $sale */
                 $part = min($left, $sale->balance()->amountMinor);
@@ -68,6 +72,7 @@ final readonly class PayTab
                     'currency' => $sale->currency,
                     'reference' => $reference,
                     'tab_payment_id' => $row->id,
+                    'cash_session_id' => $drawer,
                     'created_by' => $by,
                 ]);
                 SalePaymentRecorded::dispatch($sale->id, $sale->branch_id);
