@@ -15,5 +15,10 @@ return [
             'title' => 'Venta :reference anulada',
             'body' => ':amount devueltos. Motivo: :reason',
         ],
+        'tab_limit_reached' => [
+            'label' => 'Fiado: límite alcanzado',
+            'title' => 'Límite del fiado de :client',
+            'body' => 'Recepción no pudo añadir :amount: el fiado está en :due de :limit.',
+        ],
     ],
 ];

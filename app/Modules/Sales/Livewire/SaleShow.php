@@ -271,7 +271,7 @@ final class SaleShow extends Component
 
     public function render(Clients $clients, BranchCodes $codes, BranchClock $clock, StaffDirectory $directory, ReceiptSheet $sheet, EmailSaleReceipt $email, SaleReturns $returns, SaleHistory $history, StaffApprovals $approvals): View
     {
-        $sale = $this->sale($this->publicId)->load(['lines', 'payments', 'planChange', 'prints', 'refunds.lines']);
+        $sale = $this->sale($this->publicId)->load(['lines', 'payments', 'planChange', 'prints', 'refunds.lines', 'tab']);
         $tz = $clock->timezone($sale->branch_id);
         $locale = app()->getLocale();
         $names = $directory->names(array_values(array_filter([$sale->planChange?->approved_by, $sale->discount_approved_by, $sale->brought_by, $sale->created_by])));
@@ -293,7 +293,9 @@ final class SaleShow extends Component
             'tz' => $tz,
             'seller' => $names[$sale->created_by ?? 0] ?? '',
             'methods' => PaymentMethod::desk(),
-            'canPay' => $canSell,
+            // Sur l'ardoise : la vente se règle depuis l'ardoise du client, pas ici.
+            'canPay' => $canSell && $sale->tab_id === null,
+            'tabUrl' => $sale->tab !== null ? route('tabs.index', ['ardoise' => $sale->tab->public_id]) : null,
             'canSell' => $canSell,
             'canRefund' => $canRefund,
             'locale' => $locale,

@@ -19,6 +19,7 @@ use App\Modules\Inventory\Data\SellableProduct;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Sales\Actions\CancelSale;
 use App\Modules\Sales\Actions\EmailSaleReceipt;
+use App\Modules\Sales\Actions\PutOnTab;
 use App\Modules\Sales\Actions\RecordSale;
 use App\Modules\Sales\Data\NewSale;
 use App\Modules\Sales\Data\PaymentInput;
@@ -31,6 +32,7 @@ use App\Modules\Sales\Enums\RefundReason;
 use App\Modules\Sales\Enums\SaleStatus;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
+use App\Modules\Sales\Models\SaleTab;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\DeskCatalog;
@@ -40,6 +42,9 @@ use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\ReceiptSheet;
 use App\Modules\Sales\Queries\SaleHistory;
 use App\Modules\Sales\Queries\SaleReturns;
+use App\Modules\Sales\Queries\TabRules;
+use App\Modules\Sales\Queries\Tabs;
+use App\Modules\Sales\Queries\TabStatement;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\ClientStatuses;
 use App\Support\Money\Money;
@@ -758,6 +763,56 @@ final class SaleDesk extends Component
         $this->sold = $sale->public_id;
     }
 
+    /**
+     * « Produits sur l'ardoise » : le client connu prend ses produits maintenant et paiera plus
+     * tard. Rien n'est encaissé ; au-delà du plafond de la salle, c'est refusé et le gérant le sait.
+     */
+    public function putOnTab(PutOnTab $put, Offers $offers, BranchContext $context, Settings $settings): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->error = '';
+        $branchId = $context->id();
+        if ($branchId === null || $this->sold !== '' || $this->personId === null) {
+            return;
+        }
+        $totals = $this->totals($offers, $context, $settings);
+        if ($totals === null) {
+            return;
+        }
+        $products = [];
+        foreach ($this->basket as $publicId => $quantity) {
+            $products[] = new SaleProductInput((string) $publicId, $quantity);
+        }
+        // Les formules ne vont jamais sur l'ardoise : le bouton n'apparaît qu'avec des produits seuls.
+        if (collect($this->lines)->contains(fn (array $line): bool => $line['offer'] !== '')) {
+            $this->error = __('sales::sales.errors.tab_products_only');
+
+            return;
+        }
+        try {
+            $id = auth()->id();
+            $sale = $put->handle(new NewSale(
+                personId: $this->personId,
+                branchId: $branchId,
+                lines: [],
+                payments: [],
+                discountMinor: $totals['discount']->amountMinor,
+                discountReason: $this->discountReason,
+                note: $this->note,
+                gift: $this->gift,
+                products: $products,
+                discountApprovedBy: $this->discountApprovedBy !== null && $totals['percent'] <= $this->discountApprovedPercent ? $this->discountApprovedBy : null,
+                broughtBy: $this->broughtBy !== '' ? (int) $this->broughtBy : null,
+            ), is_int($id) ? $id : null);
+        } catch (SaleRefused $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+
+        $this->sold = $sale->public_id;
+    }
+
     /** Ticket suivant : on garde la succursale, on repart de zéro. */
     public function newSale(BranchContext $context, BranchClock $clock): void
     {
@@ -836,7 +891,40 @@ final class SaleDesk extends Component
             'coaches' => $branchId !== null && $sale === null ? $this->coaches($branchId) : [],
             ...$this->receiptActions($sale, $locale),
             ...$this->cancelPanel($sale, $clock, $locale),
+            ...$this->tabPanel($branchId, $sale, $locale),
         ]);
+    }
+
+    /**
+     * L'ardoise du client dans la salle : ce qu'il doit sur quel plafond (sur sa carte), si ses
+     * produits peuvent y aller, et la vente qui vient d'y être mise.
+     *
+     * @return array{tabOn: bool, tabDue: ?Money, tabLimit: ?Money, soldTab: bool, tabUrl: ?string, tabPaper: ?Receipt}
+     */
+    private function tabPanel(?int $branchId, ?Sale $sale, string $locale): array
+    {
+        $none = ['tabOn' => false, 'tabDue' => null, 'tabLimit' => null, 'soldTab' => false, 'tabUrl' => null, 'tabPaper' => null];
+        if ($branchId === null || $this->personId === null) {
+            return $none;
+        }
+        $rules = app(TabRules::class);
+        $tab = $sale?->tab_id !== null
+            ? SaleTab::query()->withoutGlobalScope('branch')->with(Tabs::WITH)->find($sale->tab_id)
+            : app(Tabs::class)->open($this->personId, $branchId);
+        if (! $rules->enabled($branchId) && $tab === null) {
+            return $none;
+        }
+        $currency = $tab->currency ?? (string) app(Settings::class)->get('organization.currency');
+
+        return [
+            'tabOn' => $rules->enabled($branchId) && Gate::allows('sales.sell'),
+            'tabDue' => $tab?->due(),
+            'tabLimit' => $rules->limit($branchId, $currency),
+            'soldTab' => $sale?->tab_id !== null,
+            'tabUrl' => $tab !== null ? route('tabs.index', ['ardoise' => $tab->public_id]) : null,
+            // Vente mise sur l'ardoise : à droite, le relevé de l'ardoise plutôt que le reçu de la vente.
+            'tabPaper' => $sale?->tab_id !== null && $tab !== null ? app(TabStatement::class)->receipt($tab, $locale) : null,
+        ];
     }
 
     /** Une erreur ? Le vendeur annule la vente qu'il vient d'encaisser, dans les 15 minutes, sans code. */

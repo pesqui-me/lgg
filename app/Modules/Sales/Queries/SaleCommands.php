@@ -79,7 +79,7 @@ final readonly class SaleCommands implements CommandSource
                 match ($status) {
                     SaleStatus::Refunded, SaleStatus::Unpaid => 'danger',
                     SaleStatus::Partial, SaleStatus::PartlyRefunded => 'warning',
-                    SaleStatus::Paid, SaleStatus::Cancelled => 'neutral',
+                    SaleStatus::Paid, SaleStatus::Cancelled, SaleStatus::WrittenOff => 'neutral',
                 },
             );
         }

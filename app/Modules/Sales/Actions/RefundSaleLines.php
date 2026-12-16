@@ -33,7 +33,8 @@ use Illuminate\Support\Facades\DB;
  * code d'un gérant ; le gérant n'a rien à taper.
  *
  * Une annulation (par le vendeur, dans les 15 minutes : voir CancelSale) rend tout, par les
- * moyens payés, sans code.
+ * moyens payés, sans code. Un retrait d'ardoise (RemoveTabLine, CancelTab) ne rend jamais
+ * d'argent : seul ce qui n'est pas encore réglé se retire, sans code.
  */
 final readonly class RefundSaleLines
 {
@@ -46,8 +47,13 @@ final readonly class RefundSaleLines
         private StaffApprovals $approvals,
     ) {}
 
-    public function handle(Sale $sale, RefundRequest $request, ?int $by = null, bool $cancel = false): SaleRefund
+    /**
+     * @param  'cancel'|'refund'|'tab'  $kind  SaleRefund::CANCEL, REFUND ou TAB
+     */
+    public function handle(Sale $sale, RefundRequest $request, ?int $by = null, string $kind = SaleRefund::REFUND): SaleRefund
     {
+        $cancel = $kind === SaleRefund::CANCEL;
+        $tab = $kind === SaleRefund::TAB;
         $sale->load(['payments', 'lines', 'planChange', 'refunds.lines']);
         if ($sale->refunded_at !== null) {
             throw SaleRefused::because('already_refunded');
@@ -58,7 +64,7 @@ final readonly class RefundSaleLines
         if ($request->reason === RefundReason::Other && mb_strlen($text) < 5) {
             throw SaleRefused::because('reason_required');
         }
-        if (! $cancel && $by !== null && ! $this->approvals->allows($request->approvedBy ?? $by, $sale->branch_id, 'sales.refund')) {
+        if ($kind === SaleRefund::REFUND && $by !== null && ! $this->approvals->allows($request->approvedBy ?? $by, $sale->branch_id, 'sales.refund')) {
             throw SaleRefused::because('refund_needs_manager');
         }
         $this->checkRights($sale, $lines, $picked);
@@ -70,15 +76,19 @@ final readonly class RefundSaleLines
             $value += $values[$id];
         }
         $out = $this->returns->moneyOut($sale, $value);
+        if ($tab && $out > 0) {
+            // Déjà réglé, même en partie : ce n'est plus un retrait d'ardoise, c'est un remboursement.
+            throw SaleRefused::because('tab_line_paid');
+        }
         $outs = $cancel ? $this->paidBy($sale) : ($out > 0 ? [$this->method($request->method)->value => $out] : []);
         $method = $cancel ? (count($outs) === 1 ? PaymentMethod::from((string) array_key_first($outs)) : null) : ($out > 0 ? $request->method : null);
         $reference = $method !== null && $method !== PaymentMethod::Cash ? mb_substr(trim($request->reference), 0, 60) : '';
 
-        return DB::transaction(function () use ($sale, $request, $by, $cancel, $lines, $picked, $values, $value, $outs, $method, $reference, $text): SaleRefund {
+        return DB::transaction(function () use ($sale, $request, $by, $kind, $cancel, $tab, $lines, $picked, $values, $value, $outs, $method, $reference, $text): SaleRefund {
             $refund = SaleRefund::query()->create([
                 'sale_id' => $sale->id,
                 'branch_id' => $sale->branch_id,
-                'kind' => $cancel ? SaleRefund::CANCEL : SaleRefund::REFUND,
+                'kind' => $kind,
                 'value_minor' => $value,
                 'amount_minor' => array_sum($outs),
                 'currency' => $sale->currency,
@@ -144,6 +154,10 @@ final readonly class RefundSaleLines
             }
 
             $amount = Money::of($refund->amount_minor, $sale->currency);
+            if ($tab) {
+                // Retiré de l'ardoise : rien n'était payé, personne à prévenir.
+                return $refund->load('lines');
+            }
             if ($cancel) {
                 SaleCancelled::dispatch($sale->id, $sale->branch_id, $saleRef, $amount->format((string) config('app.locale')), $amount->amountMinor, $reasonText, $by);
             } else {

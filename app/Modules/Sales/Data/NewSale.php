@@ -46,5 +46,10 @@ final readonly class NewSale
         public ?int $discountApprovedBy = null,
         /** « Amené par » : le coach de la salle qui a fait venir le client. */
         public ?int $broughtBy = null,
+        /**
+         * Produits mis sur l'ardoise du client (PutOnTab) : rien n'est encaissé maintenant, le
+         * client paiera plus tard, en une ou plusieurs fois.
+         */
+        public ?int $tabId = null,
     ) {}
 }

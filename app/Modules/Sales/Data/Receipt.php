@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Data;
 
 /**
- * Le reçu d'une vente, prêt à imprimer, à montrer en ligne ou à envoyer : textes déjà écrits dans
- * la langue du reçu.
+ * Le reçu d'une vente (ou le relevé d'une ardoise), prêt à imprimer, à montrer en ligne ou à
+ * envoyer : textes déjà écrits dans la langue du reçu.
  */
 final readonly class Receipt
 {
@@ -38,6 +38,16 @@ final readonly class Receipt
         public string $link,
         public string $approver,
         public string $locale,
+        /** Le titre du papier (« Ardoise ») ; null : « Reçu ». */
+        public ?string $title = null,
+        /** Le libellé du total (« Pris ») ; null : « Total ». */
+        public ?string $totalLabel = null,
+        /** Un tampon sous les paiements (« Soldée »). */
+        public ?string $stamp = null,
+        /** La phrase au-dessus du papier en ligne ; null : celle du reçu. */
+        public ?string $intro = null,
+        /** La phrase sous le QR ; null : celle du reçu. */
+        public ?string $scan = null,
     ) {}
 
     public function isCopy(): bool

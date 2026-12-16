@@ -19,6 +19,9 @@ Schedule::command('notifications:escalate')->everyFifteenMinutes()->withoutOverl
 // Rappels automatiques aux clients (fins d'abonnement, de pause, carnets), entre 8 h et 20 h.
 Schedule::command('entitlements:send-reminders')->everyFifteenMinutes()->withoutOverlapping();
 
+// Rappel aux clients dont l'ardoise est ouverte depuis le délai de leur salle, entre 8 h et 20 h.
+Schedule::command('sales:remind-tabs')->everyFifteenMinutes()->withoutOverlapping();
+
 // Point du lundi au gérant et à la direction, à partir de 8 h (heure de chaque succursale).
 Schedule::command('entitlements:weekly-report')->everyFifteenMinutes()->withoutOverlapping();
 

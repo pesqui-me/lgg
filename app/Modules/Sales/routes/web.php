@@ -3,12 +3,15 @@
 declare(strict_types=1);
 
 use App\Modules\Sales\Http\PublicReceiptController;
+use App\Modules\Sales\Http\PublicTabController;
 use App\Modules\Sales\Http\ReceiptController;
 use App\Modules\Sales\Http\ReceiptPrintController;
+use App\Modules\Sales\Http\TabStatementController;
 use App\Modules\Sales\Livewire\SaleDesk;
 use App\Modules\Sales\Livewire\SaleList;
 use App\Modules\Sales\Livewire\SaleShow;
 use App\Modules\Sales\Livewire\SalesSettings;
+use App\Modules\Sales\Livewire\TabBoard;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('admin')->prefix('admin')->group(function (): void {
@@ -17,9 +20,15 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::livewire('/ventes/{sale}', SaleShow::class)->name('sales.show');
     Route::get('/ventes/{sale}/recu', ReceiptController::class)->name('sales.receipt');
     Route::post('/ventes/{sale}/recu/impression', ReceiptPrintController::class)->name('sales.receipt.printed');
+    // Les ardoises de la salle (accueil) et le relevé d'une ardoise à imprimer.
+    Route::livewire('/caisse/ardoises', TabBoard::class)->name('tabs.index');
+    Route::get('/caisse/ardoises/{tab}/releve', TabStatementController::class)->name('tabs.statement');
     // Un réglage de la direction (menu Réglages) : le reçu, puis le reste de la caisse.
     Route::livewire('/caisse/reglages', SalesSettings::class)->name('settings.sales');
 });
 
 // Le reçu en ligne du client (QR code, WhatsApp, e-mail) : lien signé, sans compte.
 Route::middleware(['web', 'signed', 'throttle:60,1'])->get('/recu/{sale}', PublicReceiptController::class)->name('sales.receipt.public');
+
+// L'ardoise en ligne du client (e-mail, WhatsApp) : lien signé, sans compte, toujours à jour.
+Route::middleware(['web', 'signed', 'throttle:60,1'])->get('/ardoise/{tab}', PublicTabController::class)->name('tabs.public');

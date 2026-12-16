@@ -50,7 +50,8 @@ use Illuminate\Support\Facades\DB;
  * déduit du total ses jours payés restants : l'avoir.
  * Le panier mêle offres et produits (boissons, compléments, accessoires) : les produits sortent du
  * stock de la salle, sans jamais bloquer la vente. Sans fiche client (client de passage), seuls des
- * produits se vendent, payés en entier.
+ * produits se vendent, payés en entier. Des produits mis sur l'ardoise d'un client (PutOnTab)
+ * sortent du stock tout de suite et se paient plus tard.
  */
 final readonly class RecordSale
 {
@@ -85,6 +86,10 @@ final readonly class RecordSale
         }
         if ($input->lines === [] && $input->products === []) {
             throw SaleRefused::because('no_lines');
+        }
+        // Sur l'ardoise : des produits seulement, pour un client connu, sans rien encaisser.
+        if ($input->tabId !== null && ($personId === null || $input->lines !== [] || $input->gift || $input->payments !== [])) {
+            throw SaleRefused::because('tab_products_only');
         }
 
         $locale = (string) config('app.locale');
@@ -171,7 +176,7 @@ final readonly class RecordSale
             // Personne à qui faire crédit : le client de passage paie tout.
             throw SaleRefused::because('walk_in_pays_in_full');
         }
-        if ($paid < $total && ! (bool) $this->settings->get('sales.allow_credit', $input->branchId)) {
+        if ($paid < $total && $input->tabId === null && ! (bool) $this->settings->get('sales.allow_credit', $input->branchId)) {
             throw SaleRefused::because('must_pay_in_full');
         }
 
@@ -183,6 +188,7 @@ final readonly class RecordSale
                 'branch_id' => $input->branchId,
                 'number' => $number,
                 'person_id' => $personId,
+                'tab_id' => $input->tabId,
                 'currency' => $currency,
                 'subtotal_minor' => $subtotal,
                 'discount_minor' => $discount,

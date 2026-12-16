@@ -35,6 +35,6 @@ final readonly class CancelSale
             $all[$id] = $line->left();
         }
 
-        return $this->refund->handle($sale, new RefundRequest($all, $reason, $text), $by, cancel: true);
+        return $this->refund->handle($sale, new RefundRequest($all, $reason, $text), $by, SaleRefund::CANCEL);
     }
 }
