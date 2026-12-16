@@ -40,5 +40,25 @@ return [
             'title' => 'La caisse de :staff n\'est pas fermée',
             'body' => 'Ouverte :since. Rien ne se ferme tout seul : elle se ferme en comptant le tiroir.',
         ],
+        'cash_out_large' => [
+            'label' => 'Caisse : grosse sortie (code du gérant)',
+            'title' => ':amount sortis de la caisse de :staff',
+            'body' => ':category · :reason. Accordé par :approver.',
+        ],
+        'discount_granted' => [
+            'label' => 'Remise avec le code du gérant',
+            'title' => 'Remise de :percent % sur :reference',
+            'body' => ':discount, accordée par :approver. Motif : :reason',
+        ],
+        'credit_note_issued' => [
+            'label' => 'Avoir sur une facture',
+            'title' => 'Avoir :reference sur la facture :invoice',
+            'body' => ':customer · :amount. Motif : :reason',
+        ],
+        'tab_reminded' => [
+            'label' => 'Ardoise : rappel envoyé au client',
+            'title' => 'Rappel d\'ardoise envoyé à :client',
+            'body' => 'Son ardoise est à :due, ouverte depuis :days jours.',
+        ],
     ],
 ];

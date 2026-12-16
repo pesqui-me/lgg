@@ -6,6 +6,7 @@ namespace App\Modules\Sales\Actions;
 
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Organization\Contracts\Branches;
+use App\Modules\Sales\Events\TabReminded;
 use App\Modules\Sales\Jobs\SendTabMail;
 use App\Modules\Sales\Models\SaleTab;
 use App\Modules\Sales\Queries\TabRules;
@@ -56,8 +57,8 @@ final readonly class SendTabReminders
             if ($tab->created_at->greaterThan($cutoff) || ($tab->reminded_at !== null && $tab->reminded_at->greaterThan($cutoff))) {
                 continue;
             }
-            $email = $this->clients->findById($tab->person_id)?->email;
-            if (! SendTabMail::reachable($email)) {
+            $client = $this->clients->findById($tab->person_id);
+            if ($client === null || ! SendTabMail::reachable($client->email)) {
                 continue;
             }
             // Un seul passage prend le rappel, même si deux tournent en même temps.
@@ -66,6 +67,16 @@ final readonly class SendTabReminders
                 ->update(['reminded_at' => $now]);
             if ($claimed === 1) {
                 SendTabMail::dispatch($tab->id, SendTabMail::REMINDER);
+                $due = $tab->due();
+                TabReminded::dispatch(
+                    $branchId,
+                    $client->name,
+                    $due->format((string) config('app.locale')),
+                    $due->amountMinor,
+                    (int) $tab->created_at->diffInDays($now, true),
+                    route('tabs.index', ['ardoise' => $tab->public_id], false),
+                    null,
+                );
                 $sent++;
             }
         }

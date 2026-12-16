@@ -11,6 +11,7 @@ use App\Modules\Identity\Contracts\StaffApprovals;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Identity\Enums\Role;
 use App\Modules\Inventory\Contracts\Stock;
+use App\Modules\Inventory\Data\SellableProduct;
 use App\Modules\Sales\Data\InvoiceCustomer;
 use App\Modules\Sales\Data\NewQuote;
 use App\Modules\Sales\Data\QuoteContent;
@@ -20,6 +21,7 @@ use App\Modules\Sales\Presenters\AmountInWords;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\DiscountLimits;
 use App\Modules\Sales\Queries\Invoices;
+use App\Modules\Sales\Queries\QuoteRules;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
 use App\Support\Offers\OfferHolders;
@@ -44,6 +46,7 @@ final readonly class IssueQuote
         private BranchClock $clock,
         private Invoices $invoices,
         private EmailQuote $email,
+        private QuoteRules $rules,
     ) {}
 
     public function handle(NewQuote $quote, InvoiceCustomer $customer, ?int $by): SaleQuote
@@ -60,7 +63,8 @@ final readonly class IssueQuote
                 ->where('branch_id', $branchId)->where('year', $today->year)
                 ->lockForUpdate()->max('number') + 1,
             'person_id' => $quote->sale->personId,
-            'valid_until' => $today->addDays(SaleQuote::VALID_DAYS)->toDateString(),
+            'valid_until' => $today->addDays($this->rules->days($branchId))->toDateString(),
+            'prices_held' => $this->rules->holdsPrices($branchId),
             'customer_name' => $customer->name,
             'customer_tax_id' => $customer->taxId,
             'customer_address' => $customer->address,
@@ -220,6 +224,15 @@ final readonly class IssueQuote
                 'skip_fee' => $input->skipFee,
                 'brought_by' => $input->broughtBy,
                 'note' => $input->note !== null && trim($input->note) !== '' ? trim($input->note) : null,
+                // Les prix du jour du pro-forma, repris à l'encaissement s'ils sont garantis.
+                'held' => [
+                    'offers' => array_combine(
+                        array_map(fn (PriceQuote $p): string => $p->offer->publicId, $quotes),
+                        array_map(fn (PriceQuote $p): array => ['price_minor' => $p->price->amountMinor, 'rule' => $p->rule, 'label' => $p->label], $quotes),
+                    ),
+                    'products' => array_map(fn (SellableProduct $p): int => $p->price->amountMinor, array_intersect_key($priced, $wanted)),
+                    'fee_minor' => $feeDue > 0 ? $feeDue : null,
+                ],
             ],
         );
     }

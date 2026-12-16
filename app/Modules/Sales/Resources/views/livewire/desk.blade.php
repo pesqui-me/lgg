@@ -912,9 +912,12 @@
                             @endif
 
                             @if ($sourceQuote)
-                                {{-- La vente d'un pro-forma : le panier est revenu tel quel, aux prix du jour. --}}
+                                {{-- La vente d'un pro-forma : le panier est revenu tel quel, aux prix garantis s'il en a encore, sinon aux prix du jour. --}}
                                 <div class="grid gap-1.5 rounded-sm border border-line bg-surface-sunken px-3.5 py-3 text-[14px] leading-snug">
                                     <p class="flex items-start gap-2 font-bold"><x-ui.icon name="file-text" :size="17" class="mt-px shrink-0" /><span>{{ __('sales::sales.quote.desk_from', ['reference' => $sourceQuote['reference'], 'total' => $sourceQuote['total']]) }}</span></p>
+                                    @if ($sourceQuote['held'])
+                                        <p class="flex items-start gap-2 font-semibold text-success"><x-ui.icon name="shield" :size="16" class="mt-px shrink-0" />{{ __('sales::sales.quote.desk_held', ['date' => $sourceQuote['until']]) }}</p>
+                                    @endif
                                     @if ($sourceQuote['expired'])
                                         <p class="font-semibold text-warning">{{ __('sales::sales.quote.desk_expired', ['date' => $sourceQuote['until']]) }}</p>
                                     @endif

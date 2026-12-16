@@ -192,6 +192,10 @@ describe('les sorties d\'argent', function (): void {
 
         expect($record->handle($session, new CashOutInput(7000, CashOutCategory::Supplies, 'Produit vitres', approvedBy: $this->manager->id), $this->reception->id)->approved_by)
             ->toBe($this->manager->id);
+        // Une sortie accordée par le code du gérant : la direction la voit ; pas celle de 1 500 F.
+        expect(cashAlerted('sales.cash_out_large.direction'))->toBe([$this->director->id])
+            ->and(StaffNotification::query()->where('rule_code', 'sales.cash_out_large.direction')->sole()->data)
+            ->toMatchArray(['staff' => 'Aïcha Démo', 'approver' => 'Rachid Démo', 'amount_minor' => 7000, 'reason' => 'Produit vitres']);
 
         // Le gérant s'accorde lui-même ses sorties.
         $his = openDrawer($this->manager->id, $this->branch->id, 10000);

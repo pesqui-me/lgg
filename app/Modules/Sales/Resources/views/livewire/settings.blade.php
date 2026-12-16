@@ -244,6 +244,34 @@
             @endif
         </section>
 
+        {{-- Pro-forma : combien de jours il vaut, et si ses prix tiennent pendant ce temps. --}}
+        <section aria-labelledby="quote-title" class="grid grid-cols-1 content-start gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
+            <h2 id="quote-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="file-text" :size="19" />{{ $t('quote') }}</h2>
+            <div class="grid gap-2">
+                <p class="{{ $label }}"><span id="quote-days">{{ $t('quote_days') }}</span>
+                    @if ($atBranch && $quoteOwn['days'] !== null)<button type="button" wire:click="inheritQuote('days')" class="font-bold text-brand-ink hover:underline">{{ $t('use_common') }}</button>@endif
+                </p>
+                <div role="group" aria-labelledby="quote-days" class="grid grid-cols-2 rounded-sm border border-line-control bg-surface p-0.5 sm:grid-cols-4">
+                    @foreach ($quoteDays as $d)
+                        <button type="button" wire:key="qd-{{ $d }}" wire:click="pickQuoteDays({{ $d }})" aria-pressed="{{ $quote['days'] === $d ? 'true' : 'false' }}"
+                                @class(['ng-press min-h-11 rounded-[5px] px-3 text-[14px] font-bold tabular-nums whitespace-nowrap', 'bg-ink text-ink-inverse' => $quote['days'] === $d, 'hover:bg-surface-sunken' => $quote['days'] !== $d])>{{ trans_choice('sales::sales.receipt_settings.tab_days', $d, ['count' => $d]) }}</button>
+                    @endforeach
+                </div>
+                @if ($errorField === 'quote_days')
+                    <p role="alert" class="flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>
+                @endif
+            </div>
+            <div class="flex items-start gap-3.5 border-t border-line pt-4">
+                <div class="grid min-w-0 flex-1 gap-1">
+                    <p id="quote-hold" class="text-[15px] font-bold">{{ $t('quote_hold') }}</p>
+                    <p class="text-[13px] text-ink-muted">{{ $quote['hold'] ? $t('quote_hold_on', ['days' => $quote['days']]) : $t('quote_hold_off') }}</p>
+                    @if ($atBranch && $quoteOwn['hold'] !== null)<button type="button" wire:click="inheritQuote('hold')" class="justify-self-start text-[13px] font-bold text-brand-ink hover:underline">{{ $t('use_common') }}</button>@endif
+                </div>
+                <button type="button" role="switch" aria-checked="{{ $quote['hold'] ? 'true' : 'false' }}" aria-labelledby="quote-hold" wire:click="switchQuoteHold" class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>
+            </div>
+            <p class="text-[13px] text-ink-muted">{{ $t('quote_note') }}</p>
+        </section>
+
         {{-- Moyens de paiement acceptés : salle par salle, ce que l'accueil encaisse au comptoir. Un tableau sur grand
              écran, une carte par salle au téléphone. --}}
         <section aria-labelledby="methods-title" class="grid grid-cols-1 content-start gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
@@ -276,6 +304,79 @@
                 <p role="alert" class="flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>
             @endif
             <p class="text-[13px] text-ink-muted">{{ $t('methods_note') }}</p>
+        </section>
+
+        {{-- Qui est prévenu : une carte qui s'ouvre sur les 13 événements de caisse et les rôles prévenus dans NOGYM. Une case = un clic ;
+             « Toutes les salles » règle chaque salle, et une case allumée dans certaines salles seulement est à moitié pleine. --}}
+        @php $a = fn (string $key, array $replace = []): string => __('sales::sales.alerts_grid.'.$key, $replace); @endphp
+        <section id="qui-est-prevenu" aria-labelledby="alerts-title" class="grid grid-cols-1 content-start rounded-md border border-line bg-surface"
+                 x-data="{ open: window.location.hash === '#qui-est-prevenu' }">
+            <button type="button" x-on:click="open = ! open" :aria-expanded="open.toString()" aria-controls="alerts-body"
+                    class="ng-press flex min-h-[72px] items-center gap-3 rounded-md p-4 text-left hover:bg-surface-sunken/60 sm:px-5">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-ink text-[#ffb54d]"><x-ui.icon name="bell" :size="20" /></span>
+                <span class="min-w-0 flex-1">
+                    <span id="alerts-title" class="block text-[16px] font-extrabold">{{ $a('title') }}</span>
+                    <span class="block text-[14px] text-ink-muted">{{ $a('summary', ['count' => count(\App\Modules\Sales\Queries\AlertGrid::rows())]) }}</span>
+                </span>
+                <x-ui.icon name="chevron-down" :size="20" class="shrink-0 transition-transform" x-bind:class="open ? 'rotate-180' : ''" />
+            </button>
+            <div id="alerts-body" x-show="open" x-cloak class="grid gap-4 border-t border-line p-4 sm:p-5">
+                <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                    <p class="max-w-[62ch] text-[14px] text-ink-muted">{{ $atBranch ? $a('intro_branch', ['branch' => $branch->name]) : $a('intro_all') }}</p>
+                    @if ($canAllRules)
+                        <a href="{{ route('notifications.rules') }}" wire:navigate class="ng-press inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken">
+                            {{ $a('all_rules') }}<x-ui.icon name="arrow-right" :size="15" />
+                        </a>
+                    @endif
+                </div>
+                @if (! $canAlerts)
+                    <p class="flex items-start gap-2 rounded-sm bg-surface-sunken px-3 py-2.5 text-[13px] font-semibold text-ink-muted"><x-ui.icon name="lock" :size="16" class="mt-px shrink-0" />{{ $a('read_only') }}</p>
+                @endif
+                <div class="@container">
+                    <div role="table" aria-labelledby="alerts-title" class="grid">
+                        <div role="row" class="hidden grid-cols-[minmax(0,1fr)_repeat(3,5.25rem)] items-end pb-2 text-[12px] font-bold uppercase tracking-[.04em] text-ink-muted @min-[34rem]:grid">
+                            <span role="columnheader" class="px-1">{{ $a('event') }}</span>
+                            @foreach (\App\Modules\Sales\Queries\AlertGrid::WHO as $who)
+                                <span role="columnheader" class="text-center">{{ $a('who.'.$who) }}</span>
+                            @endforeach
+                        </div>
+                        @foreach ($alerts as $group => $lines)
+                            <div role="row" wire:key="ag-{{ $group }}" class="border-t border-line pb-1 pt-3">
+                                <span role="rowheader" class="flex items-center gap-2 px-1 text-[13px] font-extrabold uppercase tracking-[.05em]"><x-ui.icon :name="['drawer' => 'banknote', 'sales' => 'receipt', 'tab' => 'notebook-pen', 'stock' => 'package'][$group]" :size="15" />{{ $a('groups.'.$group) }}</span>
+                            </div>
+                            @foreach ($lines as $line)
+                                <div role="row" wire:key="al-{{ $line['row'] }}" class="grid grid-cols-3 gap-x-1 gap-y-1.5 border-t border-line/60 py-2.5 @min-[34rem]:grid-cols-[minmax(0,1fr)_repeat(3,5.25rem)] @min-[34rem]:items-center @min-[34rem]:py-2">
+                                    <div role="rowheader" class="col-span-3 min-w-0 px-1 @min-[34rem]:col-span-1">
+                                        <span class="block text-[15px] font-bold leading-snug">{{ $a('rows.'.$line['row'].'.label') }}</span>
+                                        <span class="block text-[13px] text-ink-muted">{{ $a('rows.'.$line['row'].'.hint') }}</span>
+                                    </div>
+                                    @foreach ($line['state'] as $who => $on)
+                                        <span role="cell" class="flex flex-col items-center gap-0.5">
+                                            <button type="button" wire:click="alert('{{ $line['row'] }}', '{{ $who }}')" wire:loading.attr="disabled" wire:target="alert"
+                                                    aria-pressed="{{ $on === 'on' ? 'true' : ($on === 'mixed' ? 'mixed' : 'false') }}"
+                                                    aria-label="{{ $a('who.'.$who) }} : {{ $a('rows.'.$line['row'].'.label') }}"
+                                                    title="{{ $a('cell_'.$on) }}" @disabled(! $canAlerts)
+                                                    @class([
+                                                        'ng-press inline-flex size-10 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                                                        'bg-ink text-ink-inverse hover:bg-[#3a3a37]' => $on === 'on',
+                                                        'border-[1.5px] border-ink bg-surface text-ink' => $on === 'mixed',
+                                                        'border-[1.5px] border-dashed border-line-control text-ink-muted/0 hover:border-ink-muted hover:text-ink-muted' => $on === 'off',
+                                                    ])>
+                                                <x-ui.icon :name="$on === 'mixed' ? 'minus' : 'check'" :size="16" :stroke="2" />
+                                            </button>
+                                            <span class="text-[11px] font-semibold text-ink-muted @min-[34rem]:hidden" aria-hidden="true">{{ $a('who.'.$who) }}</span>
+                                        </span>
+                                    @endforeach
+                                </div>
+                            @endforeach
+                        @endforeach
+                    </div>
+                </div>
+                @if ($errorField === 'alert')
+                    <p role="alert" class="flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>
+                @endif
+                <p class="text-[13px] text-ink-muted">{{ $atBranch ? $a('footer') : $a('footer_all') }}</p>
+            </div>
         </section>
         </div>
 

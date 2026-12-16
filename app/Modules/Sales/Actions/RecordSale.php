@@ -25,6 +25,7 @@ use App\Modules\Sales\Data\NewSale;
 use App\Modules\Sales\Data\PaymentInput;
 use App\Modules\Sales\Data\PlanChangeQuote;
 use App\Modules\Sales\Enums\PaymentMethod;
+use App\Modules\Sales\Events\DiscountGranted;
 use App\Modules\Sales\Events\SaleRecorded;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
@@ -37,6 +38,7 @@ use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\CashDrawers;
 use App\Modules\Sales\Queries\DiscountLimits;
+use App\Modules\Sales\Queries\HeldPrices;
 use App\Modules\Sales\Queries\PlanChanges;
 use App\Support\Money\Money;
 use App\Support\Offers\OfferHolders;
@@ -98,6 +100,10 @@ final readonly class RecordSale
         }
 
         $locale = (string) config('app.locale');
+        // Un pro-forma à prix garantis, encore valable : ses prix tiennent.
+        $held = $input->quoteId !== null
+            ? HeldPrices::of(SaleQuote::query()->withoutGlobalScope('branch')->whereKey($input->quoteId)->where('branch_id', $input->branchId)->first(), $this->clock->today($input->branchId))
+            : null;
         /** @var list<PriceQuote> $quotes */
         $quotes = [];
         $currency = null;
@@ -108,6 +114,7 @@ final readonly class RecordSale
             if ($quote === null) {
                 throw SaleRefused::because($this->offers->find($line->offerPublicId, $input->branchId, $locale) !== null ? 'offer_reserved' : 'offer_not_sold');
             }
+            $quote = $held?->offer($quote) ?? $quote;
             $currency ??= $quote->price->currency->code;
             if ($quote->price->currency->code !== $currency) {
                 throw SaleRefused::because('mixed_currencies');
@@ -115,13 +122,13 @@ final readonly class RecordSale
             $quotes[] = $quote;
             $subtotal += $quote->price->amountMinor;
         }
-        $items = $this->products($input, $locale);
+        $items = $this->products($input, $locale, $held);
         foreach ($items as $item) {
             $currency ??= $item['product']->price->currency->code;
             if ($item['product']->price->currency->code !== $currency) {
                 throw SaleRefused::because('mixed_currencies');
             }
-            $subtotal += $item['product']->price->amountMinor * $item['quantity'];
+            $subtotal += $item['price']->amountMinor * $item['quantity'];
         }
         if ($input->gift && $items !== []) {
             throw SaleRefused::because('gift_offers_only');
@@ -132,6 +139,7 @@ final readonly class RecordSale
             throw SaleRefused::because('mixed_currencies');
         }
         $feeDue = $fee !== null && ! $input->skipFee && ! $input->gift ? $fee->due()->amountMinor : 0;
+        $feeDue = $held?->fee($feeDue) ?? $feeDue;
 
         // La remise de l'accueil porte sur les offres et les produits, pas sur les frais d'inscription.
         $discount = $input->gift ? $subtotal : $input->discountMinor;
@@ -188,7 +196,7 @@ final readonly class RecordSale
             throw SaleRefused::because('must_pay_in_full');
         }
 
-        return DB::transaction(function () use ($input, $personId, $by, $quotes, $items, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue, $change, $approver, $changeGiven, $granter, $broughtBy): Sale {
+        $sale = DB::transaction(function () use ($input, $personId, $by, $quotes, $items, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue, $change, $approver, $changeGiven, $granter, $broughtBy): Sale {
             if ($input->quoteId !== null) {
                 $this->checkQuote($input);
             }
@@ -287,9 +295,9 @@ final readonly class RecordSale
                         'offer_code' => '',
                         'label' => mb_substr($product->name, 0, 190),
                         'quantity' => $item['quantity'],
-                        'unit_price_minor' => $product->price->amountMinor,
+                        'unit_price_minor' => $item['price']->amountMinor,
                         'list_price_minor' => $product->price->amountMinor,
-                        'total_minor' => $product->price->amountMinor * $item['quantity'],
+                        'total_minor' => $item['price']->amountMinor * $item['quantity'],
                         'starts_on' => null,
                         'entitlement_id' => null,
                         'product_ref' => $product->publicId,
@@ -334,6 +342,29 @@ final readonly class RecordSale
 
             return $sale->load(['lines', 'payments', 'planChange']);
         });
+        if ($granter !== null) {
+            $this->reportDiscount($sale, $granter, $by, $reason);
+        }
+
+        return $sale;
+    }
+
+    /** Une remise au-delà de ce que l'accueil accorde seule : la direction la voit. */
+    private function reportDiscount(Sale $sale, int $granter, ?int $by, string $reason): void
+    {
+        $locale = (string) config('app.locale');
+        $discount = Money::of($sale->discount_minor, $sale->currency);
+        DiscountGranted::dispatch(
+            $sale->branch_id,
+            $sale->reference($this->codes->code($sale->branch_id)),
+            $discount->format($locale),
+            $discount->amountMinor,
+            $sale->subtotal_minor > 0 ? (int) round($sale->discount_minor * 100 / $sale->subtotal_minor) : 0,
+            $reason,
+            $this->staff->names([$granter])[$granter] ?? '',
+            route('sales.show', $sale->public_id, false),
+            $by,
+        );
     }
 
     /**
@@ -431,11 +462,12 @@ final readonly class RecordSale
     }
 
     /**
-     * Les produits du panier, au prix du jour : une ligne par produit (les doublons s'additionnent).
+     * Les produits du panier, au prix du jour (ou à celui d'un pro-forma garanti) : une ligne par
+     * produit (les doublons s'additionnent).
      *
-     * @return list<array{product: SellableProduct, quantity: int}>
+     * @return list<array{product: SellableProduct, quantity: int, price: Money}>
      */
-    private function products(NewSale $input, string $locale): array
+    private function products(NewSale $input, string $locale, ?HeldPrices $held = null): array
     {
         $wanted = [];
         foreach ($input->products as $item) {
@@ -452,7 +484,8 @@ final readonly class RecordSale
             if (! isset($priced[$publicId])) {
                 throw SaleRefused::because('product_not_sold');
             }
-            $items[] = ['product' => $priced[$publicId], 'quantity' => $quantity];
+            $product = $priced[$publicId];
+            $items[] = ['product' => $product, 'quantity' => $quantity, 'price' => $held?->product($publicId, $product->price) ?? $product->price];
         }
 
         return $items;

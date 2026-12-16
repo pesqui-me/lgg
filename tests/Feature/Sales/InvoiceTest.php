@@ -19,6 +19,7 @@ use App\Modules\Inventory\Actions\SaveProduct;
 use App\Modules\Inventory\Data\ProductInput;
 use App\Modules\Inventory\Data\ReceiptInput;
 use App\Modules\Inventory\Enums\ProductCategory;
+use App\Modules\Notifications\Models\StaffNotification;
 use App\Modules\Organization\Actions\CreateBranch;
 use App\Modules\Organization\Actions\UpdateSetting;
 use App\Modules\Organization\Data\NewBranch;
@@ -183,7 +184,12 @@ describe('l\'avoir', function (): void {
         expect(fn () => app(IssueInvoice::class)->handle($sale, $this->company, $this->reception->id))
             ->toThrow(SaleRefused::class, 'Cette vente a déjà la facture CAL-F-2026-0001.');
 
+        $director = app(InviteStaff::class)->handle(new NewStaff('Direction Démo', 'direction@example.test', Role::Director));
         $credit = app(CancelInvoice::class)->handle($invoice, '  Mauvaise   entreprise ', $this->manager->id);
+        // La direction voit l'avoir.
+        expect(StaffNotification::query()->where('rule_code', 'sales.credit_note_issued.direction')->sole())
+            ->staff_id->toBe($director->id)
+            ->data->toMatchArray(['reference' => 'CAL-A-2026-0001', 'invoice' => 'CAL-F-2026-0001', 'customer' => 'Atlantique Services SARL', 'amount_minor' => 16235, 'reason' => 'Mauvaise entreprise']);
 
         expect($credit->kind)->toBe(InvoiceKind::Credit)
             ->and($credit->cancels_id)->toBe($invoice->id)

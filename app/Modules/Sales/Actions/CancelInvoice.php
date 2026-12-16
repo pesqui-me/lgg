@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Actions;
 
 use App\Modules\Sales\Enums\InvoiceKind;
+use App\Modules\Sales\Events\CreditNoteIssued;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\SaleInvoice;
 use App\Modules\Sales\Presenters\AmountInWords;
@@ -74,6 +75,18 @@ final readonly class CancelInvoice
             ]);
         });
         $this->email->handle($credit);
+        $amount = Money::of($invoice->total_minor, $invoice->currency);
+        CreditNoteIssued::dispatch(
+            $credit->branch_id,
+            $this->invoices->reference($credit),
+            $this->invoices->reference($invoice),
+            $credit->customer_name,
+            $amount->format((string) config('app.locale')),
+            $amount->amountMinor,
+            $reason,
+            route('sales.invoice', $credit->public_id, false),
+            $by,
+        );
 
         return $credit;
     }

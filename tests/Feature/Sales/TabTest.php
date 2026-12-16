@@ -325,6 +325,10 @@ describe('le rappel au client', function (): void {
             && $m->envelope()->subject === 'NOGYM · votre ardoise : '.tabMoney(1000).' à régler');
         Mail::assertSent(TabMail::class, 2);
         expect(openTab($this, $this->quiet->id)?->reminded_at)->toBeNull();
+        // Le gérant sait qu'un rappel est parti, à chaque fois ; rien pour le client sans e-mail.
+        $told = StaffNotification::query()->where('rule_code', 'sales.tab_reminded.manager')->get();
+        expect($told->pluck('staff_id')->map(intval(...))->all())->toBe([$this->manager->id, $this->manager->id])
+            ->and($told->first()?->data)->toMatchArray(['due_minor' => 1000, 'days' => 7]);
     });
 
     it('suit le délai de la salle et passe par la commande planifiée', function (): void {

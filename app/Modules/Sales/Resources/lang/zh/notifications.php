@@ -40,5 +40,25 @@ return [
             'title' => ':staff 的收银台尚未关闭',
             'body' => '于 :since 开启。不会自动关闭：清点钱箱后才能关账。',
         ],
+        'cash_out_large' => [
+            'label' => '收银：大额取款（店长代码）',
+            'title' => '从 :staff 的收银取出 :amount',
+            'body' => ':category · :reason。由 :approver 批准。',
+        ],
+        'discount_granted' => [
+            'label' => '店长代码折扣',
+            'title' => ':reference 折扣 :percent%',
+            'body' => ':discount，由 :approver 批准。原因：:reason',
+        ],
+        'credit_note_issued' => [
+            'label' => '发票红字冲销',
+            'title' => '红字发票 :reference 冲销发票 :invoice',
+            'body' => ':customer · :amount。原因：:reason',
+        ],
+        'tab_reminded' => [
+            'label' => '挂账：已提醒客户',
+            'title' => '已向 :client 发送挂账提醒',
+            'body' => '挂账金额 :due，已开 :days 天。',
+        ],
     ],
 ];

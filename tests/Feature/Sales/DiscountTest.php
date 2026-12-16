@@ -10,6 +10,7 @@ use App\Modules\Identity\Actions\InviteStaff;
 use App\Modules\Identity\Actions\SetStationPin;
 use App\Modules\Identity\Data\NewStaff;
 use App\Modules\Identity\Enums\Role;
+use App\Modules\Notifications\Models\StaffNotification;
 use App\Modules\Organization\Actions\CreateBranch;
 use App\Modules\Organization\Data\NewBranch;
 use App\Modules\Sales\Actions\RecordSale;
@@ -85,6 +86,8 @@ describe('la remise à la caisse', function (): void {
         expect($sale->discount_minor)->toBe(2000)
             ->and($sale->discount_reason)->toBe('Client fidèle')
             ->and($sale->discount_approved_by)->toBeNull();
+        // Dans sa part, personne n'est prévenu.
+        expect(StaffNotification::query()->where('rule_code', 'sales.discount_granted.direction')->count())->toBe(0);
     });
 
     it('demande le code du gérant au-delà, jusqu\'au plafond', function (): void {
@@ -96,6 +99,10 @@ describe('la remise à la caisse', function (): void {
 
         $sale = discountSale($this, 15, $this->reception->id, $this->manager->id);
         expect($sale->discount_minor)->toBe(3000)->and($sale->discount_approved_by)->toBe($this->manager->id);
+        // La direction voit la remise accordée par le code du gérant.
+        expect(StaffNotification::query()->where('rule_code', 'sales.discount_granted.direction')->sole())
+            ->staff_id->toBe($this->director->id)
+            ->data->toMatchArray(['reference' => $sale->reference('CAL'), 'percent' => 15, 'discount_minor' => 3000, 'approver' => 'Rachid Démo', 'reason' => 'Client fidèle']);
 
         // Le gérant qui vend lui-même n'a pas de code à taper.
         expect(discountSale($this, 20, $this->manager->id)->discount_approved_by)->toBe($this->manager->id);
