@@ -4,18 +4,34 @@ declare(strict_types=1);
 
 namespace App\Modules\Finance\Livewire;
 
+use App\Modules\Finance\Actions\CancelTransfer;
+use App\Modules\Finance\Actions\ConfirmTransfer;
+use App\Modules\Finance\Actions\CountSafe;
 use App\Modules\Finance\Actions\SortEntry;
+use App\Modules\Finance\Actions\TransferMoney;
+use App\Modules\Finance\Data\TransferInput;
+use App\Modules\Finance\Enums\AccountKind;
 use App\Modules\Finance\Exceptions\FinanceRefused;
 use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Models\LedgerEntry;
+use App\Modules\Finance\Models\SafeCount;
+use App\Modules\Finance\Models\Transfer;
 use App\Modules\Finance\Queries\AccountBoard;
 use App\Modules\Finance\Queries\AccountJournal;
+use App\Modules\Finance\Queries\Balances;
+use App\Modules\Finance\Queries\FinanceRules;
+use App\Modules\Finance\Queries\HeldCash;
+use App\Modules\Finance\Queries\Transfers;
+use App\Modules\Finance\Support\Amounts;
+use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
 use App\Support\Branches\BranchContext;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -39,6 +55,23 @@ final class TreasuryPage extends Component
 
     public string $notice = '';
 
+    /** Le formulaire ouvert sous l'en-tête du compte : '' , 'move' (dépôt, virement) ou 'count' (coffre). */
+    public string $panel = '';
+
+    public string $moveTo = '';
+
+    public string $moveAmount = '';
+
+    public string $moveFee = '';
+
+    public bool $moveTransit = false;
+
+    public string $moveNote = '';
+
+    public string $countAmount = '';
+
+    public string $countNote = '';
+
     public string $error = '';
 
     public function mount(): void
@@ -50,6 +83,113 @@ final class TreasuryPage extends Component
     {
         $this->account = $publicId;
         $this->reset('sorting', 'sortTarget', 'notice', 'error');
+        $this->closePanel();
+    }
+
+    /** Déposer l'« en main », ou faire un virement depuis le compte affiché. */
+    public function openMove(): void
+    {
+        abort_unless(Gate::allows('finance.move'), 403);
+        $this->closePanel();
+        $this->panel = 'move';
+    }
+
+    public function openCount(): void
+    {
+        abort_unless(Gate::allows('finance.move'), 403);
+        $this->closePanel();
+        $this->panel = 'count';
+    }
+
+    public function closePanel(): void
+    {
+        $this->reset('panel', 'moveTo', 'moveAmount', 'moveFee', 'moveTransit', 'moveNote', 'countAmount', 'countNote', 'error');
+        $this->resetErrorBag();
+    }
+
+    /** Un montant rapide : « Tout » ou « Le plus ancien ». */
+    public function quickAmount(int $amountMinor, string $currency): void
+    {
+        $this->moveAmount = Money::of($amountMinor, $currency)->toDecimalString();
+    }
+
+    public function move(TransferMoney $transfer, AccountBoard $board, BranchContext $context): void
+    {
+        abort_unless(Gate::allows('finance.move'), 403);
+        $from = $board->visible($this->account, $context->id(), Gate::allows('finance.configure'));
+        $to = $this->moveTo === '' ? null : $board->visible($this->moveTo, $context->id(), Gate::allows('finance.configure'));
+        if ($from === null || $to === null) {
+            $this->addError('moveTo', Translate::text('finance::finance.errors.pick_account'));
+
+            return;
+        }
+        $this->resetErrorBag();
+        try {
+            $done = $transfer->handle(new TransferInput(
+                $from->public_id, $to->public_id, $this->moveAmount, $this->moveFee, $this->moveTransit, $this->moveNote,
+                $this->actorId(), Gate::allows('finance.configure'),
+            ));
+        } catch (FinanceRefused $e) {
+            $this->addError(match ($e->field) {
+                'to' => 'moveTo',
+                'fee' => 'moveFee',
+                'amount' => 'moveAmount',
+                default => 'move',
+            }, $e->getMessage());
+
+            return;
+        }
+        $this->notice = Translate::text($this->moveTransit ? 'finance::finance.move.done_transit' : 'finance::finance.move.done', [
+            'amount' => $done->amount()->format(app()->getLocale()),
+            'account' => $to->title(),
+        ]);
+        $this->closePanel();
+    }
+
+    public function count(CountSafe $count): void
+    {
+        abort_unless(Gate::allows('finance.move'), 403);
+        $this->resetErrorBag();
+        try {
+            $done = $count->handle($this->account, $this->countAmount, $this->countNote, $this->actorId());
+        } catch (FinanceRefused $e) {
+            $this->addError('countAmount', $e->getMessage());
+
+            return;
+        }
+        $gap = $done->counted_minor - $done->expected_minor;
+        $this->notice = $gap === 0
+            ? Translate::text('finance::finance.count.done_ok')
+            : Translate::text('finance::finance.count.done_gap', ['gap' => Money::of($gap, $done->currency)->format(app()->getLocale())]);
+        $this->closePanel();
+    }
+
+    public function arrived(string $transferId, ConfirmTransfer $confirm): void
+    {
+        abort_unless(Gate::allows('finance.move'), 403);
+        $this->guardTransfer($transferId);
+        try {
+            $confirm->handle($transferId, $this->actorId());
+        } catch (FinanceRefused $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+        $this->notice = Translate::text('finance::finance.transit.arrived_done');
+    }
+
+    public function cancelTransfer(string $transferId, CancelTransfer $cancel): void
+    {
+        abort_unless(Gate::allows('finance.move'), 403);
+        $this->guardTransfer($transferId);
+        try {
+            $cancel->handle($transferId, $this->actorId(), Gate::allows('finance.configure'));
+        } catch (FinanceRefused $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+        $this->notice = Translate::text('finance::finance.transit.cancelled');
     }
 
     public function startSort(int $entryId): void
@@ -84,8 +224,10 @@ final class TreasuryPage extends Component
         $this->reset('sorting', 'sortTarget', 'error');
     }
 
-    public function render(AccountBoard $board, AccountJournal $journal, BranchContext $context, Branches $branches, Settings $settings): View
-    {
+    public function render(
+        AccountBoard $board, AccountJournal $journal, BranchContext $context, Branches $branches, Settings $settings,
+        Transfers $transfers, HeldCash $held, FinanceRules $rules, Balances $balances, StaffDirectory $staff,
+    ): View {
         $direction = Gate::allows('finance.configure');
         $branchId = $context->id();
         $groups = $board->groups($branchId, $direction);
@@ -111,11 +253,60 @@ final class TreasuryPage extends Component
         if ($this->sorting !== null && $current !== null && $current['account']->unsorted && $direction) {
             $sortEntry = LedgerEntry::query()->where('account_id', $current['account']->id)->find($this->sorting);
             if ($sortEntry !== null) {
-                $sortChoices = Account::query()->where('unsorted', false)->whereNull('archived_at')
+                $sortChoices = Account::query()->regular()->whereNull('archived_at')
                     ->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $sortEntry->branch_id))
                     ->orderBy('id')->get();
             }
         }
+
+        $zonesFor = fn (?int $id): string => ($id !== null ? $branches->timezone($id) : null) ?? (string) $settings->get('organization.timezone');
+        $canMove = Gate::allows('finance.move');
+        $me = $this->actorId();
+        $acc = $current['account'] ?? null;
+        // Ce qu'on peut faire depuis le compte affiché : déposer son « en main » (ou celui de quelqu'un
+        // pour la direction), faire un virement depuis un compte ordinaire, compter un coffre.
+        $mayMove = $canMove && $acc !== null && ! $acc->unsorted && ! $acc->isArchived()
+            && ($acc->kind !== AccountKind::Hand || $direction || $acc->holder_id === $me);
+        $mayCount = $canMove && $acc !== null && $acc->kind === AccountKind::Safe && ! $acc->isArchived();
+
+        $destinations = new Collection;
+        $moveWarning = null;
+        if ($this->panel === 'move' && $mayMove && $current !== null) {
+            $acc = $current['account'];
+            $destinations = Account::query()->regular()->visibleIn($context->id(), $direction)->whereNull('archived_at')
+                ->where('id', '!=', $acc->id)->where('currency', $acc->currency)
+                ->when($acc->branch_id !== null, fn ($q) => $q->where(fn ($w) => $w->whereNull('branch_id')->orWhere('branch_id', $acc->branch_id)))
+                ->orderByRaw('branch_id IS NULL')->orderBy('id')->get();
+            $moveWarning = $this->overdraw($current['balance']);
+        }
+
+        $batches = $acc !== null && $acc->kind === AccountKind::Hand ? $held->batches($acc) : [];
+        $heldAge = $acc !== null && $acc->kind === AccountKind::Hand
+            ? $held->days($acc, $zonesFor($acc->branch_id), CarbonImmutable::now()) : null;
+        $heldDays = $acc !== null && $acc->kind === AccountKind::Hand && $acc->branch_id !== null ? $rules->heldDays($acc->branch_id) : 0;
+        $lastCount = $acc !== null && $acc->kind === AccountKind::Safe
+            ? SafeCount::query()->where('account_id', $acc->id)->latest('id')->first() : null;
+        $countGap = null;
+        if ($this->panel === 'count' && $mayCount && $current !== null && trim($this->countAmount) !== '') {
+            try {
+                $countGap = Amounts::parse($this->countAmount, $acc->currency, 'counted')->minus($current['balance']);
+            } catch (FinanceRefused) {
+                $countGap = null;
+            }
+        }
+
+        // Les virements partis et pas encore arrivés, sur les comptes que l'on voit.
+        $visibleIds = array_map(fn (array $r): int => $r['account']->id, $flat);
+        $transit = $transfers->inTransit($visibleIds);
+        $now = CarbonImmutable::now();
+        $transitRows = $transit->map(fn (Transfer $t): array => [
+            'transfer' => $t,
+            'cancellable' => ($direction || $t->created_by === $me) && $transfers->cancellable($t, $now),
+        ])->all();
+        $people = $staff->names(array_values(array_unique(array_filter([
+            ...$transit->pluck('created_by')->all(),
+            $lastCount?->created_by,
+        ], fn ($id): bool => is_int($id)))));
 
         // Chaque ligne s'affiche à l'heure de la salle d'où elle vient.
         $tz = (string) $settings->get('organization.timezone');
@@ -138,7 +329,44 @@ final class TreasuryPage extends Component
             'tz' => $tz,
             'zones' => $zones,
             'branchNames' => $branches->names(),
+            'mayMove' => $mayMove,
+            'mayCount' => $mayCount,
+            'destinations' => $destinations,
+            'moveWarning' => $moveWarning,
+            'batches' => $batches,
+            'heldDays' => $heldDays,
+            'heldAge' => $heldAge,
+            'lastCount' => $lastCount,
+            'countGap' => $countGap,
+            'transit' => $transitRows,
+            'people' => $people,
+            'now' => $now,
         ])->title(Translate::text('finance::finance.title'));
+    }
+
+    /** Le montant tapé dépasse le solde du compte de départ : on prévient, on ne bloque pas. */
+    private function overdraw(Money $balance): ?Money
+    {
+        try {
+            $amount = Amounts::parse($this->moveAmount, $balance->currency->code, 'amount')
+                ->plus(Amounts::parse($this->moveFee, $balance->currency->code, 'fee'));
+        } catch (FinanceRefused) {
+            return null;
+        }
+        $after = $balance->minus($amount);
+
+        return $after->isNegative() ? $after : null;
+    }
+
+    /** Un virement qu'on ne voit pas (autre salle) ne se touche pas. */
+    private function guardTransfer(string $transferId): void
+    {
+        $transfer = Transfer::query()->where('public_id', $transferId)->first();
+        abort_if($transfer === null, 404);
+        $direction = Gate::allows('finance.configure');
+        $context = app(BranchContext::class)->id();
+        $seen = Account::query()->visibleIn($context, $direction)->whereIn('id', [$transfer->from_account_id, $transfer->to_account_id])->exists();
+        abort_unless($seen, 403);
     }
 
     private function actorId(): ?int

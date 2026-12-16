@@ -10,6 +10,7 @@ use App\Modules\Sales\Data\CashCount;
 use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Events\CashGapLarge;
 use App\Modules\Sales\Events\CashGapReported;
+use App\Modules\Sales\Events\CashHandedOver;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\CashClosing;
 use App\Modules\Sales\Models\CashSession;
@@ -92,6 +93,10 @@ final readonly class CloseCashSession
         });
 
         $this->report($closing, $by);
+        if ($closing->handed_minor > 0) {
+            $cashier = $this->staff->names([$session->staff_id])[$session->staff_id] ?? '';
+            CashHandedOver::dispatch($closing->id, $closing->branch_id, $closing->handed_to ?? $by, $closing->handed_minor, $closing->currency, $cashier, $closing->created_at, $by);
+        }
 
         return $closing;
     }

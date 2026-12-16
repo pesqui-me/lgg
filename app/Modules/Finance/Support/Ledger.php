@@ -50,6 +50,21 @@ final readonly class Ledger
         return LedgerEntry::query()->where('source_type', $sourceType)->where('source_id', $sourceId)->exists();
     }
 
+    /** Le compte « En main » d'une personne dans une salle, créé au premier argent qu'elle reçoit. */
+    public function hand(int $branchId, int $holderId, string $holderName): Account
+    {
+        $account = Account::query()->firstOrCreate(
+            ['branch_id' => $branchId, 'kind' => AccountKind::Hand, 'holder_id' => $holderId],
+            ['currency' => $this->currency(), 'managers_see' => true, 'name' => [(string) config('app.locale') => $holderName]],
+        );
+        // Le nom suit celui de la personne (il sert au titre « En main de … »).
+        if ($holderName !== '' && $account->name?->in() !== $holderName) {
+            $account->forceFill(['name' => [(string) config('app.locale') => $holderName]])->save();
+        }
+
+        return $account;
+    }
+
     /** Le compte « À ranger » de la salle : ce qui arrive sans compte choisi y attend la direction. */
     public function unsorted(int $branchId): Account
     {

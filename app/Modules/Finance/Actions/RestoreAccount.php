@@ -13,7 +13,7 @@ final readonly class RestoreAccount
     public function handle(string $accountPublicId): Account
     {
         $account = Account::query()->where('public_id', $accountPublicId)->first();
-        if ($account === null || $account->unsorted) {
+        if ($account === null || $account->isSystem()) {
             throw FinanceRefused::because('account_missing');
         }
         $account->forceFill(['archived_at' => null])->save();

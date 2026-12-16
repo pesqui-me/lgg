@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $currency
  * @property bool $managers_see
  * @property bool $unsorted
+ * @property int|null $holder_id
  * @property CarbonImmutable|null $archived_at
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
@@ -40,7 +41,7 @@ final class Account extends Model
 
     protected $table = 'finance_accounts';
 
-    protected $fillable = ['branch_id', 'kind', 'provider', 'name', 'detail', 'currency', 'managers_see', 'unsorted', 'archived_at', 'created_by'];
+    protected $fillable = ['branch_id', 'kind', 'provider', 'name', 'detail', 'currency', 'managers_see', 'unsorted', 'holder_id', 'archived_at', 'created_by'];
 
     /**
      * @return list<string>
@@ -69,6 +70,9 @@ final class Account extends Model
         if ($this->unsorted) {
             return __('finance::finance.unsorted.name');
         }
+        if ($this->kind === AccountKind::Hand) {
+            return __('finance::finance.hand.title', ['name' => $this->name?->in() ?? '']);
+        }
         $name = $this->name?->in() ?? '';
         if ($name === '') {
             $name = $this->provider?->label() ?? $this->kind->label();
@@ -77,9 +81,25 @@ final class Account extends Model
         return $this->detail !== null && $this->detail !== '' ? $name.' · '.$this->detail : $name;
     }
 
+    /** Un compte tenu par NOGYM (« À ranger », « En main ») : il ne se règle pas, ne reçoit pas de paiements de la caisse. */
+    public function isSystem(): bool
+    {
+        return $this->unsorted || $this->kind === AccountKind::Hand;
+    }
+
     public function isArchived(): bool
     {
         return $this->archived_at !== null;
+    }
+
+    /**
+     * Les comptes réglés par la direction (ni « À ranger » ni « En main »).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeRegular(Builder $query): void
+    {
+        $query->where('unsorted', false)->where('kind', '!=', AccountKind::Hand->value);
     }
 
     /**
@@ -112,6 +132,7 @@ final class Account extends Model
             'name' => TranslatableCast::class,
             'managers_see' => 'boolean',
             'unsorted' => 'boolean',
+            'holder_id' => 'integer',
             'archived_at' => 'immutable_datetime',
             'created_by' => 'integer',
         ];

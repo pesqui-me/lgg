@@ -167,6 +167,46 @@
         <p class="text-[13px] text-ink-muted">{{ $t('routes.footer') }}</p>
     </section>
 
+    <section aria-labelledby="rules-title" class="grid min-w-0 gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
+        <div class="grid gap-1">
+            <h2 id="rules-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="hand-coins" :size="19" />{{ $t('rules.title') }}</h2>
+            <p class="max-w-[70ch] text-[14px] text-ink-muted">{{ $t('rules.hint') }}</p>
+        </div>
+        @if ($errorField === 'rule' && $error !== '')
+            <p role="alert" class="flex items-center gap-2 text-[14px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="16" />{{ $error }}</p>
+        @endif
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            @foreach ($rules as $scope => $r)
+                @php
+                    $sc = (string) $scope;
+                    $select = 'h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[15px] focus:border-ink focus:outline-none';
+                    $up = $sc === 'all' ? $t('rules.inherit_nogym') : $t('rules.inherit_all');
+                @endphp
+                <div wire:key="rule-{{ $sc }}" class="grid content-start gap-3 rounded-sm border border-line p-3">
+                    <p class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ $sc === 'all' ? $t('routes.all') : ($branches[(int) $scope] ?? '') }}</p>
+                    <div>
+                        <label for="rule-safe-{{ $sc }}" class="mb-1 block text-[13px] font-semibold">{{ $t('rules.to_safe') }}</label>
+                        <select id="rule-safe-{{ $sc }}" class="{{ $select }}" wire:change="setRule('{{ $sc }}', 'to_safe', $event.target.value)">
+                            <option value="" @selected($r['own']['to_safe'] === null)>{{ $up }} · {{ $r['effective']['to_safe'] ? $t('rules.safe') : $t('rules.hand') }}</option>
+                            <option value="hand" @selected($r['own']['to_safe'] === false)>{{ $t('rules.hand') }}</option>
+                            <option value="safe" @selected($r['own']['to_safe'] === true)>{{ $t('rules.safe') }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="rule-held-{{ $sc }}" class="mb-1 block text-[13px] font-semibold">{{ $t('rules.held') }}</label>
+                        <select id="rule-held-{{ $sc }}" class="{{ $select }}" wire:change="setRule('{{ $sc }}', 'held', $event.target.value)">
+                            <option value="" @selected($r['own']['held'] === null)>{{ $up }} · {{ $r['effective']['held'] === 0 ? $t('rules.never') : trans_choice('finance::finance.settings.rules.days', $r['effective']['held'], ['count' => $r['effective']['held']]) }}</option>
+                            @foreach ($heldChoices as $d)
+                                <option value="{{ $d }}" @selected($r['own']['held'] === $d)>{{ $d === 0 ? $t('rules.never') : trans_choice('finance::finance.settings.rules.days', $d, ['count' => $d]) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+        <p class="text-[13px] text-ink-muted">{{ $t('rules.footer') }}</p>
+    </section>
+
     @if ($editing !== '')
         @include('finance::partials.account-drawer')
     @endif

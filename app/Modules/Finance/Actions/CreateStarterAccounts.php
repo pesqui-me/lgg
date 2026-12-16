@@ -32,7 +32,7 @@ final readonly class CreateStarterAccounts
      */
     public function handle(?int $by = null): array
     {
-        if (Account::query()->where('unsorted', false)->exists()) {
+        if (Account::query()->regular()->exists()) {
             throw FinanceRefused::because('starter_done');
         }
 

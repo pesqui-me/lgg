@@ -27,6 +27,33 @@
         </div>
     @endif
 
+    @if ($transit !== [])
+        <section aria-labelledby="transit-title" class="grid gap-2 rounded-md border border-warning/40 bg-warning-soft/40 p-4">
+            <h2 id="transit-title" class="flex items-center gap-2 text-[17px] font-extrabold"><x-ui.icon name="truck" :size="18" />{{ $t('transit.title') }} <span class="font-semibold text-ink-muted">· {{ count($transit) }}</span></h2>
+            <p class="text-[14px] text-ink-muted">{{ $t('transit.hint') }}</p>
+            <ul class="grid divide-y divide-line">
+                @foreach ($transit as $row)
+                    @php $tr = $row['transfer']; $sent = $tr->created_at->setTimezone($zones[$tr->from->branch_id ?? $tr->to->branch_id ?? 0] ?? $tz); @endphp
+                    <li wire:key="tr-{{ $tr->public_id }}" class="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+                        <div class="min-w-0 flex-1 basis-full sm:basis-0">
+                            <p class="break-words font-bold">{{ $tr->from->title() }}@if ($tr->from->branch_id !== null && $branchName === null)<span class="font-semibold text-ink-muted"> · {{ $branchNames[$tr->from->branch_id] ?? '' }}</span>@endif <x-ui.icon name="arrow-right" :size="14" class="inline" /> {{ $tr->to->title() }}@if ($tr->to->branch_id !== null && $branchName === null)<span class="font-semibold text-ink-muted"> · {{ $branchNames[$tr->to->branch_id] ?? '' }}</span>@endif</p>
+                            <p class="text-[13px] text-ink-muted">{{ $t('transit.sent', ['when' => $sent->isoFormat('D MMM, HH:mm'), 'by' => $people[$tr->created_by] ?? '']) }}@if ($tr->note) · {{ $tr->note }}@endif</p>
+                        </div>
+                        <span class="font-extrabold tabular-nums">{{ $tr->amount()->format($locale) }}</span>
+                        @can('finance.move')
+                            <div class="flex flex-wrap gap-2">
+                                <x-ui.button variant="secondary" wire:click="arrived('{{ $tr->public_id }}')" class="h-10 px-3"><x-ui.icon name="check" :size="16" />{{ $t('transit.arrived') }}</x-ui.button>
+                                @if ($row['cancellable'])
+                                    <x-ui.button variant="ghost" wire:click="cancelTransfer('{{ $tr->public_id }}')" class="h-10 px-3">{{ $t('transit.cancel') }}</x-ui.button>
+                                @endif
+                            </div>
+                        @endcan
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     @if ($groups === [])
         <section class="grid justify-items-center gap-3 rounded-md border border-dashed border-line-control bg-surface px-6 py-12 text-center">
             <span class="flex size-14 items-center justify-center rounded-full bg-surface-sunken text-ink-muted"><x-ui.icon name="vault" :size="28" /></span>
@@ -85,6 +112,61 @@
                     @if ($error !== '')
                         <p role="alert" class="flex items-center gap-2 rounded-sm border border-danger/40 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger">
                             <x-ui.icon name="circle-alert" :size="18" class="shrink-0" />{{ $error }}
+                        </p>
+                    @endif
+
+                    @if (($mayMove || $mayCount) && $panel === '')
+                        <div class="flex flex-wrap gap-2">
+                            @if ($mayMove)
+                                <x-ui.button wire:click="openMove" :variant="$acc->kind === \App\Modules\Finance\Enums\AccountKind::Hand ? 'primary' : 'secondary'"><x-ui.icon name="arrow-right-left" :size="18" />{{ $acc->kind === \App\Modules\Finance\Enums\AccountKind::Hand ? $t('move.deposit_open') : $t('move.open') }}</x-ui.button>
+                            @endif
+                            @if ($mayCount)
+                                <x-ui.button variant="secondary" wire:click="openCount"><x-ui.icon name="calculator" :size="18" />{{ $t('count.open') }}</x-ui.button>
+                            @endif
+                        </div>
+                    @endif
+                    @if ($panel === 'move' && $mayMove)
+                        @include('finance::partials.move-panel')
+                    @elseif ($panel === 'count' && $mayCount)
+                        @include('finance::partials.count-panel')
+                    @endif
+
+                    @if ($acc->kind === \App\Modules\Finance\Enums\AccountKind::Hand && $batches !== [])
+                        @php $age = $heldAge ?? 0; @endphp
+                        <div class="grid gap-2">
+                            <h3 class="text-[15px] font-extrabold">{{ $t('hand.received') }}</h3>
+                            <p @class(['text-[14px]', 'font-semibold text-warning' => $heldDays > 0 && $age >= $heldDays, 'text-ink-muted' => ! ($heldDays > 0 && $age >= $heldDays)])>
+                                {{ $age === 0 ? $t('hand.since_today') : trans_choice('finance::finance.hand.since_days', $age, ['count' => $age]) }}
+                                {{ $heldDays > 0 ? trans_choice('finance::finance.hand.alert_after', $heldDays, ['count' => $heldDays]) : $t('hand.alert_off') }}
+                            </p>
+                            <ul class="grid divide-y divide-line rounded-sm border border-line">
+                                @foreach ($batches as $b)
+                                    @php $be = $b['entry']; $bw = $be->occurred_at->setTimezone($zones[$be->branch_id] ?? $tz); @endphp
+                                    <li wire:key="b-{{ $be->id }}" class="flex items-center gap-3 px-3 py-2.5">
+                                        <div class="min-w-0 flex-1 leading-tight">
+                                            <p class="font-bold">{{ $bw->isoFormat('dddd D MMMM, HH:mm') }}</p>
+                                            <p class="text-[13px] text-ink-muted">{{ $be->label }}</p>
+                                        </div>
+                                        <div class="shrink-0 text-right">
+                                            <p class="font-extrabold tabular-nums">{{ \App\Support\Money\Money::of($b['left'], $be->currency)->format($locale) }}</p>
+                                            @if ($b['left'] < $be->amount_minor)<p class="text-[12px] text-ink-muted">{{ $t('hand.partly', ['amount' => $be->amount()->format($locale)]) }}</p>@endif
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ul>
+                            <p class="text-[13px] text-ink-muted">{{ $t('hand.oldest_first') }}</p>
+                        </div>
+                    @endif
+
+                    @if ($acc->kind === \App\Modules\Finance\Enums\AccountKind::Safe)
+                        <p class="flex items-center gap-2 text-[14px] text-ink-muted">
+                            <x-ui.icon name="calculator" :size="16" class="shrink-0" />
+                            @if ($lastCount === null)
+                                {{ $t('count.never') }}
+                            @else
+                                @php $lc = $lastCount->created_at->setTimezone($zones[$acc->branch_id] ?? $tz); $lg = $lastCount->counted_minor - $lastCount->expected_minor; @endphp
+                                {{ $t($lg === 0 ? 'count.last_ok' : 'count.last_gap', ['when' => $lc->isoFormat('D MMM, HH:mm'), 'by' => $people[$lastCount->created_by] ?? '', 'gap' => ($lg > 0 ? '+' : "\u{2212}").\App\Support\Money\Money::of(abs($lg), $lastCount->currency)->format($locale)]) }}
+                            @endif
                         </p>
                     @endif
 

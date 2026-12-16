@@ -17,6 +17,16 @@ enum EntryKind: string
     case Online = 'online';
     /** Une opération déplacée depuis « À ranger » vers son compte. */
     case Sorted = 'sorted';
+    /** Des espèces remises à la fermeture d'une caisse. */
+    case Handover = 'handover';
+    /** Un virement ou un dépôt entre deux comptes (une ligne de chaque côté). */
+    case Transfer = 'transfer';
+    /** Des frais pris au passage (retrait MoMo, versement bancaire). */
+    case Fee = 'fee';
+    /** L'écart trouvé en comptant le coffre. */
+    case Count = 'count';
+    /** L'annulation d'une opération : la ligne inverse. */
+    case Reversal = 'reversal';
 
     public function label(): string
     {

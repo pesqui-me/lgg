@@ -75,7 +75,7 @@ final readonly class PaymentRoutes
     /** Un compte peut recevoir les paiements d'une salle : ouvert, et à elle ou commun. */
     public function usable(?Account $account, ?int $branchId): bool
     {
-        return $account !== null && ! $account->unsorted && ! $account->isArchived()
+        return $account !== null && ! $account->isSystem() && ! $account->isArchived()
             && ($account->branch_id === null || $account->branch_id === $branchId);
     }
 }

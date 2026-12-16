@@ -34,7 +34,7 @@ final readonly class SortEntry
                 throw FinanceRefused::because('already_sorted');
             }
             $target = Account::query()->where('public_id', $accountPublicId)->first();
-            if ($target === null || $target->unsorted || $target->isArchived()) {
+            if ($target === null || $target->isSystem() || $target->isArchived()) {
                 throw FinanceRefused::because('account_missing');
             }
             if ($target->branch_id !== null && $target->branch_id !== $entry->branch_id) {

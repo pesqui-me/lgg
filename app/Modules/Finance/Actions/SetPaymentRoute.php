@@ -29,7 +29,7 @@ final readonly class SetPaymentRoute
         $account = null;
         if ($accountPublicId !== null) {
             $account = Account::query()->where('public_id', $accountPublicId)->first();
-            if ($account === null || $account->unsorted || $account->isArchived()) {
+            if ($account === null || $account->isSystem() || $account->isArchived()) {
                 throw FinanceRefused::because('account_missing');
             }
             // Pour toutes les salles : un compte commun ; pour une salle : le sien ou un commun.
