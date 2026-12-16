@@ -21,6 +21,7 @@ use App\Modules\Organization\Data\NewBranch;
 use App\Modules\Sales\Actions\EmailQuote;
 use App\Modules\Sales\Actions\IssueQuote;
 use App\Modules\Sales\Actions\RecordSale;
+use App\Modules\Sales\Actions\SaveQuoteRule;
 use App\Modules\Sales\Data\InvoiceCustomer;
 use App\Modules\Sales\Data\NewQuote;
 use App\Modules\Sales\Data\NewSale;
@@ -38,6 +39,7 @@ use App\Modules\Sales\Mail\SaleInvoiceMail;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SalePayment;
 use App\Modules\Sales\Models\SaleQuote;
+use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\Quotes;
 use App\Support\Branches\BranchContext;
 use App\Support\Money\Money;
@@ -249,6 +251,7 @@ describe('transformer un pro-forma en vente', function (): void {
             ->assertSet('discountApprovedBy', $this->manager->id)
             ->assertSet('fromQuote', $quote->public_id)
             ->assertSee('Encaisser '.quoteMoney(16235))
+            ->assertSee('Prix du pro-forma garantis jusqu\'au jeudi 14 janvier.')
             ->assertDontSee('Le total a changé')
             // Un produit de plus : le ticket dit que le total a changé depuis le pro-forma.
             ->call('addProduct', $this->water->public_id)
@@ -258,7 +261,8 @@ describe('transformer un pro-forma en vente', function (): void {
 
         CarbonImmutable::setTestNow('2027-01-20 09:00:00');
         Livewire::actingAs($this->reception)->test(SaleDesk::class, ['quoteRef' => $quote->public_id])
-            ->assertSee('Il a expiré le jeudi 14 janvier : ce sont les prix du jour.');
+            ->assertSee('Il a expiré le jeudi 14 janvier : ce sont les prix du jour.')
+            ->assertDontSee('Prix du pro-forma garantis');
     });
 
     it('ne remet pas un pro-forma déjà vendu', function (): void {
@@ -280,7 +284,7 @@ describe('les pages du pro-forma', function (): void {
             ->assertSee('Pro-forma')
             ->assertSee('CAL-P-2026-0001')
             ->assertSee('Établi pour')
-            ->assertSee('Valable jusqu\'au 14/01/2027. Rien n\'est encore payé.')
+            ->assertSee('Valable jusqu\'au 14/01/2027, prix garantis jusqu\'à cette date. Rien n\'est encore payé.')
             ->assertSee('Transformer en vente')
             ->assertSee(route('sales.create', ['proforma' => $quote->public_id]), false);
 
@@ -335,5 +339,70 @@ describe('les pages du pro-forma', function (): void {
         event(new ClientsMerged($this->person->id, $twin->id));
 
         expect($quote->fresh()?->person_id)->toBe($this->person->id);
+    });
+});
+
+/** La vente tirée du pro-forma, payée en espèces (la monnaie est rendue). */
+function quoteSale(object $test, SaleQuote $quote): Sale
+{
+    $cart = quoteCart($test)->sale;
+
+    return app(RecordSale::class)->handle(new NewSale(
+        $cart->personId,
+        $cart->branchId,
+        [new SaleLineInput($test->monthly->public_id, CarbonImmutable::parse(app(BranchClock::class)->today($test->branch->id)))],
+        [new PaymentInput(PaymentMethod::Cash, 20000)],
+        $cart->discountMinor,
+        $cart->discountReason,
+        products: $cart->products,
+        discountApprovedBy: $cart->discountApprovedBy,
+        quoteId: $quote->id,
+    ), $test->reception->id);
+}
+
+describe('les prix garantis du pro-forma', function (): void {
+    it('vend aux prix du pro-forma tant qu\'il vaut, même si un prix a changé', function (): void {
+        $quote = app(IssueQuote::class)->handle(quoteCart($this), $this->company, $this->reception->id);
+        expect($quote->prices_held)->toBeTrue();
+        // L'eau passe de 300 à 400 F après le pro-forma.
+        app(SaveProduct::class)->handle(new ProductInput('Eau minérale 50 cl', ProductCategory::Drink, '400', 2), $this->water);
+
+        Livewire::actingAs($this->reception)->test(SaleDesk::class, ['quoteRef' => $quote->public_id])
+            ->assertSee('Encaisser '.quoteMoney(16235))
+            ->assertSee('Prix du pro-forma garantis jusqu\'au jeudi 14 janvier.')
+            ->assertDontSee('Le total a changé');
+
+        $sale = quoteSale($this, $quote);
+        $water = $sale->lines->firstWhere('product_ref', $this->water->public_id);
+        expect($sale->total_minor)->toBe(16235)
+            ->and($water?->unit_price_minor)->toBe(300)
+            ->and($water?->list_price_minor)->toBe(400);
+    });
+
+    it('revient aux prix du jour une fois le pro-forma expiré', function (): void {
+        $quote = app(IssueQuote::class)->handle(quoteCart($this), $this->company, $this->reception->id);
+        app(SaveProduct::class)->handle(new ProductInput('Eau minérale 50 cl', ProductCategory::Drink, '400', 2), $this->water);
+        CarbonImmutable::setTestNow('2027-01-15 09:00:00');
+        openDrawer($this->reception->id, $this->branch->id);
+
+        // 17 500 + 2 × 400 + 1 000 − 2 865.
+        expect(quoteSale($this, $quote)->total_minor)->toBe(16435);
+    });
+
+    it('suit les réglages de la salle : durée de validité, et sans garantie, toujours les prix du jour', function (): void {
+        app(SaveQuoteRule::class)->handle($this->branch->id, 'days', 15, $this->manager->id);
+        app(SaveQuoteRule::class)->handle($this->branch->id, 'hold', false, $this->manager->id);
+        $quote = app(IssueQuote::class)->handle(quoteCart($this), $this->company, $this->reception->id);
+        expect($quote->prices_held)->toBeFalse()
+            ->and($quote->valid_until->toDateString())->toBe('2026-12-30');
+        $this->actingAs($this->reception)->get(route('sales.quote', $quote->public_id))
+            ->assertSee('Valable jusqu\'au 30/12/2026. Rien n\'est encore payé.');
+
+        app(SaveProduct::class)->handle(new ProductInput('Eau minérale 50 cl', ProductCategory::Drink, '400', 2), $this->water);
+        Livewire::actingAs($this->reception)->test(SaleDesk::class, ['quoteRef' => $quote->public_id])
+            ->assertDontSee('Prix du pro-forma garantis')
+            // À la caisse, la remise reste de 15 % : sur 19 300 F, 2 895 F.
+            ->assertSee('Le total a changé depuis le pro-forma : '.quoteMoney(16235).' → '.quoteMoney(16405).' (prix du jour).');
+        expect(quoteSale($this, $quote)->total_minor)->toBe(16435);
     });
 });

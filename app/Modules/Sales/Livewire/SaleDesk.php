@@ -48,8 +48,10 @@ use App\Modules\Sales\Queries\CashReport;
 use App\Modules\Sales\Queries\CashRules;
 use App\Modules\Sales\Queries\DeskCatalog;
 use App\Modules\Sales\Queries\DiscountLimits;
+use App\Modules\Sales\Queries\HeldPrices;
 use App\Modules\Sales\Queries\Invoices;
 use App\Modules\Sales\Queries\PlanChanges;
+use App\Modules\Sales\Queries\QuoteRules;
 use App\Modules\Sales\Queries\Quotes;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\ReceiptSheet;
@@ -1115,7 +1117,7 @@ final class SaleDesk extends Component
             } catch (SaleRefused $e) {
                 $refusal = $e->getMessage();
             }
-            $drawer = ['suggestions' => $this->quoteSuggestions(app(Invoices::class)), 'paper' => $paper, 'refusal' => $refusal];
+            $drawer = ['suggestions' => $this->quoteSuggestions(app(Invoices::class)), 'paper' => $paper, 'refusal' => $refusal, 'days' => app(QuoteRules::class)->days($branchId), 'held' => app(QuoteRules::class)->holdsPrices($branchId)];
         }
         $made = $this->quoted !== '' ? SaleQuote::query()->where('public_id', $this->quoted)->first() : null;
         $source = $this->fromQuote !== '' && $this->sold === '' ? SaleQuote::query()->where('public_id', $this->fromQuote)->first() : null;
@@ -1140,6 +1142,7 @@ final class SaleDesk extends Component
                 'until' => $quotes->validUntil($source, $locale),
                 'now' => $now !== null ? $now['total']->format($locale) : '',
                 'differs' => $now !== null && $now['total']->amountMinor !== $source->total_minor,
+                'held' => $this->heldPrices() !== null,
             ] : null,
         ];
     }
@@ -1584,17 +1587,19 @@ final class SaleDesk extends Component
     private function basketRows(array $products, string $locale): array
     {
         $rows = [];
+        $held = $this->heldPrices();
         foreach ($this->basket as $publicId => $quantity) {
             $product = $products[$publicId] ?? null;
             if ($product === null) {
                 continue;
             }
             $after = $product->stock - $quantity;
+            $price = $held?->product($publicId, $product->price) ?? $product->price;
             $rows[] = [
                 'id' => $product->publicId,
                 'name' => $product->name,
-                'unit' => $product->price->format($locale),
-                'total' => Money::of($product->price->amountMinor * $quantity, $product->price->currency->code)->format($locale),
+                'unit' => $price->format($locale),
+                'total' => Money::of($price->amountMinor * $quantity, $price->currency->code)->format($locale),
                 'quantity' => $quantity,
                 'after' => $after,
                 'low' => $product->lowAfter($quantity),
@@ -1855,11 +1860,12 @@ final class SaleDesk extends Component
         // Les produits du panier, au prix du jour : comptés dans la remise, jamais dans les frais.
         $products ??= $this->basket !== [] ? app(Stock::class)->priced(array_keys($this->basket), $branchId, app()->getLocale()) : [];
         $items = count($picked);
+        $held = $this->heldPrices();
         foreach ($this->basket as $publicId => $quantity) {
             $product = $products[$publicId] ?? null;
             if ($product !== null) {
                 $list += $product->price->amountMinor * $quantity;
-                $subtotal += $product->price->amountMinor * $quantity;
+                $subtotal += ($held?->product($publicId, $product->price) ?? $product->price)->amountMinor * $quantity;
                 $items += $quantity;
             }
         }
@@ -1873,6 +1879,7 @@ final class SaleDesk extends Component
         $standing = $picked !== [] ? $this->standing(app(BranchClock::class)->today($branchId)) : null;
         $fee = $standing !== null && $standing->isNew ? $offers->registrationFee($branchId, $picked, app()->getLocale()) : null;
         $feeDue = $fee !== null && ! $this->skipFee && ! $this->gift ? $fee->due()->amountMinor : 0;
+        $feeDue = $held?->fee($feeDue) ?? $feeDue;
         $subtotal += $feeDue;
         // Changement de formule : l'avoir (jours payés restants de l'abonnement remplacé) baisse le total.
         $changeIndex = $this->gift ? null : $this->changeIndex();
@@ -1912,11 +1919,23 @@ final class SaleDesk extends Component
     private function quotes(Offers $offers, int $branchId): array
     {
         $out = [];
+        $held = $this->heldPrices();
         foreach ($offers->quotesFor($branchId, $this->personId, app()->getLocale(), $this->promoCode !== '' ? $this->promoCode : null) as $quote) {
-            $out[$quote->offer->publicId] = $quote;
+            $out[$quote->offer->publicId] = $held?->offer($quote) ?? $quote;
         }
 
         return $out;
+    }
+
+    /** Les prix garantis du pro-forma qu'on transforme en vente, s'il en a encore. */
+    private function heldPrices(): ?HeldPrices
+    {
+        if ($this->fromQuote === '' || $this->sold !== '') {
+            return null;
+        }
+        $quote = SaleQuote::query()->where('public_id', $this->fromQuote)->first();
+
+        return $quote !== null ? HeldPrices::of($quote, app(BranchClock::class)->today($quote->branch_id)) : null;
     }
 
     /** Retire des lignes une offre que ce client ne peut pas acheter (réservée à une convention). */

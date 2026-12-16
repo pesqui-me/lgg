@@ -40,5 +40,25 @@ return [
             'title' => ':staff\'s till is not closed',
             'body' => 'Opened :since. Nothing closes by itself: it closes by counting the drawer.',
         ],
+        'cash_out_large' => [
+            'label' => 'Till: large withdrawal (manager\'s code)',
+            'title' => ':amount taken from :staff\'s till',
+            'body' => ':category · :reason. Approved by :approver.',
+        ],
+        'discount_granted' => [
+            'label' => 'Discount with the manager\'s code',
+            'title' => ':percent% discount on :reference',
+            'body' => ':discount, approved by :approver. Reason: :reason',
+        ],
+        'credit_note_issued' => [
+            'label' => 'Credit note on an invoice',
+            'title' => 'Credit note :reference on invoice :invoice',
+            'body' => ':customer · :amount. Reason: :reason',
+        ],
+        'tab_reminded' => [
+            'label' => 'Tab: reminder sent to the client',
+            'title' => 'Tab reminder sent to :client',
+            'body' => 'Their tab stands at :due, open for :days days.',
+        ],
     ],
 ];

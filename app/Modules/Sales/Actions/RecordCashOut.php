@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Actions;
 
 use App\Modules\Identity\Contracts\StaffApprovals;
+use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Sales\Data\CashOutInput;
+use App\Modules\Sales\Events\CashOutLarge;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\CashClosing;
 use App\Modules\Sales\Models\CashOut;
@@ -28,6 +30,7 @@ final readonly class RecordCashOut
     public function __construct(
         private CashRules $rules,
         private StaffApprovals $approvals,
+        private StaffDirectory $staff,
     ) {}
 
     public function handle(CashSession $session, CashOutInput $input, int $by): CashOut
@@ -48,7 +51,7 @@ final readonly class RecordCashOut
         }
         $jpeg = $input->photo !== null ? OutReceiptPhoto::jpeg($input->photo) : null;
 
-        return DB::transaction(function () use ($session, $input, $reason, $approvedBy, $jpeg, $by): CashOut {
+        $out = DB::transaction(function () use ($session, $input, $reason, $approvedBy, $jpeg, $by): CashOut {
             $closed = CashClosing::query()->withoutGlobalScope('branch')->where('cash_session_id', $session->id)->exists();
             if ($closed) {
                 throw SaleRefused::because('drawer_closed');
@@ -72,5 +75,28 @@ final readonly class RecordCashOut
                 'created_by' => $by,
             ]);
         });
+        if ($approvedBy !== null) {
+            $this->report($out, $approvedBy, $by);
+        }
+
+        return $out;
+    }
+
+    /** Une sortie au-delà du seuil du code du gérant : la direction la voit. */
+    private function report(CashOut $out, int $approvedBy, int $by): void
+    {
+        $locale = (string) config('app.locale');
+        $names = $this->staff->names(array_values(array_unique([$by, $approvedBy])));
+        CashOutLarge::dispatch(
+            $out->branch_id,
+            $names[$by] ?? '',
+            $out->amount()->format($locale),
+            $out->amount_minor,
+            $out->categoryLabel($locale),
+            $out->reason,
+            $names[$approvedBy] ?? '',
+            route('drawer.index', [], false),
+            $by,
+        );
     }
 }

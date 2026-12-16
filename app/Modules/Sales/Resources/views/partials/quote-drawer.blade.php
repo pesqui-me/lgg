@@ -1,6 +1,6 @@
 {{-- Tiroir « Pro-forma » à la caisse : à droite sur ordinateur, en bas sur téléphone. L'entreprise déjà
      facturée pour ce client (ou sa convention, ou le client lui-même) est proposée ; l'aperçu A4 suit
-     la saisie. Rien n'est encaissé : le pro-forma vaut 30 jours, puis se transforme en vente. $d : quoteDrawer. --}}
+     la saisie. Rien n'est encaissé : le pro-forma vaut le nombre de jours réglé (30 par défaut), puis se transforme en vente. $d : quoteDrawer. --}}
 @php
     $picked = $d['suggestions'][$quoteCompany] ?? null;
     $hint = match (true) {
@@ -17,7 +17,7 @@
         <div class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
             <div class="min-w-0">
                 <h2 id="quote-title" class="text-xl font-extrabold">{{ __('sales::sales.quote.title') }}</h2>
-                <p class="mt-0.5 text-[13px] text-ink-muted">{{ __('sales::sales.quote.subtitle') }}</p>
+                <p class="mt-0.5 text-[13px] text-ink-muted">{{ __('sales::sales.quote.subtitle', ['days' => $d['days']]) }}</p>
             </div>
             <button type="button" wire:click="closeQuote" class="ng-press inline-flex size-10 shrink-0 items-center justify-center rounded-sm hover:bg-surface-sunken" aria-label="{{ __('sales::sales.show.close') }}"><x-ui.icon name="x" :size="20" /></button>
         </div>
@@ -61,7 +61,7 @@
                             class="ng-press inline-flex h-[3.25rem] w-full items-center justify-center gap-2 rounded-sm bg-brand px-4 text-[17px] font-extrabold text-on-brand hover:bg-brand-strong disabled:bg-line disabled:text-ink-muted">
                         <x-ui.icon :name="trim($quoteEmail) !== '' ? 'send' : 'file-text'" :size="18" />{{ trim($quoteEmail) !== '' ? __('sales::sales.quote.issue_send') : __('sales::sales.quote.issue') }}
                     </button>
-                    <p class="flex items-start gap-2 text-[13px] leading-snug text-ink-muted"><x-ui.icon name="info" :size="15" class="mt-px shrink-0" /><span>{{ __('sales::sales.quote.nothing_paid') }}</span></p>
+                    <p class="flex items-start gap-2 text-[13px] leading-snug text-ink-muted"><x-ui.icon name="info" :size="15" class="mt-px shrink-0" /><span>{{ __('sales::sales.quote.'.($d['held'] ? 'nothing_paid_held' : 'nothing_paid'), ['days' => $d['days']]) }}</span></p>
                 </form>
 
                 <figure class="m-0 grid min-w-0 gap-1.5 @min-[44rem]:sticky @min-[44rem]:top-0">

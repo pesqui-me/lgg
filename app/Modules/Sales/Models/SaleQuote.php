@@ -25,6 +25,7 @@ use LogicException;
  * @property int $number
  * @property int|null $person_id
  * @property CarbonImmutable $valid_until
+ * @property bool $prices_held
  * @property string $customer_name
  * @property string|null $customer_tax_id
  * @property string|null $customer_address
@@ -35,7 +36,7 @@ use LogicException;
  * @property string $currency
  * @property string|null $words
  * @property array{name: string, place: string, phone: string, tax_id: string, footer: string} $issuer
- * @property array{lines: list<array{offer: string, follow: bool, starts_on: string}>, products: array<string, int>, discount_percent: int, discount_reason: string|null, discount_approved_by: int|null, promo_code: string|null, skip_fee: bool, brought_by: int|null, note: string|null} $cart
+ * @property array{lines: list<array{offer: string, follow: bool, starts_on: string}>, products: array<string, int>, discount_percent: int, discount_reason: string|null, discount_approved_by: int|null, promo_code: string|null, skip_fee: bool, brought_by: int|null, note: string|null, held?: array{offers: array<string, array{price_minor: int, rule: string, label: string}>, products: array<string, int>, fee_minor: int|null}} $cart
  * @property string $locale
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
@@ -46,15 +47,12 @@ final class SaleQuote extends Model
     use BelongsToBranch;
     use HasUlids;
 
-    /** Un pro-forma vaut 30 jours : fait le 15 décembre, il vaut jusqu'au 14 janvier. */
-    public const int VALID_DAYS = 30;
-
     public const UPDATED_AT = null;
 
     protected $table = 'sale_quotes';
 
     protected $fillable = [
-        'branch_id', 'year', 'number', 'person_id', 'valid_until', 'customer_name', 'customer_tax_id', 'customer_address',
+        'branch_id', 'year', 'number', 'person_id', 'valid_until', 'prices_held', 'customer_name', 'customer_tax_id', 'customer_address',
         'customer_email', 'beneficiary', 'lines', 'total_minor', 'currency', 'words', 'issuer', 'cart', 'locale', 'created_by',
     ];
 
@@ -109,6 +107,7 @@ final class SaleQuote extends Model
             'number' => 'integer',
             'person_id' => 'integer',
             'valid_until' => 'immutable_date',
+            'prices_held' => 'boolean',
             'lines' => 'array',
             'issuer' => 'array',
             'cart' => 'array',

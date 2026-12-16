@@ -40,5 +40,25 @@ return [
             'title' => 'La caja de :staff no está cerrada',
             'body' => 'Abierta :since. Nada se cierra solo: se cierra contando el cajón.',
         ],
+        'cash_out_large' => [
+            'label' => 'Caja: salida grande (código del gerente)',
+            'title' => ':amount retirados de la caja de :staff',
+            'body' => ':category · :reason. Autorizado por :approver.',
+        ],
+        'discount_granted' => [
+            'label' => 'Descuento con el código del gerente',
+            'title' => 'Descuento del :percent % en :reference',
+            'body' => ':discount, autorizado por :approver. Motivo: :reason',
+        ],
+        'credit_note_issued' => [
+            'label' => 'Abono sobre una factura',
+            'title' => 'Abono :reference sobre la factura :invoice',
+            'body' => ':customer · :amount. Motivo: :reason',
+        ],
+        'tab_reminded' => [
+            'label' => 'Cuenta: recordatorio enviado al cliente',
+            'title' => 'Recordatorio de cuenta enviado a :client',
+            'body' => 'Su cuenta está en :due, abierta desde hace :days días.',
+        ],
     ],
 ];

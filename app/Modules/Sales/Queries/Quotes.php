@@ -25,6 +25,7 @@ final readonly class Quotes
         private BranchCodes $codes,
         private BranchClock $clock,
         private Branding $branding,
+        private QuoteRules $rules,
     ) {}
 
     public function reference(SaleQuote $quote): string
@@ -77,7 +78,7 @@ final readonly class Quotes
             cancelledBy: null,
             link: $this->link($quote),
             locale: $l,
-            validity: Translate::text('sales::sales.quote.validity', ['date' => $quote->valid_until->settings(['locale' => $l])->isoFormat('L')], $l),
+            validity: Translate::text('sales::sales.quote.'.($quote->prices_held ? 'validity_held' : 'validity'), ['date' => $quote->valid_until->settings(['locale' => $l])->isoFormat('L')], $l),
             soldAs: $sale !== null ? Translate::text('sales::sales.quote.sold_as', [
                 'date' => $sale->created_at->setTimezone($tz)->settings(['locale' => $l])->isoFormat('L'),
                 'reference' => $sale->reference($this->codes->code($sale->branch_id)),
@@ -113,7 +114,7 @@ final readonly class Quotes
             link: '',
             locale: $l,
             preview: true,
-            validity: Translate::text('sales::sales.quote.validity', ['date' => $now->startOfDay()->addDays(SaleQuote::VALID_DAYS)->settings(['locale' => $l])->isoFormat('L')], $l),
+            validity: Translate::text('sales::sales.quote.'.($this->rules->holdsPrices($branchId) ? 'validity_held' : 'validity'), ['date' => $now->startOfDay()->addDays($this->rules->days($branchId))->settings(['locale' => $l])->isoFormat('L')], $l),
         );
     }
 

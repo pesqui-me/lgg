@@ -40,5 +40,25 @@ return [
             'title' => 'Die Kasse von :staff ist nicht geschlossen',
             'body' => 'Geöffnet :since. Nichts schließt von selbst: Sie wird durch Zählen der Schublade geschlossen.',
         ],
+        'cash_out_large' => [
+            'label' => 'Kasse: große Entnahme (Code der Filialleitung)',
+            'title' => ':amount aus der Kasse von :staff entnommen',
+            'body' => ':category · :reason. Genehmigt von :approver.',
+        ],
+        'discount_granted' => [
+            'label' => 'Rabatt mit dem Code der Filialleitung',
+            'title' => ':percent % Rabatt auf :reference',
+            'body' => ':discount, genehmigt von :approver. Grund: :reason',
+        ],
+        'credit_note_issued' => [
+            'label' => 'Gutschrift zu einer Rechnung',
+            'title' => 'Gutschrift :reference zur Rechnung :invoice',
+            'body' => ':customer · :amount. Grund: :reason',
+        ],
+        'tab_reminded' => [
+            'label' => 'Anschreiben: Erinnerung an den Kunden gesendet',
+            'title' => 'Erinnerung an :client gesendet',
+            'body' => 'Das Anschreiben steht bei :due, seit :days Tagen offen.',
+        ],
     ],
 ];

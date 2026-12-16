@@ -17,11 +17,15 @@ use App\Modules\Sales\Events\CashFloatDiffers;
 use App\Modules\Sales\Events\CashGapLarge;
 use App\Modules\Sales\Events\CashGapReported;
 use App\Modules\Sales\Events\CashLeftOpen;
+use App\Modules\Sales\Events\CashOutLarge;
+use App\Modules\Sales\Events\CreditNoteIssued;
+use App\Modules\Sales\Events\DiscountGranted;
 use App\Modules\Sales\Events\SaleCancelled;
 use App\Modules\Sales\Events\SaleRecorded;
 use App\Modules\Sales\Events\SaleRefunded;
 use App\Modules\Sales\Events\TabLimitReached;
 use App\Modules\Sales\Events\TabPaid;
+use App\Modules\Sales\Events\TabReminded;
 use App\Modules\Sales\Journal\SalesAlerts;
 use App\Modules\Sales\Journal\SalesErasureCheck;
 use App\Modules\Sales\Journal\SalesJournal;
@@ -43,6 +47,7 @@ use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\CashRules;
 use App\Modules\Sales\Queries\DiscountLimits;
 use App\Modules\Sales\Queries\OutCategories;
+use App\Modules\Sales\Queries\QuoteRules;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\SaleCommands;
 use App\Modules\Sales\Queries\SalesFigures;
@@ -164,6 +169,9 @@ final class SalesServiceProvider extends ServiceProvider
             new SettingDefinition(TabRules::ENABLED, SettingType::Boolean, TabRules::DEFAULT_ENABLED, SettingScope::Branch),
             new SettingDefinition(TabRules::LIMIT, SettingType::Integer, TabRules::DEFAULT_LIMIT, SettingScope::Branch, 1),
             new SettingDefinition(TabRules::REMIND, SettingType::Integer, TabRules::DEFAULT_REMIND, SettingScope::Branch, 1, 60),
+            // Le pro-forma : sa validité et la garantie de ses prix pendant ce temps.
+            new SettingDefinition(QuoteRules::DAYS, SettingType::Integer, QuoteRules::DEFAULT_DAYS, SettingScope::Branch, QuoteRules::DAYS_MIN, QuoteRules::DAYS_MAX),
+            new SettingDefinition(QuoteRules::HOLD, SettingType::Boolean, QuoteRules::DEFAULT_HOLD, SettingScope::Branch),
             // La journée de caisse : seuil du code du gérant pour une sortie, écart toléré, écart qui
             // prévient la direction (unités mineures), heure du rappel d'une caisse encore ouverte.
             new SettingDefinition(CashRules::OUT_CODE, SettingType::Integer, CashRules::DEFAULT_OUT_CODE, SettingScope::Branch, 0),
@@ -207,6 +215,19 @@ final class SalesServiceProvider extends ServiceProvider
             ]),
             new EventDefinition(CashLeftOpen::KEY, CashLeftOpen::class, 'sales', ['staff', 'since'], [], defaultRules: [
                 new Rule(CashLeftOpen::KEY.'.manager', CashLeftOpen::KEY, [Recipient::role('manager')], [Channel::InApp]),
+            ]),
+            // Les gestes qui demandent le code du gérant, et ce qui part chez le client : la direction ou le gérant.
+            new EventDefinition(CashOutLarge::KEY, CashOutLarge::class, 'sales', ['staff', 'amount', 'category', 'reason', 'approver'], ['amount_minor'], defaultRules: [
+                new Rule(CashOutLarge::KEY.'.direction', CashOutLarge::KEY, [Recipient::role('director'), Recipient::role('owner')], [Channel::InApp], allBranches: true),
+            ]),
+            new EventDefinition(DiscountGranted::KEY, DiscountGranted::class, 'sales', ['reference', 'discount', 'percent', 'reason', 'approver'], ['discount_minor', 'percent'], defaultRules: [
+                new Rule(DiscountGranted::KEY.'.direction', DiscountGranted::KEY, [Recipient::role('director'), Recipient::role('owner')], [Channel::InApp], allBranches: true),
+            ]),
+            new EventDefinition(CreditNoteIssued::KEY, CreditNoteIssued::class, 'sales', ['reference', 'invoice', 'customer', 'amount', 'reason'], ['amount_minor'], defaultRules: [
+                new Rule(CreditNoteIssued::KEY.'.direction', CreditNoteIssued::KEY, [Recipient::role('director'), Recipient::role('owner')], [Channel::InApp], allBranches: true),
+            ]),
+            new EventDefinition(TabReminded::KEY, TabReminded::class, 'sales', ['client', 'due', 'days'], ['due_minor', 'days'], defaultRules: [
+                new Rule(TabReminded::KEY.'.manager', TabReminded::KEY, [Recipient::role('manager')], [Channel::InApp]),
             ]),
         );
     }
