@@ -7,11 +7,13 @@ namespace App\Modules\Finance\Livewire;
 use App\Modules\Finance\Actions\AskExpense;
 use App\Modules\Finance\Actions\AttachExpenseReceipt;
 use App\Modules\Finance\Actions\CancelExpense;
+use App\Modules\Finance\Actions\CorrectExpense;
 use App\Modules\Finance\Actions\PayExpenseRequest;
 use App\Modules\Finance\Actions\ProposeCategory;
 use App\Modules\Finance\Actions\RecordExpense;
 use App\Modules\Finance\Actions\WithdrawExpenseRequest;
 use App\Modules\Finance\Data\ApprovalDecision;
+use App\Modules\Finance\Data\CorrectionInput;
 use App\Modules\Finance\Data\ExpenseInput;
 use App\Modules\Finance\Enums\AccountKind;
 use App\Modules\Finance\Enums\CategoryFlow;
@@ -104,6 +106,21 @@ final class ExpensesPage extends Component
     public string $paying = '';
 
     public string $payAccount = '';
+
+    /** La dépense en cours de correction, et ce qui change. */
+    public string $correcting = '';
+
+    public string $cWhat = 'account';
+
+    public string $cAccount = '';
+
+    public string $cCategory = '';
+
+    public string $cAmount = '';
+
+    public string $cDate = '';
+
+    public string $cReason = '';
 
     public string $notice = '';
 
@@ -217,6 +234,40 @@ final class ExpensesPage extends Component
             return;
         }
         $this->notice = Translate::text('finance::finance.expenses.cancelled');
+    }
+
+    public function startCorrect(string $publicId): void
+    {
+        abort_unless(Gate::allows('finance.spend'), 403);
+        $expense = Expense::query()->with(['account', 'category'])->where('public_id', $publicId)->firstOrFail();
+        $this->reset('cWhat', 'cReason', 'error', 'errorField', 'paying', 'attaching');
+        $this->correcting = $publicId;
+        $this->cAccount = $expense->account->public_id ?? '';
+        $this->cCategory = $expense->category->public_id ?? '';
+        $this->cAmount = number_format($expense->amount_minor / (10 ** $expense->amount()->currency->minorDigits), $expense->amount()->currency->minorDigits, ',', ' ');
+        $this->cDate = $expense->occurred_on->format('Y-m-d');
+    }
+
+    public function correct(CorrectExpense $correct): void
+    {
+        abort_unless(Gate::allows('finance.spend'), 403);
+        try {
+            $correct->handle($this->correcting, new CorrectionInput(
+                reason: $this->cReason,
+                by: $this->actorId(),
+                direction: Gate::allows('finance.configure'),
+                accountId: $this->cWhat === 'account' ? $this->cAccount : null,
+                categoryId: $this->cWhat === 'category' ? $this->cCategory : null,
+                amount: $this->cWhat === 'amount' ? $this->cAmount : null,
+                date: $this->cWhat === 'date' ? $this->cDate : null,
+            ));
+        } catch (FinanceRefused $e) {
+            $this->fail($e, $e->field === '' ? 'correct' : 'c_'.$e->field);
+
+            return;
+        }
+        $this->reset('correcting', 'cWhat', 'cAccount', 'cCategory', 'cAmount', 'cDate', 'cReason', 'error', 'errorField');
+        $this->notice = Translate::text('finance::finance.correct.done');
     }
 
     public function startAttach(string $publicId): void
@@ -366,7 +417,7 @@ final class ExpensesPage extends Component
             // Une demande payée est devenue une dépense : elle apparaît comme telle.
             ->reject(fn (ExpenseRequest $r): bool => $r->state() === 'paid')
             ->values();
-        $rows = Expense::query()->with(['account', 'category.parent', 'cancellation', 'shares', 'approval', 'request.approval'])
+        $rows = Expense::query()->with(['account', 'category.parent', 'cancellation', 'shares', 'approval', 'request.approval', 'correction', 'corrects'])
             ->whereBetween('occurred_on', [$month->toDateString(), $month->endOfMonth()->toDateString()])
             ->orderByDesc('occurred_on')->orderByDesc('id')->get();
         // « Sans justificatif » : seulement au-delà du seuil de la salle (0 : jamais demandé).
@@ -433,8 +484,13 @@ final class ExpensesPage extends Component
             'counts' => $counts,
             'spent' => Money::of($spent, (string) $settings->get('organization.currency')),
             'cancellable' => $shown->filter(fn (Expense $e): bool => ($direction || $e->created_by === $me) && $expenses->cancellable($e, $now))->modelKeys(),
+            'correctable' => $canSpend ? $shown->filter(fn (Expense $e): bool => ! $e->isCancelled() && ! $e->fromDrawer() && ! $expenses->cancellable($e, $now)
+                && ($direction || $e->created_by === $me || Gate::allows('finance.approve')))->modelKeys() : [],
+            'correctAccounts' => $this->correcting !== '' ? $this->correctAccounts($direction, $me) : collect(),
+            'correctCategories' => $this->correcting !== '' ? Category::query()->open()->with('parent')->whereNotNull('parent_id')->orderBy('position')->get() : collect(),
             'people' => $staff->names(array_values(array_unique(array_filter(array_merge(
                 $shown->pluck('created_by')->all(),
+                $shown->pluck('correction.created_by')->all(),
                 $shown->pluck('approval.decided_by')->all(),
                 $shown->pluck('request.approval.decided_by')->all(),
                 $shownRequests->pluck('created_by')->all(),
@@ -556,6 +612,24 @@ final class ExpensesPage extends Component
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Les comptes proposés pour corriger la dépense ouverte : ceux de sa salle et les communs ouverts.
+     *
+     * @return Collection<int, Account>
+     */
+    private function correctAccounts(bool $direction, ?int $me): Collection
+    {
+        $expense = Expense::query()->where('public_id', $this->correcting)->first();
+        if ($expense === null) {
+            return new Collection;
+        }
+
+        return Account::query()->withoutGlobalScope('branch')->whereNull('archived_at')->where('unsorted', false)
+            ->where(fn ($q) => $q->where('branch_id', $expense->branch_id)->orWhere(fn ($c) => $c->whereNull('branch_id')->when(! $direction, fn ($w) => $w->where('managers_see', true))))
+            ->where(fn ($q) => $q->where('kind', '!=', AccountKind::Hand)->orWhere('holder_id', $me))
+            ->orderByRaw('branch_id IS NULL')->orderBy('id')->get();
     }
 
     private function actorId(): ?int

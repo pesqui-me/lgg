@@ -345,12 +345,16 @@
                                     </p>
                                     @if ($e->note)<p class="text-[13px] text-ink-muted">{{ $e->note }}</p>@endif
                                     <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-                                        @if ($gone)
+                                        @if ($gone && $e->correction)
+                                            <span class="font-bold text-warning">{{ __('finance::finance.correct.state_corrected', ['name' => $people[$e->correction->created_by] ?? '']) }}</span>
+                                            <span class="basis-full text-warning">« {{ $e->correction->reason }} »</span>
+                                        @elseif ($gone)
                                             <span class="font-bold text-ink-muted">{{ $t('state_cancelled') }}</span>
                                         @elseif ($e->fromDrawer())
                                             <span class="font-semibold text-ink-muted">{{ $t('state_drawer') }}</span>
                                         @else
                                             <span class="text-ink-muted">{{ $t('state_ok', ['by' => $people[$e->created_by] ?? '']) }}</span>
+                                            @if ($e->corrects)<span class="font-semibold text-warning">{{ __('finance::finance.correct.state_replacement') }}</span>@endif
                                             @if ($e->request_id !== null)
                                                 <span class="font-semibold text-success">{{ __('finance::finance.approvals.state_granted_before', ['name' => $people[$e->request?->approval?->decided_by] ?? '']) }}</span>
                                             @elseif ($e->awaitsApproval())
@@ -380,8 +384,13 @@
                                         @endif
                                         @if (in_array($e->id, $cancellable, true))
                                             <button type="button" wire:click="cancelExpense('{{ $e->public_id }}')" wire:confirm="{{ $t('cancel_confirm') }}" class="font-bold text-ink-muted hover:text-ink hover:underline">{{ $t('cancel') }}</button>
+                                        @elseif (in_array($e->id, $correctable, true) && $correcting !== $e->public_id)
+                                            <button type="button" wire:click="startCorrect('{{ $e->public_id }}')" class="inline-flex items-center gap-1 font-bold text-ink-muted hover:text-ink hover:underline"><x-ui.icon name="pencil" :size="13" />{{ __('finance::finance.correct.open') }}</button>
                                         @endif
                                     </div>
+                                    @if ($correcting === $e->public_id)
+                                        @include('finance::partials.correct-panel', ['e' => $e])
+                                    @endif
                                 </div>
                                 <p @class(['shrink-0 font-extrabold tabular-nums', 'line-through text-ink-muted' => $gone, 'text-success' => ! $gone && $e->kind->sign() > 0])>{{ $e->kind->sign() > 0 ? '+' : "\u{2212}" }}{{ $abs($e->amount()) }}</p>
                             </div>

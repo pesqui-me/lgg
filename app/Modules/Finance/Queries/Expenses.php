@@ -15,6 +15,9 @@ final readonly class Expenses
 
     public const string CANCEL = 'expense_cancel';
 
+    /** L'écriture inverse d'une dépense corrigée. */
+    public const string CORRECT = 'expense_correct';
+
     /** Une dépense s'annule dans les 15 minutes ; après, elle se corrige. */
     public const int CANCEL_MINUTES = 15;
 

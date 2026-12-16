@@ -8,6 +8,7 @@ use App\Modules\Finance\Enums\EntryKind;
 use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Models\LedgerEntry;
 use App\Support\Money\Money;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Le journal d'un compte, du plus récent au plus ancien, avec le solde après chaque ligne.
@@ -45,5 +46,16 @@ final readonly class AccountJournal
         }
 
         return ['rows' => $rows, 'more' => $more, 'count' => LedgerEntry::query()->where('account_id', $account->id)->count()];
+    }
+
+    /**
+     * Parmi ces lignes, celles cochées comme retrouvées sur le relevé.
+     *
+     * @param  list<int>  $entryIds
+     * @return list<int>
+     */
+    public function checked(array $entryIds): array
+    {
+        return array_values(array_map(intval(...), DB::table('finance_entry_checks')->whereIn('entry_id', $entryIds)->pluck('entry_id')->all()));
     }
 }
