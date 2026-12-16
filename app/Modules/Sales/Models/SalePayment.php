@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Sales\Models;
 
 use App\Modules\Sales\Enums\PaymentMethod;
+use App\Modules\Sales\Events\SalePaymentTaken;
+use App\Modules\Sales\Queries\BranchCodes;
 use App\Support\Branches\BelongsToBranch;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -56,6 +58,23 @@ final class SalePayment extends Model
     {
         self::updating(fn (): never => throw new LogicException('Les encaissements sont en ajout seul.'));
         self::deleting(fn (): never => throw new LogicException('Les encaissements sont en ajout seul.'));
+        // Tous les chemins (vente, ajout de paiement, ardoise, remboursement) passent par ici.
+        self::created(function (self $payment): void {
+            $sale = Sale::query()->withoutGlobalScopes()->find($payment->sale_id);
+            SalePaymentTaken::dispatch(
+                $payment->id,
+                $payment->sale_id,
+                $payment->branch_id,
+                $payment->method,
+                $payment->amount_minor,
+                $payment->currency,
+                $sale?->reference(app(BranchCodes::class)->code($payment->branch_id)) ?? '',
+                $payment->sale_refund_id !== null || $payment->amount_minor < 0,
+                $payment->tab_payment_id !== null,
+                $payment->created_at,
+                $payment->created_by,
+            );
+        });
     }
 
     /**

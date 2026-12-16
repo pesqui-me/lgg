@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Catalog\CatalogServiceProvider;
 use App\Modules\Clients\ClientsServiceProvider;
 use App\Modules\Entitlements\EntitlementsServiceProvider;
+use App\Modules\Finance\FinanceServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Inventory\InventoryServiceProvider;
 use App\Modules\Licensing\LicensingServiceProvider;
@@ -27,6 +28,7 @@ return [
     EntitlementsServiceProvider::class,
     SalesServiceProvider::class,
     InventoryServiceProvider::class,
+    FinanceServiceProvider::class,
     PaymentsServiceProvider::class,
     SiteServiceProvider::class,
     ShellServiceProvider::class,

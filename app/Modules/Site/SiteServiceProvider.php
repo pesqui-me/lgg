@@ -50,7 +50,10 @@ final class SiteServiceProvider extends ServiceProvider
         $navigation->add(
             new NavItem('site-orders', 'site::site.orders.nav', 'site.orders', 'shopping-cart', ['site.view_orders'], order: 25,
                 // Ventes payées en ligne dont le client n'a pas encore été reçu.
-                badge: fn (): int => SiteOrder::query()->whereNotNull('paid_at')->whereNull('handled_at')->count()),
+                badge: fn (): int => SiteOrder::query()->whereNotNull('paid_at')->whereNull('handled_at')->count(),
+                // Gérant et direction ont « Trésorerie » à la place (menu de 7 entrées) : les commandes
+                // restent dans « À faire » de l'accueil et à leur adresse.
+                hiddenFor: ['finance.view']),
             new NavItem('site-studio', 'site::site.studio.nav', 'site.studio', 'panels-top-left', ['site.manage'], NavSection::Settings, 20, description: 'site::site.studio.nav_description'),
         );
 

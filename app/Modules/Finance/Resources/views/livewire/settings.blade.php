@@ -1,0 +1,173 @@
+{{-- Réglages › Trésorerie (direction) : les comptes, puis où arrivent les paiements de la caisse,
+     pour toutes les salles et salle par salle. Le tiroir à droite crée ou modifie un compte. --}}
+@php
+    $t = fn (string $key, array $replace = []): string => __('finance::finance.settings.'.$key, $replace);
+    $select = 'h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-2 text-[14px] focus:border-ink focus:outline-none';
+    $who = fn ($a): string => $a->branch_id !== null ? $t('who.branch') : ($a->managers_see ? $t('who.common_managers') : $t('who.direction'));
+@endphp
+<div class="grid grid-cols-1 gap-6">
+    <header class="grid max-w-[62ch] gap-1">
+        <h1 class="text-[32px] font-extrabold leading-none ng-condensed">{{ $t('title') }}</h1>
+        <p class="text-ink-muted">{{ $t('intro') }}</p>
+    </header>
+
+    @if ($notice !== '')
+        <div wire:key="notice-{{ md5($notice.microtime()) }}" x-data="{ show: true }" x-init="setTimeout(() => show = false, 2600)" x-show="show" x-transition.opacity.duration.300ms
+             class="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+            <p role="status" class="flex items-center gap-2 rounded-sm bg-ink px-4 py-3 text-[15px] font-semibold text-ink-inverse shadow-lg">
+                <x-ui.icon name="check" :size="18" :stroke="2" class="shrink-0" />{{ $notice }}
+            </p>
+        </div>
+    @endif
+    @if ($error !== '' && $editing === '')
+        <p role="alert" class="flex items-center gap-2 rounded-sm border border-danger/40 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger">
+            <x-ui.icon name="circle-alert" :size="18" class="shrink-0" />{{ $error }}
+        </p>
+    @endif
+
+    <section aria-labelledby="accounts-title" class="grid min-w-0 gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="grid gap-1">
+                <h2 id="accounts-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="vault" :size="19" />{{ $t('accounts') }}</h2>
+                <p class="max-w-[70ch] text-[14px] text-ink-muted">{{ $t('accounts_hint') }}</p>
+            </div>
+            @unless ($empty)
+                <x-ui.button wire:click="newAccount"><x-ui.icon name="plus" :size="18" />{{ $t('add') }}</x-ui.button>
+            @endunless
+        </div>
+
+        @if ($empty)
+            <div class="grid justify-items-start gap-3 rounded-sm bg-surface-sunken p-4">
+                <p class="font-bold">{{ $t('starter.title') }}</p>
+                <p class="max-w-[70ch] text-[14px] text-ink-muted">{{ $t('starter.text', ['count' => count($branches)]) }}</p>
+                <div class="flex flex-wrap gap-2">
+                    <x-ui.button wire:click="startAccounts" wire:loading.attr="disabled" wire:target="startAccounts"><x-ui.icon name="sparkles" :size="18" />{{ $t('starter.go') }}</x-ui.button>
+                    <x-ui.button variant="secondary" wire:click="newAccount"><x-ui.icon name="plus" :size="18" />{{ $t('starter.manual') }}</x-ui.button>
+                </div>
+            </div>
+        @else
+            <ul class="grid divide-y divide-line border-y border-line md:hidden">
+                @foreach ($accounts as $a)
+                    @php $balance = \App\Support\Money\Money::of($sums[$a->id] ?? 0, $a->currency); @endphp
+                    <li wire:key="accm-{{ $a->public_id }}" @class(['flex items-start gap-3 py-3', 'opacity-60' => $a->isArchived()])>
+                        <x-ui.icon :name="$a->kind->icon()" :size="18" class="mt-0.5 text-ink-muted" />
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold">{{ $a->title() }}</p>
+                            <p class="text-[13px] text-ink-muted">{{ $a->kind->label() }} · {{ $a->branch_id === null ? __('finance::finance.common') : ($branches[$a->branch_id] ?? '') }}@if ($a->isArchived()) · {{ $t('archived') }}@endif</p>
+                            <p class="text-[13px] text-ink-muted">{{ $who($a) }}</p>
+                            <p @class(['mt-1 font-bold tabular-nums', 'text-danger' => $balance->isNegative()])>{{ $balance->format($locale) }}</p>
+                        </div>
+                        @if ($a->isArchived())
+                            <button type="button" wire:click="restore('{{ $a->public_id }}')" class="ng-press min-h-11 shrink-0 rounded-sm px-2 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken">{{ $t('restore') }}</button>
+                        @else
+                            <button type="button" wire:click="editAccount('{{ $a->public_id }}')" class="ng-press inline-flex min-h-11 shrink-0 items-center gap-1 rounded-sm px-2 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken"><x-ui.icon name="pencil" :size="14" />{{ $t('edit') }}</button>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            <div class="hidden overflow-x-auto md:block">
+                <table class="w-full min-w-[40rem] text-left text-[14px]">
+                    <thead class="border-b border-line text-[12px] font-bold uppercase tracking-wide text-ink-muted">
+                        <tr>
+                            <th scope="col" class="py-2 pr-3">{{ $t('col.name') }}</th>
+                            <th scope="col" class="py-2 pr-3">{{ $t('col.kind') }}</th>
+                            <th scope="col" class="py-2 pr-3">{{ $t('col.branch') }}</th>
+                            <th scope="col" class="py-2 pr-3">{{ $t('col.who') }}</th>
+                            <th scope="col" class="py-2 pr-3 text-right">{{ $t('col.opening') }}</th>
+                            <th scope="col" class="py-2 pr-3 text-right">{{ $t('col.balance') }}</th>
+                            <th scope="col" class="py-2"><span class="sr-only">{{ $t('col.actions') }}</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-line">
+                        @foreach ($accounts as $a)
+                            @php $balance = \App\Support\Money\Money::of($sums[$a->id] ?? 0, $a->currency); @endphp
+                            <tr wire:key="acc-{{ $a->public_id }}" @class(['opacity-60' => $a->isArchived()])>
+                                <th scope="row" class="py-2.5 pr-3 font-bold">
+                                    <span class="flex items-center gap-2"><x-ui.icon :name="$a->kind->icon()" :size="16" class="text-ink-muted" />{{ $a->title() }}</span>
+                                    @if ($a->isArchived())<span class="ml-6 text-[12px] font-semibold text-ink-muted">{{ $t('archived') }}</span>@endif
+                                </th>
+                                <td class="py-2.5 pr-3">{{ $a->kind->label() }}</td>
+                                <td class="py-2.5 pr-3">{{ $a->branch_id === null ? __('finance::finance.common') : ($branches[$a->branch_id] ?? '') }}</td>
+                                <td class="py-2.5 pr-3 text-ink-muted">{{ $who($a) }}</td>
+                                <td class="py-2.5 pr-3 text-right tabular-nums">{{ $openings[$a->id]->format($locale) }}</td>
+                                <td @class(['py-2.5 pr-3 text-right font-bold tabular-nums', 'text-danger' => $balance->isNegative()])>{{ $balance->format($locale) }}</td>
+                                <td class="py-2.5 text-right">
+                                    @if ($a->isArchived())
+                                        <button type="button" wire:click="restore('{{ $a->public_id }}')" class="ng-press min-h-9 rounded-sm px-2 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken">{{ $t('restore') }}</button>
+                                    @else
+                                        <button type="button" wire:click="editAccount('{{ $a->public_id }}')" class="ng-press inline-flex min-h-9 items-center gap-1 rounded-sm px-2 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken"><x-ui.icon name="pencil" :size="14" />{{ $t('edit') }}</button>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @if ($archivedCount > 0)
+                <label class="inline-flex items-center gap-2 text-[14px] text-ink-muted">
+                    <input type="checkbox" wire:model.live="showArchived" class="size-4 accent-ink">{{ trans_choice('finance::finance.settings.show_archived', $archivedCount, ['count' => $archivedCount]) }}
+                </label>
+            @endif
+        @endif
+    </section>
+
+    <section aria-labelledby="routes-title" class="grid min-w-0 gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
+        <div class="grid gap-1">
+            <h2 id="routes-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="arrow-right-left" :size="19" />{{ $t('routes.title') }}</h2>
+            <p class="max-w-[70ch] text-[14px] text-ink-muted">{{ $t('routes.hint') }}</p>
+        </div>
+        @if ($errorField === 'route' && $error !== '')
+            <p role="alert" class="flex items-center gap-2 text-[14px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="16" />{{ $error }}</p>
+        @endif
+        <div class="grid gap-4 md:hidden">
+            <p class="flex items-start gap-2 text-[14px]"><x-ui.icon name="banknote" :size="16" class="mt-0.5 text-ink-muted" /><span><span class="font-bold">{{ $t('routes.cash') }}</span> · <span class="text-ink-muted">{{ $t('routes.cash_text') }}</span></span></p>
+            @foreach (['all' => $t('routes.all')] + $branches as $scope => $scopeName)
+                <div wire:key="rm-{{ $scope }}" class="grid gap-3 rounded-sm border border-line p-3">
+                    <p class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ $scopeName }}</p>
+                    @foreach ($grid as $line)
+                        @php $cell = $line['cells'][(string) $scope]; @endphp
+                        <div wire:key="rm-{{ $scope }}-{{ $line['method']->value }}">
+                            <label for="mroute-{{ $line['method']->value }}-{{ $scope }}" class="mb-1 block text-[13px] font-semibold">{{ $line['method']->label() }}</label>
+                            @include('finance::partials.route-select', ['id' => 'mroute-'.$line['method']->value.'-'.$scope])
+                        </div>
+                    @endforeach
+                </div>
+            @endforeach
+        </div>
+        <div class="hidden overflow-x-auto md:block">
+            <table class="w-full min-w-[44rem] text-left text-[14px]">
+                <thead class="border-b border-line text-[12px] font-bold uppercase tracking-wide text-ink-muted">
+                    <tr>
+                        <th scope="col" class="w-36 py-2 pr-3">{{ $t('routes.method') }}</th>
+                        <th scope="col" class="py-2 pr-3">{{ $t('routes.all') }}</th>
+                        @foreach ($branches as $id => $branchName)
+                            <th scope="col" wire:key="rh-{{ $id }}" class="py-2 pr-3">{{ $branchName }}</th>
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-line align-top">
+                    <tr>
+                        <th scope="row" class="py-3 pr-3 font-bold"><span class="flex items-center gap-2"><x-ui.icon name="banknote" :size="16" class="text-ink-muted" />{{ $t('routes.cash') }}</span></th>
+                        <td colspan="{{ count($branches) + 1 }}" class="py-3 pr-3 text-ink-muted">{{ $t('routes.cash_text') }}</td>
+                    </tr>
+                    @foreach ($grid as $line)
+                        <tr wire:key="r-{{ $line['method']->value }}">
+                            <th scope="row" class="py-3 pr-3 font-bold">{{ $line['method']->label() }}</th>
+                            @foreach ($line['cells'] as $scope => $cell)
+                                <td wire:key="c-{{ $line['method']->value }}-{{ $scope }}" class="py-3 pr-3">
+                                    <label for="route-{{ $line['method']->value }}-{{ $scope }}" class="sr-only">{{ $line['method']->label() }} · {{ $scope === 'all' ? $t('routes.all') : ($branches[(int) $scope] ?? '') }}</label>
+                                    @include('finance::partials.route-select', ['id' => 'route-'.$line['method']->value.'-'.$scope])
+                                </td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        <p class="text-[13px] text-ink-muted">{{ $t('routes.footer') }}</p>
+    </section>
+
+    @if ($editing !== '')
+        @include('finance::partials.account-drawer')
+    @endif
+</div>
