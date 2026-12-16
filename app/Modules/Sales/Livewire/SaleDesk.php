@@ -17,6 +17,7 @@ use App\Modules\Identity\Exceptions\StationRefused;
 use App\Modules\Inventory\Contracts\Stock;
 use App\Modules\Inventory\Data\SellableProduct;
 use App\Modules\Organization\Contracts\Settings;
+use App\Modules\Sales\Actions\CancelSale;
 use App\Modules\Sales\Actions\EmailSaleReceipt;
 use App\Modules\Sales\Actions\RecordSale;
 use App\Modules\Sales\Data\NewSale;
@@ -26,6 +27,8 @@ use App\Modules\Sales\Data\Receipt;
 use App\Modules\Sales\Data\SaleLineInput;
 use App\Modules\Sales\Data\SaleProductInput;
 use App\Modules\Sales\Enums\PaymentMethod;
+use App\Modules\Sales\Enums\RefundReason;
+use App\Modules\Sales\Enums\SaleStatus;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Queries\BranchClock;
@@ -35,6 +38,8 @@ use App\Modules\Sales\Queries\DiscountLimits;
 use App\Modules\Sales\Queries\PlanChanges;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\ReceiptSheet;
+use App\Modules\Sales\Queries\SaleHistory;
+use App\Modules\Sales\Queries\SaleReturns;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\ClientStatuses;
 use App\Support\Money\Money;
@@ -165,6 +170,15 @@ final class SaleDesk extends Component
 
     /** Le reçu envoyé à la demande par e-mail, à cette adresse. */
     public string $emailedTo = '';
+
+    /** « Annuler la vente » est ouvert (vente encaissée, dans les 15 minutes). */
+    public bool $cancelling = false;
+
+    public string $cancelWhy = '';
+
+    public string $cancelOther = '';
+
+    public string $cancelError = '';
 
     /** Changement de formule à l'accueil : le gérant choisi pour le confirmer, et son code. */
     public string $approverId = '';
@@ -747,7 +761,7 @@ final class SaleDesk extends Component
     /** Ticket suivant : on garde la succursale, on repart de zéro. */
     public function newSale(BranchContext $context, BranchClock $clock): void
     {
-        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'walkIn', 'basket', 'shelf', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor', 'emailedTo', 'discountReasonKey', 'discountOpen', 'discountApproverId', 'discountPin', 'discountApprovalError', 'discountApprovedBy', 'discountApprovedPercent', 'discountApprovedAt', 'broughtBy');
+        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'walkIn', 'basket', 'shelf', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor', 'emailedTo', 'discountReasonKey', 'discountOpen', 'discountApproverId', 'discountPin', 'discountApprovalError', 'discountApprovedBy', 'discountApprovedPercent', 'discountApprovedAt', 'broughtBy', 'cancelling', 'cancelWhy', 'cancelOther', 'cancelError');
         $this->lines = [self::line('', $clock->today($context->id()))];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
@@ -771,7 +785,7 @@ final class SaleDesk extends Component
             ? (app(ClientStatuses::class)->for([$this->personId], $branchId)[$this->personId] ?? null)
             : null;
         $sale = $this->sold !== '' ? Sale::query()->where('public_id', $this->sold)->first() : null;
-        $sale?->load('planChange');
+        $sale?->load(['planChange', 'payments', 'refunds']);
         // Changer de formule : ce que vaudrait l'avoir pour la ligne ouverte, et pourquoi ce n'est pas possible.
         $change = $branchId !== null && $sale === null ? $this->changeFor($this->active, $quotes, $branchId, $changes) : null;
         $changeIndex = $this->changeIndex();
@@ -821,7 +835,45 @@ final class SaleDesk extends Component
             ...$this->discountPanel($branchId, $approvals, $clock),
             'coaches' => $branchId !== null && $sale === null ? $this->coaches($branchId) : [],
             ...$this->receiptActions($sale, $locale),
+            ...$this->cancelPanel($sale, $clock, $locale),
         ]);
+    }
+
+    /** Une erreur ? Le vendeur annule la vente qu'il vient d'encaisser, dans les 15 minutes, sans code. */
+    public function openCancel(): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->reset('cancelWhy', 'cancelOther', 'cancelError');
+        $this->cancelling = true;
+    }
+
+    public function pickCancelWhy(string $key): void
+    {
+        $why = RefundReason::tryFrom($key);
+        $this->cancelWhy = $why !== null && in_array($why, RefundReason::forCancel(), true) ? $why->value : '';
+    }
+
+    public function cancelSale(CancelSale $cancel): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->cancelError = '';
+        $sale = $this->sold !== '' ? Sale::query()->where('public_id', $this->sold)->first() : null;
+        $why = RefundReason::tryFrom($this->cancelWhy);
+        if ($sale === null) {
+            return;
+        }
+        if ($why === null) {
+            $this->cancelError = __('sales::sales.errors.refund_why_required');
+
+            return;
+        }
+        try {
+            $id = auth()->id();
+            $cancel->handle($sale, $why, $this->cancelOther, is_int($id) ? $id : null);
+            $this->cancelling = false;
+        } catch (SaleRefused $e) {
+            $this->cancelError = $e->getMessage();
+        }
     }
 
     /** Le reçu de la vente encaissée : l'envoyer par e-mail à la demande (salle sans envoi automatique). */
@@ -834,6 +886,36 @@ final class SaleDesk extends Component
         }
         $to = $email->handle($sale, asked: true);
         $this->emailedTo = $to ?? '';
+    }
+
+    /**
+     * Annuler la vente encaissée : possible pour le vendeur jusqu'à quelle heure ; une fois annulée,
+     * ce qu'il faut rendre au client, moyen par moyen.
+     *
+     * @return array{canCancel: bool, cancelUntil: string, cancelReasons: list<RefundReason>, cancelled: bool, giveBack: list<string>}
+     */
+    private function cancelPanel(?Sale $sale, BranchClock $clock, string $locale): array
+    {
+        if ($sale === null) {
+            return ['canCancel' => false, 'cancelUntil' => '', 'cancelReasons' => [], 'cancelled' => false, 'giveBack' => []];
+        }
+        $returns = app(SaleReturns::class);
+        $id = auth()->id();
+        $cancelled = $sale->status() === SaleStatus::Cancelled;
+        $giveBack = [];
+        if ($cancelled) {
+            foreach ($sale->payments->where('amount_minor', '<', 0) as $payment) {
+                $giveBack[] = __('sales::sales.history.paid_by', ['amount' => Money::of(-$payment->amount_minor, $sale->currency)->format($locale), 'method' => SaleHistory::by($payment->method)]);
+            }
+        }
+
+        return [
+            'canCancel' => $returns->cancelRefusal($sale, is_int($id) ? $id : null) === null,
+            'cancelUntil' => $returns->cancelUntil($sale)->setTimezone($clock->timezone($sale->branch_id))->settings(['locale' => $locale])->isoFormat('LT'),
+            'cancelReasons' => RefundReason::forCancel(),
+            'cancelled' => $cancelled,
+            'giveBack' => $giveBack,
+        ];
     }
 
     /**

@@ -83,7 +83,7 @@
         @endif
     </div>
     @if ($r->refunded)
-        <p @class(['mt-2 text-center font-extrabold uppercase', 'border border-[#1d1d1b] py-1' => $thermal, 'rounded-sm border-2 border-[#b42318] py-2 text-[#b42318]' => ! $thermal])>{{ __('sales::sales.receipt.refunded_stamp', [], $l) }}</p>
+        <p @class(['mt-2 text-center font-extrabold uppercase', 'border border-[#1d1d1b] py-1' => $thermal, 'rounded-sm border-2 border-[#b42318] py-2 text-[#b42318]' => ! $thermal])>{{ __($r->cancelled ? 'sales::sales.receipt.cancelled_stamp' : 'sales::sales.receipt.refunded_stamp', [], $l) }}</p>
     @endif
     @if ($r->words)
         <p @class(['mt-2', 'text-[11px]' => $thermal, 'mt-4 text-[13px] italic' => ! $thermal])>{{ $r->words }}</p>

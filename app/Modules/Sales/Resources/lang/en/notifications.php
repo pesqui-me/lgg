@@ -10,5 +10,10 @@ return [
             'title' => 'Sale :reference refunded',
             'body' => ':amount returned. Reason: :reason',
         ],
+        'sale_cancelled' => [
+            'label' => 'Sale cancelled within 15 minutes',
+            'title' => 'Sale :reference cancelled',
+            'body' => ':amount given back. Reason: :reason',
+        ],
     ],
 ];

@@ -147,9 +147,9 @@ describe('journal', function (): void {
         // À la même minute, la conséquence (droit annulé, droit ouvert) passe au-dessus de sa cause.
         expect(array_column($rows, 'kind'))->toBe(['rights', 'sales', 'rights', 'sales', 'notes', 'rights', 'record'])
             ->and($rows[0]['text'])->toBe('Annulation de Mensuel musculation · 1 mois')
-            ->and($rows[1]['text'])->toBe('Remboursement de la vente CAL-000001')
+            ->and($rows[1]['text'])->toStartWith('Remboursement de 15')->toEndWith('sur la vente CAL-000001')
             ->and($rows[1]['who'])->toBe('Gérant Démo')
-            ->and($rows[1]['detail'])->toBe('Erreur de formule')
+            ->and($rows[1]['detail'])->toBe('Mensuel musculation · 1 mois · Erreur de formule')
             ->and($rows[2]['text'])->toBe('Mensuel musculation · 1 mois, à partir du 14 déc.')
             ->and($rows[3]['text'])->toContain('Achat de')
             ->and($rows[3]['who'])->toBe('Accueil Démo')

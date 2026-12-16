@@ -31,7 +31,7 @@ final readonly class SaleCommands implements CommandSource
             return [];
         }
 
-        $query = Sale::query()->with('payments')->where('number', (int) $m[2]);
+        $query = Sale::query()->with(['payments', 'refunds'])->where('number', (int) $m[2]);
         if ($m[1] !== '') {
             $branch = $this->branches->findByCode(mb_strtoupper($m[1]));
             if ($branch === null) {
@@ -78,8 +78,8 @@ final readonly class SaleCommands implements CommandSource
                 'receipt',
                 match ($status) {
                     SaleStatus::Refunded, SaleStatus::Unpaid => 'danger',
-                    SaleStatus::Partial => 'warning',
-                    SaleStatus::Paid => 'neutral',
+                    SaleStatus::Partial, SaleStatus::PartlyRefunded => 'warning',
+                    SaleStatus::Paid, SaleStatus::Cancelled => 'neutral',
                 },
             );
         }

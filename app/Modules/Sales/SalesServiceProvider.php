@@ -8,6 +8,7 @@ use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Modules\Sales\Events\SaleCancelled;
 use App\Modules\Sales\Events\SaleRecorded;
 use App\Modules\Sales\Events\SaleRefunded;
 use App\Modules\Sales\Journal\SalesAlerts;
@@ -124,6 +125,10 @@ final class SalesServiceProvider extends ServiceProvider
                     [Channel::InApp],
                     allBranches: true,
                 ),
+            ]),
+            // Une vente annulée dans les 15 minutes : le gérant de la salle le voit.
+            new EventDefinition(SaleCancelled::KEY, SaleCancelled::class, 'sales', ['reference', 'amount', 'reason'], ['amount_minor'], defaultRules: [
+                new Rule('sales.sale_cancelled.manager', SaleCancelled::KEY, [Recipient::role('manager')], [Channel::InApp]),
             ]),
         );
     }

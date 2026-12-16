@@ -31,6 +31,8 @@ final readonly class SalesOfferSales implements OfferSalesSource
         $lines = SaleLine::query()
             ->with(['sale' => fn ($q) => $q->withoutGlobalScope('branch')])
             ->whereIn('offer_code', array_values(array_unique($codes)))
+            // Une formule rendue (remboursement partiel) ne compte plus.
+            ->whereDoesntHave('refundLines')
             ->whereHas('sale', fn (Builder $q) => $q->withoutGlobalScope('branch')
                 ->whereNull('refunded_at')
                 ->where('created_at', '>=', $since)
@@ -63,7 +65,7 @@ final readonly class SalesOfferSales implements OfferSalesSource
             ->with(['sale' => fn ($q) => $q->withoutGlobalScope('branch')->with('lines')])
             ->where('entitlement_id', $entitlementId)
             ->first();
-        if ($line === null || $line->sale->refunded_at !== null) {
+        if ($line === null || $line->sale->refunded_at !== null || $line->refundLines()->exists()) {
             return null;
         }
         $sale = $line->sale;

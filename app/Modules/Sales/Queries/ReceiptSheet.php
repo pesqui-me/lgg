@@ -61,11 +61,19 @@ final readonly class ReceiptSheet
 
     public function for(Sale $sale, string $locale): Receipt
     {
-        $sale->loadMissing(['lines', 'payments', 'planChange', 'prints']);
+        $sale->loadMissing(['lines', 'payments', 'planChange', 'prints', 'refunds.lines']);
         $currency = $sale->currency;
         $tz = $this->clock->timezone($sale->branch_id);
         $client = $sale->person_id !== null ? $this->clients->findById($sale->person_id) : null;
         $names = $this->staff->names(array_values(array_filter([$sale->created_by, $sale->planChange?->approved_by])));
+
+        $back = [];
+        foreach ($sale->refunds as $refund) {
+            foreach ($refund->lines as $returned) {
+                $back[$returned->sale_line_id] = ($back[$returned->sale_line_id] ?? 0) + $returned->quantity;
+            }
+        }
+        $cancelled = $sale->refunds->contains(fn ($r): bool => $r->isCancel());
 
         $lines = [];
         foreach ($sale->lines as $line) {
@@ -79,6 +87,12 @@ final readonly class ReceiptSheet
             $list = $line->listPrice($currency);
             if ($line->price_label !== null && $list !== null) {
                 $sub[] = Translate::text($line->isRegistrationFee() ? 'sales::sales.show.fee_rate' : 'sales::sales.show.rate', ['label' => $line->price_label, 'price' => $list->format($locale)], $locale);
+            }
+            $given = $back[$line->id] ?? 0;
+            if ($given > 0 && ! $cancelled) {
+                $sub[] = $given >= $line->quantity
+                    ? Translate::text('sales::sales.show.line_refunded', [], $locale)
+                    : Translate::text('sales::sales.show.line_refunded_part', ['count' => $given, 'qty' => $line->quantity], $locale);
             }
             $lines[] = [
                 'label' => $line->label,
@@ -111,7 +125,7 @@ final readonly class ReceiptSheet
         $lastCash = $sale->payments->filter(fn ($p): bool => $p->amount_minor > 0 && $p->method === PaymentMethod::Cash)->keys()->last();
         foreach ($sale->payments as $i => $payment) {
             if ($payment->amount_minor < 0) {
-                $payments[] = ['label' => Translate::text('sales::sales.show.refund_line', [], $locale), 'amount' => $payment->amount()->format($locale)];
+                $payments[] = ['label' => Translate::text($cancelled ? 'sales::sales.show.cancel_line' : 'sales::sales.show.refund_line', [], $locale), 'amount' => '−'.Money::of(-$payment->amount_minor, $currency)->format($locale)];
 
                 continue;
             }
@@ -141,6 +155,7 @@ final readonly class ReceiptSheet
             rest: $sale->refunded_at !== null ? '' : ($sale->balance()->isPositive() ? $sale->balance()->format($locale) : ''),
             words: AmountInWords::sentence($sale->total(), $locale),
             refunded: $sale->refunded_at !== null,
+            cancelled: $cancelled,
             prints: $sale->prints->count(),
             link: $this->link($sale),
             approver: $sale->planChange?->approved_by !== null ? ($names[$sale->planChange->approved_by] ?? '') : '',

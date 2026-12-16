@@ -10,5 +10,10 @@ return [
             'title' => 'Vente :reference remboursée',
             'body' => ':amount rendus. Motif : :reason',
         ],
+        'sale_cancelled' => [
+            'label' => 'Vente annulée dans les 15 minutes',
+            'title' => 'Vente :reference annulée',
+            'body' => ':amount rendus. Motif : :reason',
+        ],
     ],
 ];

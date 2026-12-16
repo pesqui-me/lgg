@@ -42,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Collection<int, SalePayment> $payments
  * @property-read SalePlanChange|null $planChange
  * @property-read Collection<int, SaleReceiptPrint> $prints
+ * @property-read Collection<int, SaleRefund> $refunds
  */
 final class Sale extends Model
 {
@@ -99,6 +100,38 @@ final class Sale extends Model
         return $this->hasMany(SaleReceiptPrint::class)->orderBy('id');
     }
 
+    /**
+     * Les retours sur la vente : annulation, remboursements (tout ou partie).
+     *
+     * @return HasMany<SaleRefund, $this>
+     */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(SaleRefund::class)->orderBy('id');
+    }
+
+    /**
+     * Les retours, déjà chargés ou lus à la demande.
+     *
+     * @return Collection<int, SaleRefund>
+     */
+    public function returns(): Collection
+    {
+        return $this->relationLoaded('refunds') ? $this->refunds : $this->refunds()->get();
+    }
+
+    /** Ce que valent les articles déjà rendus (le client ne les doit plus). */
+    public function returned(): Money
+    {
+        return Money::of((int) $this->returns()->sum('value_minor'), $this->currency);
+    }
+
+    /** L'argent déjà rendu au client (encaissements négatifs). */
+    public function refunded(): Money
+    {
+        return Money::of(-(int) $this->payments->where('amount_minor', '<', 0)->sum('amount_minor'), $this->currency);
+    }
+
     /** La monnaie rendue en espèces au moment de la vente. */
     public function change(): Money
     {
@@ -132,18 +165,22 @@ final class Sale extends Model
         return Money::of((int) $this->payments->sum('amount_minor'), $this->currency);
     }
 
-    /** Reste à payer, jamais négatif. */
+    /** Reste à payer, jamais négatif : les articles rendus ne sont plus dus. */
     public function balance(): Money
     {
-        $left = $this->total_minor - $this->paid()->amountMinor;
+        $left = $this->total_minor - $this->returned()->amountMinor - $this->paid()->amountMinor;
 
         return Money::of(max(0, $left), $this->currency);
     }
 
     public function status(): SaleStatus
     {
+        $returns = $this->returns();
         if ($this->refunded_at !== null) {
-            return SaleStatus::Refunded;
+            return $returns->contains(fn (SaleRefund $r): bool => $r->isCancel()) ? SaleStatus::Cancelled : SaleStatus::Refunded;
+        }
+        if ($returns->isNotEmpty()) {
+            return SaleStatus::PartlyRefunded;
         }
         $paid = $this->paid()->amountMinor;
 

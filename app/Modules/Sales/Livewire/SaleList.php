@@ -47,7 +47,7 @@ final class SaleList extends Component
         $branchId = $context->id();
         [$from, $to] = $clock->dayRange($this->day, $branchId);
 
-        $sales = Sale::query()->with('payments')
+        $sales = Sale::query()->with(['payments', 'refunds'])
             ->where('created_at', '>=', $from)->where('created_at', '<', $to)
             ->orderByDesc('created_at')->get();
 
