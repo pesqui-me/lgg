@@ -119,6 +119,9 @@ it('éteint un lien et efface la photo qui n\'a pas été récupérée', functio
 });
 
 it('fait le parcours complet : le poste ouvre le lien, le téléphone envoie, le poste récupère', function (): void {
+    // Horloge figée, comme plus haut : une seconde peut passer avant la réponse (599 au lieu de 600).
+    $this->freezeTime();
+
     $response = $this->actingAs($this->reception)
         ->postJson(route('clients.relay.open'), ['first_name' => 'Awa', 'last_name' => 'Dossou'])
         ->assertCreated()
