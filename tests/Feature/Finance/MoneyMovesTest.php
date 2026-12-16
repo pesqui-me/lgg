@@ -277,13 +277,13 @@ describe('le rappel de l\'argent gardé', function (): void {
 describe('les règles', function (): void {
     it('se règlent pour toutes les salles puis salle par salle, et refusent les valeurs non prévues', function (): void {
         $rules = app(FinanceRules::class);
-        expect($rules->effective($this->cal))->toBe(['to_safe' => false, 'held' => 2]);
+        expect($rules->effective($this->cal))->toBe(['to_safe' => false, 'held' => 2, 'receipt' => 10000]);
 
         app(SaveFinanceRule::class)->handle(null, 'held', 3, $this->owner->id);
         app(SaveFinanceRule::class)->handle($this->fid, 'held', 7, $this->owner->id);
         expect($rules->heldDays($this->cal))->toBe(3)
             ->and($rules->heldDays($this->fid))->toBe(7)
-            ->and($rules->own($this->cal))->toBe(['to_safe' => null, 'held' => null]);
+            ->and($rules->own($this->cal))->toBe(['to_safe' => null, 'held' => null, 'receipt' => null]);
 
         expect(fn () => app(SaveFinanceRule::class)->handle(null, 'held', 5, $this->owner->id))->toThrow(FinanceRefused::class);
     });
@@ -350,7 +350,7 @@ describe('les écrans', function (): void {
         $this->actingAs($this->owner);
 
         Livewire::test(FinanceSettings::class)
-            ->assertSee('Règles de l\'argent en main')
+            ->assertSee('Catégories')
             ->call('setRule', (string) $this->cal, 'to_safe', 'safe')
             ->call('setRule', 'all', 'held', '1')
             ->assertSee('Règle enregistrée.');

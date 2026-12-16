@@ -17,6 +17,7 @@
             </div>
         @endif
     </header>
+    @include('finance::partials.tabs', ['current' => 'finance.index'])
 
     @if ($notice !== '')
         <div wire:key="notice-{{ md5($notice.microtime()) }}" x-data="{ show: true }" x-init="setTimeout(() => show = false, 2600)" x-show="show" x-transition.opacity.duration.300ms

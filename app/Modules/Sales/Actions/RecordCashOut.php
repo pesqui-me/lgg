@@ -8,6 +8,7 @@ use App\Modules\Identity\Contracts\StaffApprovals;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Sales\Data\CashOutInput;
 use App\Modules\Sales\Events\CashOutLarge;
+use App\Modules\Sales\Events\CashOutRecorded;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\CashClosing;
 use App\Modules\Sales\Models\CashOut;
@@ -78,6 +79,10 @@ final readonly class RecordCashOut
         if ($approvedBy !== null) {
             $this->report($out, $approvedBy, $by);
         }
+        CashOutRecorded::dispatch(
+            $out->public_id, $out->branch_id, $out->category->value, $out->category_label->in(), $out->reason,
+            $out->amount_minor, $out->currency, $out->photo_path !== null, $out->created_at, $by,
+        );
 
         return $out;
     }

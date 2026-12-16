@@ -24,8 +24,19 @@ final readonly class FinanceRules
     /** Les choix proposés pour le rappel, en jours. */
     public const array HELD_CHOICES = [0, 1, 2, 3, 7];
 
+    /** Au-delà de ce montant, un justificatif est demandé (jamais exigé) ; 0 : jamais demandé. */
+    public const string RECEIPT_FROM = 'finance.receipt_from';
+
+    public const int DEFAULT_RECEIPT_FROM = 10_000;
+
+    /** Les seuils proposés pour le justificatif, en unités de la monnaie. */
+    public const array RECEIPT_CHOICES = [0, 5_000, 10_000, 25_000, 50_000];
+
+    /** Une dépense se date jusqu'à 31 jours en arrière ; au-delà, la direction. */
+    public const int BACKDATE_DAYS = 31;
+
     /** Les règles réglables à l'écran, par nom court. */
-    public const array FIELDS = ['to_safe' => self::CASH_TO_SAFE, 'held' => self::HELD_DAYS];
+    public const array FIELDS = ['to_safe' => self::CASH_TO_SAFE, 'held' => self::HELD_DAYS, 'receipt' => self::RECEIPT_FROM];
 
     public function __construct(private Settings $settings) {}
 
@@ -33,31 +44,40 @@ final readonly class FinanceRules
      * La valeur posée à cet endroit (toutes les salles : null ; une salle : son id), ou null si
      * elle reprend celle du dessus.
      *
-     * @return array{to_safe: bool|null, held: int|null}
+     * @return array{to_safe: bool|null, held: int|null, receipt: int|null}
      */
     public function own(?int $branchId): array
     {
         $at = $branchId === null ? SettingScope::Organization : SettingScope::Branch;
         $safe = $this->settings->resolve(self::CASH_TO_SAFE, $branchId);
         $held = $this->settings->resolve(self::HELD_DAYS, $branchId);
+        $receipt = $this->settings->resolve(self::RECEIPT_FROM, $branchId);
 
         return [
             'to_safe' => $safe->source === $at ? (bool) $safe->value : null,
             'held' => $held->source === $at ? (int) $held->value : null,
+            'receipt' => $receipt->source === $at ? (int) $receipt->value : null,
         ];
     }
 
     /**
      * Ce qui s'applique à cet endroit.
      *
-     * @return array{to_safe: bool, held: int}
+     * @return array{to_safe: bool, held: int, receipt: int}
      */
     public function effective(?int $branchId): array
     {
         return [
             'to_safe' => (bool) $this->settings->get(self::CASH_TO_SAFE, $branchId),
             'held' => (int) $this->settings->get(self::HELD_DAYS, $branchId),
+            'receipt' => $this->receiptFrom($branchId),
         ];
+    }
+
+    /** Le montant (en unités de la monnaie) au-delà duquel un justificatif est demandé ; 0 : jamais. */
+    public function receiptFrom(?int $branchId): int
+    {
+        return (int) $this->settings->get(self::RECEIPT_FROM, $branchId);
     }
 
     public function cashToSafe(int $branchId): bool

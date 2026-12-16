@@ -27,6 +27,14 @@ enum EntryKind: string
     case Count = 'count';
     /** L'annulation d'une opération : la ligne inverse. */
     case Reversal = 'reversal';
+    /** Une dépense payée depuis ce compte. */
+    case Expense = 'expense';
+    /** Une entrée d'argent hors vente (location de la salle, partenariat…). */
+    case Income = 'income';
+    /** Un apport du propriétaire. */
+    case OwnerIn = 'owner_in';
+    /** Un prélèvement du propriétaire. */
+    case OwnerOut = 'owner_out';
 
     public function label(): string
     {
