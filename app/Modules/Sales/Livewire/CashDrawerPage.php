@@ -15,6 +15,7 @@ use App\Modules\Sales\Actions\OpenCashSession;
 use App\Modules\Sales\Actions\RecordCashOut;
 use App\Modules\Sales\Data\CashCount;
 use App\Modules\Sales\Data\CashOutInput;
+use App\Modules\Sales\Data\OutCategory;
 use App\Modules\Sales\Enums\CashGapReason;
 use App\Modules\Sales\Enums\CashOutCategory;
 use App\Modules\Sales\Enums\PaymentMethod;
@@ -28,6 +29,7 @@ use App\Modules\Sales\Queries\CashDrawers;
 use App\Modules\Sales\Queries\CashReport;
 use App\Modules\Sales\Queries\CashRules;
 use App\Modules\Sales\Queries\Denominations;
+use App\Modules\Sales\Queries\OutCategories;
 use App\Support\Branches\BranchContext;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
@@ -149,11 +151,12 @@ final class CashDrawerPage extends Component
         $this->floatText = $this->major($minor, $rules->currency());
     }
 
-    public function openOut(): void
+    public function openOut(OutCategories $categories, BranchContext $context): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
         $this->reset('outAmount', 'outReason', 'outPhoto', 'approverId', 'approverPin', 'approvalError', 'error');
-        $this->outCategory = CashOutCategory::Transport->value;
+        $branchId = $context->id();
+        $this->outCategory = $branchId !== null ? $categories->forBranch($branchId)[0]->key : CashOutCategory::Other->value;
         $this->outOpen = true;
     }
 
@@ -168,9 +171,10 @@ final class CashDrawerPage extends Component
         $this->outAmount = $this->major($minor, $rules->currency());
     }
 
-    public function pickCategory(string $category): void
+    public function pickCategory(string $category, OutCategories $categories, BranchContext $context): void
     {
-        if (CashOutCategory::tryFrom($category) !== null) {
+        $branchId = $context->id();
+        if ($branchId !== null && $this->category($categories->forBranch($branchId), $category) !== null) {
             $this->outCategory = $category;
         }
     }
@@ -180,7 +184,7 @@ final class CashDrawerPage extends Component
         $this->outPhoto = null;
     }
 
-    public function saveOut(RecordCashOut $record, CashDrawers $drawers, CashRules $rules, StaffApprovals $approvals, BranchContext $context): void
+    public function saveOut(RecordCashOut $record, CashDrawers $drawers, CashRules $rules, StaffApprovals $approvals, OutCategories $categories, BranchContext $context): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
         $this->error = '';
@@ -222,13 +226,16 @@ final class CashDrawerPage extends Component
 
             return;
         }
+        // Une catégorie retirée entre-temps par la direction : la sortie est notée « Autre ».
+        $category = $this->category($categories->forBranch($session->branch_id), $this->outCategory);
         try {
             $out = $record->handle($session, new CashOutInput(
                 amountMinor: $amount,
-                category: CashOutCategory::tryFrom($this->outCategory) ?? CashOutCategory::Other,
+                category: $category?->category() ?? CashOutCategory::Other,
                 reason: $this->outReason,
                 photo: $photo,
                 approvedBy: $approvedBy,
+                categoryLabel: $category?->isCustom() === true ? $category->name : null,
             ), $me);
             $this->outOpen = false;
             $this->reset('outAmount', 'outReason', 'outPhoto', 'approverId', 'approverPin');
@@ -364,6 +371,7 @@ final class CashDrawerPage extends Component
         Branches $branches,
         BranchCodes $codes,
         BranchClock $clock,
+        OutCategories $categories,
     ): View {
         $title = Translate::text(Gate::allows('sales.cash_out') ? 'sales::sales.drawer.nav_manager' : 'sales::sales.drawer.title');
         $branchId = $context->id();
@@ -421,7 +429,7 @@ final class CashDrawerPage extends Component
             'service' => $report->service($session, $locale),
             'outs' => $this->outRows($session, $branchId, $locale, $report, $codes, $staff),
             'outAmounts' => array_map(fn (int $m): array => ['value' => $m, 'label' => Money::of($m, $currency)->format($locale)], $this->scaled([1_000, 2_500, 5_000, 7_500], $currency)),
-            'categories' => CashOutCategory::cases(),
+            'categories' => $categories->forBranch($branchId),
             'outCode' => $outCode,
             'outNeedsCode' => $amount > $outCode->amountMinor && ! Gate::allows('sales.cash_out'),
             'approvers' => $amount > $outCode->amountMinor ? $approvals->approvers($branchId, 'sales.cash_out') : [],
@@ -511,6 +519,20 @@ final class CashDrawerPage extends Component
     }
 
     /**
+     * @param  list<OutCategory>  $list
+     */
+    private function category(array $list, string $key): ?OutCategory
+    {
+        foreach ($list as $category) {
+            if ($category->key === $key) {
+                return $category;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Ce qui est sorti du tiroir : les sorties de caisse et l'argent rendu à des clients.
      *
      * @return list<array{time: string, title: string, sub: string, amount: Money, photo: string|null, icon: string}>
@@ -525,11 +547,11 @@ final class CashDrawerPage extends Component
             $at[] = $out->created_at->getTimestamp();
             $rows[] = [
                 'time' => $report->time($out->created_at, $branchId, $locale),
-                'title' => $out->category->label(),
+                'title' => $out->categoryLabel(),
                 'sub' => $out->reason.$by,
                 'amount' => $out->amount(),
                 'photo' => $out->photo_path !== null ? route('drawer.out_photo', ['out' => $out->public_id]) : null,
-                'icon' => $out->category->icon(),
+                'icon' => $out->categoryIcon(),
             ];
         }
         $code = $codes->code($branchId);
