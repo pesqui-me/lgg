@@ -145,6 +145,9 @@ final readonly class RecordSale
         }
 
         $payments = $input->gift ? [] : $this->withoutChange($input->payments, $total);
+        // La monnaie rendue : ce que le client a donné au-delà du total, en espèces (le reçu l'affiche).
+        $given = $input->gift ? 0 : array_sum(array_map(fn (PaymentInput $p): int => $p->amountMinor, $input->payments));
+        $changeGiven = max(0, $given - $total);
         $paid = array_sum(array_map(fn (PaymentInput $p): int => $p->amountMinor, $payments));
         if ($paid < $total && $personId === null) {
             // Personne à qui faire crédit : le client de passage paie tout.
@@ -154,7 +157,7 @@ final readonly class RecordSale
             throw SaleRefused::because('must_pay_in_full');
         }
 
-        return DB::transaction(function () use ($input, $personId, $by, $quotes, $items, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue, $change, $approver): Sale {
+        return DB::transaction(function () use ($input, $personId, $by, $quotes, $items, $currency, $subtotal, $discount, $reason, $total, $payments, $fee, $feeDue, $change, $approver, $changeGiven): Sale {
             $number = (int) Sale::query()->withoutGlobalScope('branch')
                 ->where('branch_id', $input->branchId)->lockForUpdate()->max('number') + 1;
 
@@ -166,6 +169,7 @@ final readonly class RecordSale
                 'subtotal_minor' => $subtotal,
                 'discount_minor' => $discount,
                 'total_minor' => $total,
+                'change_minor' => $changeGiven,
                 'discount_reason' => $discount > 0 ? $reason : null,
                 'note' => $input->note !== null && trim($input->note) !== '' ? trim($input->note) : null,
                 'created_by' => $by,

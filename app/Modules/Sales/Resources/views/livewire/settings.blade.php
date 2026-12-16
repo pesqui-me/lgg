@@ -1,0 +1,119 @@
+{{-- Réglages › Caisse (direction) : le reçu, pour toutes les salles ou pour une salle. Les champs s'enregistrent en quittant la case ;
+     à droite, le reçu tel qu'il sortira de l'imprimante. --}}
+@php
+    $t = fn (string $key, array $replace = []): string => __('sales::sales.receipt_settings.'.$key, $replace);
+    $switch = 'group relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full bg-line-control transition-colors aria-checked:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
+    $knob = 'pointer-events-none inline-block size-5 translate-x-1 rounded-full bg-white shadow-sm transition-transform group-aria-checked:translate-x-6';
+    $field = 'h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-base placeholder:text-ink-muted/80 focus:border-ink focus:outline-none aria-invalid:border-danger';
+    $label = 'mb-1 flex items-baseline justify-between gap-2 text-[13px] font-semibold';
+    $atBranch = $branch !== null;
+    $inherit = fn (string $key): string => $atBranch ? $t('same_as_all', ['value' => $inherited[$key]]) : '';
+@endphp
+<div class="grid grid-cols-1 gap-6">
+    <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div class="grid max-w-[62ch] gap-1">
+            <h1 class="text-[32px] font-extrabold leading-none ng-condensed">{{ $t('title') }}</h1>
+            <p class="text-ink-muted">{{ $t('intro') }}</p>
+        </div>
+        @if (count($branches) > 1)
+            <div class="grid justify-items-start gap-1.5 sm:justify-items-end">
+                <span class="text-[13px] font-semibold text-ink-muted">{{ $t('applies_to') }}</span>
+                <div class="inline-flex flex-wrap rounded-sm border border-line-control bg-surface p-0.5" role="group" aria-label="{{ $t('applies_to') }}">
+                    <button type="button" wire:click="pick(null)" aria-pressed="{{ $atBranch ? 'false' : 'true' }}"
+                            @class(['ng-press min-h-10 rounded-[5px] px-3.5 text-sm font-bold', 'bg-ink text-ink-inverse' => ! $atBranch, 'hover:bg-surface-sunken' => $atBranch])>{{ $t('all_branches') }}</button>
+                    @foreach ($branches as $b)
+                        <button type="button" wire:key="b-{{ $b->id }}" wire:click="pick({{ $b->id }})" aria-pressed="{{ $branch?->id === $b->id ? 'true' : 'false' }}"
+                                @class(['ng-press min-h-10 rounded-[5px] px-3.5 text-sm font-bold', 'bg-ink text-ink-inverse' => $branch?->id === $b->id, 'hover:bg-surface-sunken' => $branch?->id !== $b->id])>{{ $b->name }}</button>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+    </header>
+
+    @if ($notice !== '')
+        <div wire:key="notice-{{ md5($notice.microtime()) }}" x-data="{ show: true }" x-init="setTimeout(() => show = false, 2600)" x-show="show" x-transition.opacity.duration.300ms
+             class="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+            <p role="status" class="flex items-center gap-2 rounded-sm bg-ink px-4 py-3 text-[15px] font-semibold text-ink-inverse shadow-lg">
+                <x-ui.icon name="check" :size="18" :stroke="2" class="shrink-0" />{{ $notice }}
+            </p>
+        </div>
+    @endif
+
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+        <section aria-labelledby="receipt-title" class="grid grid-cols-1 content-start gap-5 rounded-md border border-line bg-surface p-4 sm:p-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="grid gap-1">
+                    <h2 id="receipt-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="receipt" :size="19" />{{ $t('receipt') }}</h2>
+                    <p class="text-[14px] text-ink-muted">{{ $atBranch ? $t('branch_scope', ['branch' => $branch->name]) : (count($branches) > 1 ? $t('all_scope') : $t('one_scope')) }}</p>
+                </div>
+                @if ($overridden)
+                    <button type="button" wire:click="forget" class="ng-press inline-flex min-h-9 items-center gap-1.5 rounded-sm px-2 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken">
+                        <x-ui.icon name="undo-2" :size="15" />{{ $t('forget') }}
+                    </button>
+                @endif
+            </div>
+
+            @if ($error !== '' && ! in_array($errorField, ['name', 'taxId', 'phone', 'footer'], true))
+                <p role="alert" class="flex items-center gap-2 rounded-sm border border-danger/40 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger">
+                    <x-ui.icon name="circle-alert" :size="18" class="shrink-0" />{{ $error }}
+                </p>
+            @endif
+
+            <div class="grid gap-2">
+                <p class="{{ $label }}"><span>{{ $t('paper') }}</span>
+                    @if ($atBranch && $own['format'] !== null)<button type="button" wire:click="inherit('format')" class="font-bold text-brand-ink hover:underline">{{ $t('use_common') }}</button>@endif
+                </p>
+                <div role="group" aria-label="{{ $t('paper') }}" class="grid grid-cols-3 rounded-sm border border-line-control bg-surface p-0.5">
+                    @foreach ($formats as $f)
+                        <button type="button" wire:key="f-{{ $f->value }}" wire:click="pickFormat('{{ $f->value }}')" aria-pressed="{{ $format === $f ? 'true' : 'false' }}"
+                                @class(['ng-press min-h-11 rounded-[5px] px-2 text-[14px] font-bold', 'bg-ink text-ink-inverse' => $format === $f, 'hover:bg-surface-sunken' => $format !== $f])>{{ $f->label() }}</button>
+                    @endforeach
+                </div>
+                <p class="text-[13px] text-ink-muted">{{ $format->hint() }}</p>
+            </div>
+
+            <div class="grid gap-4 border-t border-line pt-4">
+                <div>
+                    <label for="r-name" class="{{ $label }}"><span>{{ $t('name') }}</span></label>
+                    <input id="r-name" aria-describedby="r-name-hint" @if ($errorField === 'name') aria-invalid="true" @endif type="text" wire:model.live.blur="name" maxlength="{{ $limits['name'] }}" autocomplete="off" placeholder="{{ $inherited['name'] }}" class="{{ $field }}">
+                    @if ($errorField === 'name')<p id="r-name-hint" role="alert" class="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>@else<p id="r-name-hint" class="mt-1 text-[13px] text-ink-muted">{{ $atBranch ? $inherit('name') : $t('name_hint') }}</p>@endif
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="r-tax" class="{{ $label }}"><span>{{ $t('tax_id') }}</span></label>
+                        <input id="r-tax" aria-describedby="r-tax-hint" @if ($errorField === 'taxId') aria-invalid="true" @endif type="text" wire:model.live.blur="taxId" maxlength="{{ $limits['taxId'] }}" autocomplete="off" inputmode="text" spellcheck="false" placeholder="{{ $inherited['taxId'] !== '' ? $inherited['taxId'] : $t('tax_id_placeholder') }}" class="{{ $field }} font-mono uppercase placeholder:font-sans placeholder:normal-case">
+                        @if ($errorField === 'taxId')<p id="r-tax-hint" role="alert" class="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>@else<p id="r-tax-hint" class="mt-1 text-[13px] text-ink-muted">{{ $t('tax_id_hint') }}</p>@endif
+                    </div>
+                    <div>
+                        <label for="r-phone" class="{{ $label }}"><span>{{ $t('phone') }}</span></label>
+                        <input id="r-phone" aria-describedby="r-phone-hint" @if ($errorField === 'phone') aria-invalid="true" @endif type="tel" wire:model.live.blur="phone" maxlength="{{ $limits['phone'] }}" autocomplete="off" placeholder="{{ $inherited['phone'] !== '' ? $inherited['phone'] : $t('phone_placeholder') }}" class="{{ $field }}">
+                        @if ($errorField === 'phone')<p id="r-phone-hint" role="alert" class="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>@else<p id="r-phone-hint" class="mt-1 text-[13px] text-ink-muted">{{ $atBranch ? $t('phone_hint_branch') : $t('phone_hint') }}</p>@endif
+                    </div>
+                </div>
+                <div>
+                    <label for="r-footer" class="{{ $label }}"><span>{{ $t('footer') }}</span><span class="font-normal text-ink-muted">{{ $t('footer_language', ['language' => strtoupper(app()->getLocale())]) }}</span></label>
+                    <input id="r-footer" aria-describedby="r-footer-hint" @if ($errorField === 'footer') aria-invalid="true" @endif type="text" wire:model.live.blur="footer" maxlength="{{ $limits['footer'] }}" autocomplete="off" placeholder="{{ $inherited['footer'] }}" class="{{ $field }}">
+                    @if ($errorField === 'footer')<p id="r-footer-hint" role="alert" class="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" />{{ $error }}</p>@else<p id="r-footer-hint" class="mt-1 text-[13px] text-ink-muted">{{ $t('footer_hint') }}</p>@endif
+                </div>
+            </div>
+
+            <div class="flex items-start gap-3.5 border-t border-line pt-4">
+                <button type="button" role="switch" aria-checked="{{ $email ? 'true' : 'false' }}" aria-labelledby="r-email" wire:click="switchEmail" class="{{ $switch }} mt-0.5"><span class="{{ $knob }}"></span></button>
+                <div class="grid gap-0.5">
+                    <p id="r-email" class="font-bold">{{ $t('email') }}</p>
+                    <p class="text-[14px] text-ink-muted">{{ $t('email_hint') }}</p>
+                    @if ($atBranch && $own['email'] !== null)<button type="button" wire:click="inherit('email')" class="justify-self-start text-[13px] font-bold text-brand-ink hover:underline">{{ $t('use_common') }}</button>@endif
+                </div>
+            </div>
+        </section>
+
+        <aside aria-label="{{ $t('preview') }}" class="grid grid-cols-1 gap-3 lg:sticky lg:top-20">
+            <p class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ $t('preview') }}</p>
+            <div class="flex justify-center overflow-hidden rounded-md bg-surface-sunken px-3 py-5">
+                <div @class(['shadow-[0_10px_20px_-14px_rgb(29_29_27/0.6)]', 'origin-top scale-[0.42] -mb-[58%] w-[190mm]' => ! $format->isThermal()])>
+                    @include('sales::partials.receipt-paper', ['r' => $preview, 'qr' => false, 'sample' => true])
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>

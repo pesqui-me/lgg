@@ -1,4 +1,6 @@
-@php($field = 'h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-base')
+@php
+    $field = 'h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-base';
+@endphp
 <div class="grid max-w-3xl gap-6">
     <div>
         <a href="{{ route('sales.index') }}" wire:navigate class="text-sm font-semibold text-ink-muted hover:text-brand-ink">← {{ __('sales::sales.list.title') }}</a>
@@ -94,12 +96,32 @@
         <x-ui.alert tone="danger">{{ $error }}</x-ui.alert>
     @endif
 
-    <div class="flex flex-wrap items-center gap-4">
-        <x-ui.button :href="route('sales.receipt', $sale->public_id)" variant="secondary" target="_blank">{{ __('sales::sales.show.receipt') }}</x-ui.button>
+    {{-- Le reçu : imprimer (original, puis duplicata), WhatsApp, e-mail ; ce qui en a déjà été fait. --}}
+    <div class="flex flex-wrap items-center gap-2.5"
+         x-data="{ printed: {{ $sale->prints->isNotEmpty() ? 'true' : 'false' }}, print(url) { let f = document.getElementById('ng-print-frame'); if (! f) { f = document.createElement('iframe'); f.id = 'ng-print-frame'; f.title = 'print'; f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0'; document.body.appendChild(f); } f.src = url; this.printed = true; } }">
+        <button type="button" x-on:click="print('{{ $printUrl }}')" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm bg-ink px-4 text-[15px] font-bold text-ink-inverse">
+            <x-ui.icon name="printer" :size="17" /><span x-text="printed ? @js(__('sales::sales.receipt.reprint')) : @js(__('sales::sales.receipt.print_receipt'))">{{ $sale->prints->isNotEmpty() ? __('sales::sales.receipt.reprint') : __('sales::sales.receipt.print_receipt') }}</span>
+        </button>
+        <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm border border-line-control bg-surface px-4 text-[15px] font-bold hover:border-ink"><x-ui.icon name="message-circle" :size="17" />{{ __('sales::sales.receipt.whatsapp_button') }}</a>
+        @if ($emailTo !== null && $canPay)
+            <button type="button" wire:click="emailReceipt" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm border border-line-control bg-surface px-4 text-[15px] font-bold hover:border-ink"><x-ui.icon name="mail" :size="17" />{{ $sale->receipt_emailed_at !== null || $emailedTo !== '' ? __('sales::sales.receipt.email_again') : __('sales::sales.receipt.email_button') }}</button>
+        @endif
+        <a href="{{ route('sales.receipt', $sale->public_id) }}" target="_blank" class="inline-flex h-11 items-center px-2 text-[14px] font-bold text-brand-ink hover:underline">{{ __('sales::sales.receipt.open') }}</a>
         @if ($canRefund && $sale->refunded_at === null && ! $refunding)
             <button type="button" wire:click="$set('refunding', true)" class="text-sm font-medium text-danger hover:underline">{{ __('sales::sales.show.refund') }}</button>
         @endif
     </div>
+
+    @php
+        $receiptFacts = array_filter([
+            $emailedTo !== '' ? __('sales::sales.receipt.mail_queued', ['email' => $emailedTo]) : null,
+            $emailedTo === '' && $sale->receipt_emailed_at !== null ? __('sales::sales.receipt.mailed_on', ['date' => $sale->receipt_emailed_at->setTimezone($tz)->locale($locale)->isoFormat('D MMM, HH:mm')]) : null,
+            $sale->prints->isNotEmpty() ? trans_choice('sales::sales.receipt.printed_times', $sale->prints->count(), ['count' => $sale->prints->count(), 'date' => $sale->prints->last()->created_at->setTimezone($tz)->locale($locale)->isoFormat('D MMM, HH:mm')]) : null,
+        ]);
+    @endphp
+    @if ($receiptFacts !== [])
+        <p class="-mt-3 flex flex-wrap items-center gap-x-2 text-[13px] text-ink-muted"><x-ui.icon name="receipt" :size="15" class="shrink-0" />{{ implode(' · ', $receiptFacts) }}</p>
+    @endif
 
     @if ($refunding)
         <x-ui.card :title="__('sales::sales.show.refund')">

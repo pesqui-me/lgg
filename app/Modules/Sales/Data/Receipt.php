@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sales\Data;
+
+/**
+ * Le reçu d'une vente, prêt à imprimer, à montrer en ligne ou à envoyer : textes déjà écrits dans
+ * la langue du reçu.
+ */
+final readonly class Receipt
+{
+    /**
+     * @param  list<array{label: string, amount: string, sub: list<string>}>  $lines
+     * @param  list<array{label: string, amount: string, sub: string}>  $adjustments  remise, avoir d'un changement de formule
+     * @param  list<array{label: string, amount: string}>  $payments
+     */
+    public function __construct(
+        public ReceiptLayout $layout,
+        public string $saleId,
+        public string $reference,
+        public string $when,
+        public string $cashier,
+        public string $client,
+        public ?string $clientEmail,
+        public array $lines,
+        public array $adjustments,
+        public string $total,
+        public array $payments,
+        public string $rest,
+        public ?string $words,
+        public bool $refunded,
+        /** Déjà imprimé : la prochaine impression est un duplicata. */
+        public int $prints,
+        /** Le lien du reçu en ligne (QR code, WhatsApp, e-mail), sans connexion. */
+        public string $link,
+        public string $approver,
+        public string $locale,
+    ) {}
+
+    public function isCopy(): bool
+    {
+        return $this->prints > 0;
+    }
+}
