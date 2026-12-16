@@ -39,7 +39,7 @@ return new class extends Migration
             // manager ou direction.
             $table->string('level', 20);
             $table->foreignId('created_by')->nullable()->constrained('staff');
-            $table->timestamp('created_at');
+            $table->timestamp('created_at')->useCurrent();
             $table->index(['branch_id', 'created_at']);
         });
 
@@ -58,7 +58,7 @@ return new class extends Migration
             $table->string('decision', 20);
             $table->string('note', 255)->nullable();
             $table->foreignId('decided_by')->nullable()->constrained('staff');
-            $table->timestamp('created_at');
+            $table->timestamp('created_at')->useCurrent();
             $table->unique(['subject_type', 'subject_id']);
         });
     }
