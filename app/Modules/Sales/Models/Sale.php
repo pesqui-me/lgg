@@ -39,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $receipt_emailed_at
  * @property int|null $created_by
  * @property int|null $brought_by
+ * @property int|null $quote_id
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Collection<int, SaleLine> $lines
@@ -48,6 +49,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read Collection<int, SaleRefund> $refunds
  * @property-read SaleTab|null $tab
  * @property-read Collection<int, SaleInvoice> $invoices
+ * @property-read SaleQuote|null $quote
  */
 final class Sale extends Model
 {
@@ -58,7 +60,7 @@ final class Sale extends Model
 
     protected $fillable = [
         'branch_id', 'number', 'person_id', 'tab_id', 'currency', 'subtotal_minor', 'discount_minor', 'total_minor',
-        'change_minor', 'discount_reason', 'discount_approved_by', 'note', 'created_by', 'brought_by',
+        'change_minor', 'discount_reason', 'discount_approved_by', 'note', 'created_by', 'brought_by', 'quote_id',
     ];
 
     /**
@@ -133,6 +135,16 @@ final class Sale extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(SaleInvoice::class)->orderBy('id');
+    }
+
+    /**
+     * Le pro-forma dont la vente est tirée (« Transformer en vente »).
+     *
+     * @return BelongsTo<SaleQuote, $this>
+     */
+    public function quote(): BelongsTo
+    {
+        return $this->belongsTo(SaleQuote::class, 'quote_id');
     }
 
     /**

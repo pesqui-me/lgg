@@ -1,5 +1,5 @@
 {{--
-    Le papier d'une facture ou d'un avoir, au format A4 : en-tête de la salle, entreprise facturée,
+    Le papier d'une facture, d'un avoir ou d'un pro-forma, au format A4 : en-tête de la salle, entreprise facturée,
     lignes, total, montant en lettres, paiement. Sert à l'impression, à la page en ligne et à
     l'aperçu avant d'émettre ($small : réduit dans le tiroir, sans QR code).
     $p : InvoicePaper.
@@ -8,6 +8,7 @@
     $small ??= false;
     $l = $p->locale;
     $credit = $p->kind === \App\Modules\Sales\Enums\InvoiceKind::Credit;
+    $quote = $p->kind === \App\Modules\Sales\Enums\InvoiceKind::Quote;
     $muted = 'text-[#5d5a53]';
     // Une référence (CAL-000418, CAL-F-2026-0007) ne se coupe pas à ses tirets sur un écran étroit.
     $keep = fn (string $text): string => (string) preg_replace('/\b([A-Z]{2,6}(?:-[A-Z])?(?:-\d{4})?-\d{4,6})\b/u', '<span class="whitespace-nowrap">$1</span>', e($text));
@@ -43,8 +44,17 @@
         </p>
     @endif
 
+    @if ($p->soldAs)
+        <p @class(['rounded-sm border-2 border-[#1f7a4d] text-center font-extrabold text-[#1f7a4d]', 'mt-3 px-2 py-1' => $small, 'mt-6 px-3 py-2' => ! $small])>
+            <span class="uppercase">{{ __('sales::sales.quote.sold_stamp', [], $l) }}</span>
+            <span class="block font-semibold">{!! $keep($p->soldAs) !!}</span>
+        </p>
+    @elseif ($p->expired)
+        <p @class(['rounded-sm border-2 border-[#8b877e] text-center font-extrabold uppercase text-[#5d5a53]', 'mt-3 px-2 py-1' => $small, 'mt-6 px-3 py-2' => ! $small])>{{ __('sales::sales.quote.expired_stamp', [], $l) }}</p>
+    @endif
+
     <div @class(['rounded-sm bg-[#f6f5f2]', 'mt-3.5 mb-3 px-2.5 py-2' => $small, 'mt-8 mb-6 px-4 py-3.5' => ! $small])>
-        <p @class(['font-bold uppercase tracking-wider', $muted, 'text-[9px]' => $small, 'text-[11px]' => ! $small])>{{ __('sales::sales.invoice.billed_to', [], $l) }}</p>
+        <p @class(['font-bold uppercase tracking-wider', $muted, 'text-[9px]' => $small, 'text-[11px]' => ! $small])>{{ $quote ? __('sales::sales.quote.made_for', [], $l) : __('sales::sales.invoice.billed_to', [], $l) }}</p>
         <p @class(['font-extrabold', 'text-[16px]' => ! $small])>{{ $p->customerName !== '' ? $p->customerName : '…' }}</p>
         @php
             $who = collect([$p->customerTaxId !== null ? __('sales::sales.receipt.tax_id', ['id' => $p->customerTaxId], $l) : null, $p->customerAddress])->filter()->implode(' · ');
@@ -92,6 +102,9 @@
     @if ($p->paymentNote)
         <p @class(['mt-1.5' => $small, 'mt-2' => ! $small])>{!! $keep($p->paymentNote) !!}</p>
     @endif
+    @if ($p->validity)
+        <p @class(['font-semibold', 'mt-1.5' => $small, 'mt-3' => ! $small])>{{ $p->validity }}</p>
+    @endif
 
     @unless ($small)
         <footer class="mt-12 flex items-end justify-between gap-6 border-t border-[#e2dfd8] pt-5">
@@ -99,7 +112,7 @@
             @if ($p->link !== '')
                 <div class="flex shrink-0 flex-col items-center gap-1">
                     <div wire:ignore data-ng-qr="{{ $p->link }}" x-data x-init="window.ngQrInto && ngQrInto($el, $el.dataset.ngQr)" class="size-[26mm] bg-white"></div>
-                    <p class="text-[12px] {{ $muted }}">{{ __('sales::sales.invoice.scan', [], $l) }}</p>
+                    <p class="text-[12px] {{ $muted }}">{{ $quote ? __('sales::sales.quote.scan', [], $l) : __('sales::sales.invoice.scan', [], $l) }}</p>
                 </div>
             @endif
         </footer>

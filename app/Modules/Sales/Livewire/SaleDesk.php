@@ -18,10 +18,15 @@ use App\Modules\Inventory\Contracts\Stock;
 use App\Modules\Inventory\Data\SellableProduct;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Sales\Actions\CancelSale;
+use App\Modules\Sales\Actions\EmailQuote;
 use App\Modules\Sales\Actions\EmailSaleReceipt;
+use App\Modules\Sales\Actions\IssueQuote;
 use App\Modules\Sales\Actions\OpenCashSession;
 use App\Modules\Sales\Actions\PutOnTab;
 use App\Modules\Sales\Actions\RecordSale;
+use App\Modules\Sales\Data\InvoiceCustomer;
+use App\Modules\Sales\Data\InvoicePaper;
+use App\Modules\Sales\Data\NewQuote;
 use App\Modules\Sales\Data\NewSale;
 use App\Modules\Sales\Data\PaymentInput;
 use App\Modules\Sales\Data\PlanChangeQuote;
@@ -33,6 +38,7 @@ use App\Modules\Sales\Enums\RefundReason;
 use App\Modules\Sales\Enums\SaleStatus;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
+use App\Modules\Sales\Models\SaleQuote;
 use App\Modules\Sales\Models\SaleTab;
 use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\BranchClock;
@@ -42,7 +48,9 @@ use App\Modules\Sales\Queries\CashReport;
 use App\Modules\Sales\Queries\CashRules;
 use App\Modules\Sales\Queries\DeskCatalog;
 use App\Modules\Sales\Queries\DiscountLimits;
+use App\Modules\Sales\Queries\Invoices;
 use App\Modules\Sales\Queries\PlanChanges;
+use App\Modules\Sales\Queries\Quotes;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\ReceiptSheet;
 use App\Modules\Sales\Queries\SaleHistory;
@@ -209,6 +217,37 @@ final class SaleDesk extends Component
     #[Locked]
     public string $approvedFor = '';
 
+    /** « Transformer en vente » depuis la page d'un pro-forma : son identifiant public. */
+    #[Url(as: 'proforma')]
+    public string $quoteRef = '';
+
+    /** Le pro-forma dont ce ticket est tiré : la vente lui sera liée. */
+    #[Locked]
+    public string $fromQuote = '';
+
+    /** Le tiroir « Pro-forma » est ouvert : entreprise, IFU, adresse, e-mail, aperçu A4. */
+    public bool $quoting = false;
+
+    /** L'entreprise proposée choisie (-1 : une autre, à taper). */
+    public int $quoteCompany = -1;
+
+    public string $quoteName = '';
+
+    public string $quoteTaxId = '';
+
+    public string $quoteAddress = '';
+
+    public string $quoteEmail = '';
+
+    public string $quoteError = '';
+
+    /** Le pro-forma qui vient d'être fait : le ticket passe en « Pro-forma prêt ». */
+    #[Locked]
+    public string $quoted = '';
+
+    /** Le pro-forma renvoyé par e-mail à la demande, à cette adresse. */
+    public string $quoteSentTo = '';
+
     public function mount(Clients $clients, Offers $offers, BranchContext $context, BranchClock $clock): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
@@ -228,6 +267,9 @@ final class SaleDesk extends Component
         }
         $this->lines = [self::line($offer, $clock->today($branchId))];
         $this->payments = [['method' => app(AcceptedMethods::class)->first($branchId)->value, 'amount' => '', 'reference' => '']];
+        if ($this->quoteRef !== '' && $branchId !== null) {
+            $this->restoreQuote($this->quoteRef, $clients, $clock->today($branchId));
+        }
     }
 
     public function pickClient(string $publicId, Clients $clients, Offers $offers, BranchContext $context): void
@@ -722,7 +764,7 @@ final class SaleDesk extends Component
         abort_if($this->gift && ! Gate::allows('sales.give'), 403);
         $this->error = '';
         $branchId = $context->id();
-        if ($branchId === null || $this->sold !== '') {
+        if ($branchId === null || $this->sold !== '' || $this->quoted !== '') {
             return;
         }
         $personId = $this->personId;
@@ -813,6 +855,7 @@ final class SaleDesk extends Component
                 $products,
                 $this->discountApprovedBy !== null && $totals['percent'] <= $this->discountApprovedPercent ? $this->discountApprovedBy : null,
                 $this->broughtBy !== '' ? (int) $this->broughtBy : null,
+                quoteId: $this->fromQuote !== '' ? SaleQuote::query()->where('public_id', $this->fromQuote)->value('id') : null,
             ), is_int($id) ? $id : null);
         } catch (SaleRefused $e) {
             $this->error = $e->getMessage();
@@ -880,9 +923,101 @@ final class SaleDesk extends Component
     /** Ticket suivant : on garde la succursale, on repart de zéro. */
     public function newSale(BranchContext $context, BranchClock $clock): void
     {
-        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'walkIn', 'basket', 'shelf', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor', 'emailedTo', 'discountReasonKey', 'discountOpen', 'discountApproverId', 'discountPin', 'discountApprovalError', 'discountApprovedBy', 'discountApprovedPercent', 'discountApprovedAt', 'broughtBy', 'cancelling', 'cancelWhy', 'cancelOther', 'cancelError');
+        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'walkIn', 'basket', 'shelf', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor', 'emailedTo', 'discountReasonKey', 'discountOpen', 'discountApproverId', 'discountPin', 'discountApprovalError', 'discountApprovedBy', 'discountApprovedPercent', 'discountApprovedAt', 'broughtBy', 'cancelling', 'cancelWhy', 'cancelOther', 'cancelError', 'quoteRef', 'fromQuote', 'quoting', 'quoteCompany', 'quoteName', 'quoteTaxId', 'quoteAddress', 'quoteEmail', 'quoteError', 'quoted', 'quoteSentTo');
         $this->lines = [self::line('', $clock->today($context->id()))];
         $this->payments = [['method' => app(AcceptedMethods::class)->first($context->id())->value, 'amount' => '', 'reference' => '']];
+    }
+
+    /**
+     * « Pro-forma » : le ticket tel qu'il serait encaissé, au nom d'une entreprise (proposée si on
+     * l'a déjà facturée pour ce client, ou sa convention). Rien n'est encaissé.
+     */
+    public function openQuote(Invoices $invoices): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->error = '';
+        if ($this->sold !== '' || $this->quoted !== '') {
+            return;
+        }
+        if ($this->personId === null && ! $this->walkIn) {
+            $this->error = __('sales::sales.errors.client_or_walk_in');
+
+            return;
+        }
+        $this->reset('quoteName', 'quoteTaxId', 'quoteAddress', 'quoteEmail', 'quoteError');
+        $this->quoting = true;
+        $this->pickQuoteCompany($this->quoteSuggestions($invoices) !== [] ? 0 : -1, $invoices);
+    }
+
+    public function closeQuote(): void
+    {
+        $this->reset('quoting', 'quoteError');
+    }
+
+    /** Une entreprise proposée : ses champs sont repris, modifiables ; -1 : une autre, à taper. */
+    public function pickQuoteCompany(int $index, Invoices $invoices): void
+    {
+        $this->quoteError = '';
+        $picked = $this->quoteSuggestions($invoices)[$index] ?? null;
+        $this->quoteCompany = $picked !== null ? $index : -1;
+        if ($picked === null) {
+            $this->reset('quoteName', 'quoteTaxId', 'quoteAddress', 'quoteEmail');
+
+            return;
+        }
+        ['name' => $this->quoteName, 'taxId' => $this->quoteTaxId, 'address' => $this->quoteAddress, 'email' => $this->quoteEmail] = $picked['customer']->toArray();
+    }
+
+    /** Fait le pro-forma (et l'envoie si un e-mail est donné) ; le ticket reste tel quel. */
+    public function issueQuote(IssueQuote $issue, Offers $offers, BranchContext $context, Settings $settings): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        abort_if($this->skipFee && ! Gate::allows('sales.discount'), 403);
+        $this->quoteError = '';
+        $branchId = $context->id();
+        if ($branchId === null || $this->sold !== '' || $this->quoted !== '') {
+            return;
+        }
+        $input = $this->quoteInput($offers, $context, $settings);
+        if ($input === null) {
+            return;
+        }
+        try {
+            $id = auth()->id();
+            $quote = $issue->handle($input, $this->quoteCustomer(), is_int($id) ? $id : null);
+        } catch (SaleRefused $e) {
+            $this->quoteError = $e->getMessage();
+
+            return;
+        }
+        $this->quoted = $quote->public_id;
+        $this->quoting = false;
+        $this->quoteSentTo = $quote->customer_email ?? '';
+    }
+
+    /** Renvoie le pro-forma qui vient d'être fait à l'e-mail de l'entreprise. */
+    public function emailQuote(EmailQuote $email): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $quote = $this->quoted !== '' ? SaleQuote::query()->where('public_id', $this->quoted)->first() : null;
+        $this->quoteSentTo = $quote !== null ? ($email->handle($quote) ?? '') : '';
+    }
+
+    /** « Transformer en vente » : le panier est déjà là, il ne reste qu'à encaisser. */
+    public function convertQuote(): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        if ($this->quoted === '') {
+            return;
+        }
+        $this->fromQuote = $this->quoted;
+        $this->reset('quoted', 'quoteSentTo', 'error');
+    }
+
+    /** Ce ticket n'est plus la vente du pro-forma (l'accueil s'est trompé de pro-forma). */
+    public function forgetQuote(): void
+    {
+        $this->reset('fromQuote', 'quoteRef');
     }
 
     public function render(Clients $clients, Offers $offers, BranchContext $context, Settings $settings, DeskCatalog $catalog, BranchClock $clock, BranchCodes $codes, PlanChanges $changes, StaffApprovals $approvals): View
@@ -957,7 +1092,186 @@ final class SaleDesk extends Component
             ...$this->cancelPanel($sale, $clock, $locale),
             ...$this->tabPanel($branchId, $sale, $locale),
             ...$this->drawerPanel($branchId, $sale, $locale),
+            ...$this->quotePanel($branchId, $offers, $context, $settings, $locale),
         ]);
+    }
+
+    /**
+     * Le pro-forma : le tiroir (entreprises proposées, aperçu A4), le pro-forma qui vient d'être fait,
+     * ou celui dont le ticket est tiré (et ce qui a changé depuis : prix, validité).
+     *
+     * @return array{quoteDrawer: array{suggestions: list<array{customer: InvoiceCustomer, from: string}>, paper: InvoicePaper|null, refusal: string}|null, quotedDoc: ?array{reference: string, total: string, client: string, until: string, email: ?string, url: string, printUrl: string}, sourceQuote: ?array{reference: string, total: string, url: string, expired: bool, until: string, now: string, differs: bool}}
+     */
+    private function quotePanel(?int $branchId, Offers $offers, BranchContext $context, Settings $settings, string $locale): array
+    {
+        $quotes = app(Quotes::class);
+        $drawer = null;
+        if ($this->quoting && $branchId !== null) {
+            $paper = null;
+            $refusal = '';
+            $input = $this->quoteInput($offers, $context, $settings, false);
+            try {
+                $paper = $input !== null ? $quotes->preview(app(IssueQuote::class)->draft($input, is_int(auth()->id()) ? auth()->id() : null), $this->quoteCustomer(), $branchId) : null;
+            } catch (SaleRefused $e) {
+                $refusal = $e->getMessage();
+            }
+            $drawer = ['suggestions' => $this->quoteSuggestions(app(Invoices::class)), 'paper' => $paper, 'refusal' => $refusal];
+        }
+        $made = $this->quoted !== '' ? SaleQuote::query()->where('public_id', $this->quoted)->first() : null;
+        $source = $this->fromQuote !== '' && $this->sold === '' ? SaleQuote::query()->where('public_id', $this->fromQuote)->first() : null;
+        $now = $source !== null ? $this->totals($offers, $context, $settings) : null;
+
+        return [
+            'quoteDrawer' => $drawer,
+            'quotedDoc' => $made !== null ? [
+                'reference' => $quotes->reference($made),
+                'total' => $made->total()->format($locale),
+                'client' => $made->customer_name,
+                'until' => $quotes->validUntil($made, $locale),
+                'email' => $made->customer_email,
+                'url' => route('sales.quote', $made->public_id),
+                'printUrl' => route('sales.quote', ['quote' => $made->public_id, 'imprimer' => 1]),
+            ] : null,
+            'sourceQuote' => $source !== null ? [
+                'reference' => $quotes->reference($source),
+                'total' => $source->total()->format($locale),
+                'url' => route('sales.quote', $source->public_id),
+                'expired' => $quotes->expired($source),
+                'until' => $quotes->validUntil($source, $locale),
+                'now' => $now !== null ? $now['total']->format($locale) : '',
+                'differs' => $now !== null && $now['total']->amountMinor !== $source->total_minor,
+            ] : null,
+        ];
+    }
+
+    /**
+     * Les entreprises à proposer : celles déjà facturées pour ce client, sa convention, puis le
+     * client lui-même (un particulier qui veut un pro-forma à son nom).
+     *
+     * @return list<array{customer: InvoiceCustomer, from: string}>
+     */
+    private function quoteSuggestions(Invoices $invoices): array
+    {
+        $out = $invoices->suggestionsFor($this->personId);
+        $client = $this->personId !== null ? app(Clients::class)->findById($this->personId) : null;
+        if ($client !== null && ! collect($out)->contains(fn (array $s): bool => mb_strtolower($s['customer']->name) === mb_strtolower($client->name))) {
+            $out[] = ['customer' => new InvoiceCustomer($client->name, null, null, $client->email), 'from' => 'client'];
+        }
+
+        return $out;
+    }
+
+    private function quoteCustomer(): InvoiceCustomer
+    {
+        return new InvoiceCustomer($this->quoteName, $this->quoteTaxId, $this->quoteAddress, $this->quoteEmail);
+    }
+
+    /**
+     * Le ticket pour un pro-forma : offres (avec leur début), produits, remise, code promo, frais,
+     * coach. Null (avec la raison dans le ticket) s'il manque le client ou si rien n'est choisi.
+     */
+    private function quoteInput(Offers $offers, BranchContext $context, Settings $settings, bool $say = true): ?NewQuote
+    {
+        $branchId = $context->id();
+        $totals = $branchId !== null ? $this->totals($offers, $context, $settings) : null;
+        if ($branchId === null || $totals === null || ($this->personId === null && ! $this->walkIn)) {
+            return null;
+        }
+        $today = app(BranchClock::class)->today($branchId);
+        $plan = $this->plan($this->quotes($offers, $branchId), $this->standing($today), $today, $branchId);
+        $lines = [];
+        $follow = [];
+        foreach ($this->lines as $i => $line) {
+            if ($line['offer'] === '') {
+                continue;
+            }
+            $lines[] = new SaleLineInput($line['offer'], CarbonImmutable::parse($plan[$i]['start']), $line['change']);
+            $follow[] = $line['follow'];
+        }
+        $products = [];
+        foreach ($this->basket as $publicId => $quantity) {
+            $products[] = new SaleProductInput((string) $publicId, $quantity);
+        }
+        if ($lines === [] && $products === []) {
+            if ($say) {
+                $this->quoteError = __('sales::sales.errors.no_lines');
+            }
+
+            return null;
+        }
+
+        return new NewQuote(new NewSale(
+            personId: $this->personId,
+            branchId: $branchId,
+            lines: $lines,
+            payments: [],
+            discountMinor: $totals['discount']->amountMinor,
+            discountReason: $this->discountReason,
+            note: $this->note,
+            promoCode: $this->promoCode !== '' ? $this->promoCode : null,
+            skipFee: $this->skipFee && $totals['fee'] !== null,
+            gift: $this->gift,
+            products: $products,
+            discountApprovedBy: $this->discountApprovedBy !== null && $totals['percent'] <= $this->discountApprovedPercent ? $this->discountApprovedBy : null,
+            broughtBy: $this->broughtBy !== '' ? (int) $this->broughtBy : null,
+        ), $totals['percent'], $follow);
+    }
+
+    /**
+     * Remet dans le ticket le panier d'un pro-forma (« Transformer en vente ») : client, offres,
+     * produits, remise (avec l'accord du gérant donné pour le pro-forma), code promo, coach, note.
+     * Les prix sont ceux du jour ; le ticket dit si le total a changé depuis le pro-forma.
+     */
+    private function restoreQuote(string $publicId, Clients $clients, string $today): void
+    {
+        $quote = SaleQuote::query()->where('public_id', $publicId)->first();
+        if ($quote === null) {
+            $this->quoteRef = '';
+
+            return;
+        }
+        $sold = app(Quotes::class)->sale($quote);
+        if ($sold !== null) {
+            $this->error = __('sales::sales.errors.quote_sold', ['reference' => $sold->reference(app(BranchCodes::class)->code($sold->branch_id))]);
+            $this->quoteRef = '';
+
+            return;
+        }
+        $cart = $quote->cart;
+        $client = $quote->person_id !== null ? $clients->findById($quote->person_id) : null;
+        $this->personId = $client?->id;
+        $this->clientRef = $client !== null ? $client->code : '';
+        $this->walkIn = $client === null;
+        $lines = [];
+        foreach ($cart['lines'] as $line) {
+            $lines[] = ['offer' => $line['offer'], 'startsOn' => max($line['starts_on'], $today), 'follow' => $line['follow'], 'change' => false];
+        }
+        $this->lines = $lines !== [] ? $lines : [self::line('', $today)];
+        $this->active = 0;
+        $this->picked = '';
+        $this->basket = $cart['products'];
+        $percent = $cart['discount_percent'];
+        $this->discountPercent = $percent > 0 ? (string) $percent : '';
+        $this->discountReason = $cart['discount_reason'] ?? '';
+        $key = '';
+        foreach (self::DISCOUNT_REASONS as $preset) {
+            if ($this->discountReason !== '' && $this->discountReason === __('sales::sales.desk.disc.reasons.'.$preset)) {
+                $key = $preset;
+            }
+        }
+        $this->discountReasonKey = $this->discountReason === '' ? '' : ($key !== '' ? $key : 'other');
+        if ($cart['discount_approved_by'] !== null) {
+            $this->discountApprovedBy = $cart['discount_approved_by'];
+            $this->discountApprovedPercent = $percent;
+            $this->discountApprovedAt = $quote->created_at->toIso8601String();
+        }
+        $this->promoCode = $cart['promo_code'] ?? '';
+        $this->codeInput = $this->promoCode;
+        $this->codeOk = $this->promoCode !== '';
+        $this->skipFee = $cart['skip_fee'];
+        $this->broughtBy = $cart['brought_by'] !== null ? (string) $cart['brought_by'] : '';
+        $this->note = $cart['note'] ?? '';
+        $this->fromQuote = $quote->public_id;
     }
 
     /**

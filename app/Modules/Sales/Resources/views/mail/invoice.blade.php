@@ -24,6 +24,10 @@
 {{ $p->paymentNote }}
 @endif
 
+@if ($p->validity)
+**{{ $p->validity }}**
+@endif
+
 <x-mail::button :url="$p->link">
 {{ __('sales::sales.invoice.mail.button_'.$p->kind->value, [], $p->locale) }}
 </x-mail::button>

@@ -23,11 +23,13 @@ use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Enums\RefundReason;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Models\Sale;
+use App\Modules\Sales\Models\SaleQuote;
 use App\Modules\Sales\Queries\AcceptedMethods;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\CashDrawers;
 use App\Modules\Sales\Queries\Invoices;
+use App\Modules\Sales\Queries\Quotes;
 use App\Modules\Sales\Queries\ReceiptSheet;
 use App\Modules\Sales\Queries\SaleHistory;
 use App\Modules\Sales\Queries\SaleReturns;
@@ -443,6 +445,9 @@ final class SaleShow extends Component
             // Remise au-delà de la part de l'accueil : le gérant qui l'a accordée (pas le vendeur lui-même).
             'discountBy' => $sale->discount_approved_by !== null && $sale->discount_approved_by !== $sale->created_by ? ($names[$sale->discount_approved_by] ?? '') : '',
             'broughtBy' => $names[$sale->brought_by ?? 0] ?? '',
+            'fromQuote' => $sale->quote_id !== null && ($quote = SaleQuote::query()->find($sale->quote_id)) !== null
+                ? ['reference' => app(Quotes::class)->reference($quote), 'url' => route('sales.quote', $quote->public_id)]
+                : null,
             'returned' => $this->returnedByLine($lines),
             'history' => $history->for($sale, $tz, $locale, $emailTo),
             'refundable' => $canSell && array_filter($lines, fn (ReturnableLine $l): bool => ! $l->isDone()) !== [],

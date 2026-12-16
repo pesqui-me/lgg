@@ -51,5 +51,7 @@ final readonly class NewSale
          * client paiera plus tard, en une ou plusieurs fois.
          */
         public ?int $tabId = null,
+        /** La vente est tirée de ce pro-forma (« Transformer en vente ») : une seule vente par pro-forma. */
+        public ?int $quoteId = null,
     ) {}
 }

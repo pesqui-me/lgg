@@ -11,6 +11,7 @@ use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Models\SalePayment;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\Quotes;
 use App\Support\Branches\BranchContext;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -83,6 +84,8 @@ final class SaleList extends Component
             'tz' => fn (int $id): string => $clock->timezone($id),
             'canSell' => Gate::allows('sales.sell') && $branchId !== null,
             'locale' => app()->getLocale(),
+            // Les pro-formas en cours (pas vendus, pas expirés) : à transformer quand l'entreprise paie.
+            'openQuotes' => $branchId !== null ? app(Quotes::class)->counts($branchId)['open'] : 0,
         ]);
     }
 }

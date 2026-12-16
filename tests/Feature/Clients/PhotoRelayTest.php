@@ -37,6 +37,8 @@ function relayJpeg(int $width = 2400, int $height = 1800, string $type = 'jpeg')
 }
 
 it('ouvre un lien de 10 minutes, un seul à la fois par membre, et efface les liens oubliés', function (): void {
+    // L'horloge est figée : sinon une seconde peut passer entre l'ouverture et la lecture (599 au lieu de 600).
+    $this->freezeTime();
     $open = app(OpenPhotoRelay::class);
     $other = app(InviteStaff::class)->handle(new NewStaff('Koffi Démo', 'koffi@example.test', Role::Reception, $this->branch->id));
 
