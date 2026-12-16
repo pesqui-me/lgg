@@ -227,7 +227,7 @@ final class FinanceSettings extends Component
         $typed = match (true) {
             $value === '' => null,
             $field === 'to_safe' => $value === 'safe',
-            $field === 'receipt' => ctype_digit($value) ? (int) $value : -1,
+            $field === 'receipt', $field === 'bill' => ctype_digit($value) ? (int) $value : -1,
             default => ctype_digit($value) ? (int) $value : -1,
         };
         try {
@@ -390,6 +390,7 @@ final class FinanceSettings extends Component
             'outCategories' => Category::query()->open()->with('parent')->where('flow', CategoryFlow::Out)->whereNotNull('parent_id')->orderBy('parent_id')->orderBy('position')->get(),
             'heldChoices' => FinanceRules::HELD_CHOICES,
             'receiptChoices' => FinanceRules::RECEIPT_CHOICES,
+            'billChoices' => FinanceRules::BILL_CHOICES,
             'orgCurrency' => $this->currency(),
             'categoryTree' => $this->categoryTree(),
             'pendingCount' => Category::query()->whereNotNull('proposed_by')->whereNull('reviewed_at')->whereNull('archived_at')->count(),

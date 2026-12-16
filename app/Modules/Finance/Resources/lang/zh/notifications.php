@@ -30,5 +30,10 @@ return [
             'title' => ':what：被拒绝',
             'body' => ':by 拒绝了 :amount。原因见 资金 › 支出。',
         ],
+        'bill_due' => [
+            'label' => '周期性支出待付款',
+            'title' => ':due 到期：:what',
+            'body' => ':amount。请在 资金 › 待付款 中支付。',
+        ],
     ],
 ];

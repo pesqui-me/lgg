@@ -376,6 +376,15 @@
                             @endforeach
                         </select>
                     </div>
+                    <div>
+                        <label for="rule-bill-{{ $sc }}" class="mb-1 block text-[13px] font-semibold">{{ $t('rules.bill') }}</label>
+                        <select id="rule-bill-{{ $sc }}" class="{{ $select }}" wire:change="setRule('{{ $sc }}', 'bill', $event.target.value)">
+                            <option value="" @selected($r['own']['bill'] === null)>{{ $up }} · {{ $r['effective']['bill'] === 0 ? $t('rules.bill_same_day') : trans_choice('finance::finance.settings.rules.days_before', $r['effective']['bill'], ['count' => $r['effective']['bill']]) }}</option>
+                            @foreach ($billChoices as $d)
+                                <option value="{{ $d }}" @selected($r['own']['bill'] === $d)>{{ $d === 0 ? $t('rules.bill_same_day') : trans_choice('finance::finance.settings.rules.days_before', $d, ['count' => $d]) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
             @endforeach
         </div>

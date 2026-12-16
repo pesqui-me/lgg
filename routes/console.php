@@ -25,6 +25,7 @@ Schedule::command('sales:remind-tabs')->everyFifteenMinutes()->withoutOverlappin
 Schedule::command('sales:remind-cash')->everyFifteenMinutes()->withoutOverlapping();
 // L'argent gardé « en main » au-delà du délai de sa salle prévient la direction (une fois par jour).
 Schedule::command('finance:remind-held')->hourly()->withoutOverlapping();
+Schedule::command('finance:remind-bills')->hourly()->withoutOverlapping();
 
 // Point du lundi au gérant et à la direction, à partir de 8 h (heure de chaque succursale).
 Schedule::command('entitlements:weekly-report')->everyFifteenMinutes()->withoutOverlapping();

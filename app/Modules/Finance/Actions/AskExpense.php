@@ -57,6 +57,7 @@ final readonly class AskExpense
             throw FinanceRefused::because('label', 'label');
         }
         $shares = $this->checks->shares($input, $amount->amountMinor);
+        $bill = $this->checks->recurring($input);
         // Le niveau qui accorde : celui des règles ; sous le palier, on demande quand même au gérant.
         $level = $this->rules->decide($input->branchId, $category, $amount)->level ?? ApprovalLevel::Manager;
         if ($level === ApprovalLevel::Manager && $input->by !== null && $this->staff->allows($input->by, $input->branchId, $level->ability())) {
@@ -83,6 +84,8 @@ final readonly class AskExpense
             'shares' => count($shares) > 1 ? array_map(fn (array $s): int => $s[0], $shares) : null,
             'level' => $level,
             'created_by' => $input->by,
+            'recurring_id' => $bill[0]->id ?? null,
+            'recurring_month' => isset($bill[1]) ? $bill[1]->toDateString() : null,
         ]);
         $this->notices->asked($request);
 

@@ -33,6 +33,8 @@ use LogicException;
  * @property array<int|string, int>|null $shares
  * @property ApprovalLevel $level
  * @property int|null $created_by
+ * @property int|null $recurring_id
+ * @property CarbonImmutable|null $recurring_month
  * @property CarbonImmutable $created_at
  * @property-read Account|null $account
  * @property-read Category|null $category
@@ -48,7 +50,7 @@ final class ExpenseRequest extends Model
 
     protected $table = 'finance_expense_requests';
 
-    protected $fillable = ['branch_id', 'account_id', 'category_id', 'amount_minor', 'currency', 'payee', 'label', 'note', 'photo_path', 'shares', 'level', 'created_by'];
+    protected $fillable = ['branch_id', 'account_id', 'category_id', 'amount_minor', 'currency', 'payee', 'label', 'note', 'photo_path', 'shares', 'level', 'created_by', 'recurring_id', 'recurring_month'];
 
     /**
      * @return list<string>
@@ -72,6 +74,14 @@ final class ExpenseRequest extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * @return BelongsTo<Recurring, $this>
+     */
+    public function recurring(): BelongsTo
+    {
+        return $this->belongsTo(Recurring::class)->withoutGlobalScope('branch');
     }
 
     /**
@@ -123,6 +133,8 @@ final class ExpenseRequest extends Model
             'shares' => 'array',
             'level' => ApprovalLevel::class,
             'created_by' => 'integer',
+            'recurring_id' => 'integer',
+            'recurring_month' => 'immutable_date',
             'created_at' => 'immutable_datetime',
         ];
     }

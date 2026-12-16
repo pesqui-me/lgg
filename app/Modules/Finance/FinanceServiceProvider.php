@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\Finance;
 
+use App\Modules\Finance\Console\RemindBillsCommand;
 use App\Modules\Finance\Console\RemindHeldCashCommand;
 use App\Modules\Finance\Events\ApprovalAnswered;
 use App\Modules\Finance\Events\ApprovalAsked;
+use App\Modules\Finance\Events\BillDue;
 use App\Modules\Finance\Events\CashHeldLong;
 use App\Modules\Finance\Listeners\RecordCashHandover;
 use App\Modules\Finance\Listeners\RecordCashOut;
 use App\Modules\Finance\Listeners\RecordOnlinePayment;
 use App\Modules\Finance\Listeners\RecordSalePayment;
 use App\Modules\Finance\Livewire\ApprovalsPanel;
+use App\Modules\Finance\Livewire\BillsPage;
 use App\Modules\Finance\Livewire\ExpensesPage;
 use App\Modules\Finance\Livewire\FinanceSettings;
 use App\Modules\Finance\Livewire\TreasuryPage;
@@ -59,6 +62,7 @@ final class FinanceServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'finance.settings', class: FinanceSettings::class);
         Livewire::addComponent(name: 'finance.expenses', class: ExpensesPage::class);
         Livewire::addComponent(name: 'finance.approvals', class: ApprovalsPanel::class);
+        Livewire::addComponent(name: 'finance.bills', class: BillsPage::class);
 
         Event::listen(SalePaymentTaken::class, RecordSalePayment::class);
         Event::listen(PaymentSucceeded::class, RecordOnlinePayment::class);
@@ -66,7 +70,7 @@ final class FinanceServiceProvider extends ServiceProvider
         Event::listen(CashOutRecorded::class, RecordCashOut::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([RemindHeldCashCommand::class]);
+            $this->commands([RemindHeldCashCommand::class, RemindBillsCommand::class]);
         }
 
         $registry->declare(
@@ -76,6 +80,8 @@ final class FinanceServiceProvider extends ServiceProvider
             new SettingDefinition(FinanceRules::HELD_DAYS, SettingType::Integer, FinanceRules::DEFAULT_HELD_DAYS, SettingScope::Branch, 0, 30),
             // Au-delà de ce montant, un justificatif est demandé pour une dépense (jamais exigé ; 0 : jamais).
             new SettingDefinition(FinanceRules::RECEIPT_FROM, SettingType::Integer, FinanceRules::DEFAULT_RECEIPT_FROM, SettingScope::Branch, 0, 1_000_000),
+            // Combien de jours avant l'échéance d'une dépense qui revient on prévient.
+            new SettingDefinition(FinanceRules::BILL_DAYS, SettingType::Integer, FinanceRules::DEFAULT_BILL_DAYS, SettingScope::Branch, 0, 31),
             // Qui accorde une dépense : interrupteur des paliers, les deux seuils, et pour chaque palier
             // « demander avant » (sinon : payer puis faire valider).
             new SettingDefinition(ApprovalRules::ON, SettingType::Boolean, true, SettingScope::Branch),
@@ -95,6 +101,10 @@ final class FinanceServiceProvider extends ServiceProvider
             ]),
             new EventDefinition(ApprovalAsked::MANAGER, ApprovalAsked::class, 'finance', ['by', 'what', 'amount'], ['amount_minor', 'before'], defaultRules: [
                 new Rule(ApprovalAsked::MANAGER.'.manager', ApprovalAsked::MANAGER, [Recipient::role('manager')], [Channel::InApp], Importance::Action),
+            ]),
+            new EventDefinition(BillDue::KEY, BillDue::class, 'finance', ['what', 'amount', 'due'], ['amount_minor'], defaultRules: [
+                new Rule(BillDue::KEY.'.direction', BillDue::KEY, [Recipient::role('director'), Recipient::role('owner')], [Channel::InApp], Importance::Action, allBranches: true),
+                new Rule(BillDue::KEY.'.manager', BillDue::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Action),
             ]),
             new EventDefinition(ApprovalAnswered::GRANTED, ApprovalAnswered::class, 'finance', ['by', 'what', 'amount'], ['before'], defaultRules: [
                 new Rule(ApprovalAnswered::GRANTED.'.subject', ApprovalAnswered::GRANTED, [Recipient::subject()], [Channel::InApp]),

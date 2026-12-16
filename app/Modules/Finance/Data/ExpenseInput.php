@@ -36,5 +36,8 @@ final readonly class ExpenseInput
         public bool $direction = false,
         /** La demande accordée que cette dépense paie (circuit « demander avant »). */
         public ?string $requestId = null,
+        /** L'échéance d'une dépense qui revient que l'on paie : la dépense qui revient, et le mois (AAAA-MM). */
+        public ?string $recurringId = null,
+        public string $recurringMonth = '',
     ) {}
 }
