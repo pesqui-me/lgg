@@ -99,6 +99,7 @@ final class SaleShow extends Component
     {
         $sale = $this->sale($this->publicId)->load(['lines', 'payments', 'planChange', 'prints']);
         $tz = $clock->timezone($sale->branch_id);
+        $names = $directory->names(array_values(array_filter([$sale->planChange?->approved_by, $sale->discount_approved_by, $sale->brought_by])));
 
         return view('sales::livewire.show', [
             'sale' => $sale,
@@ -116,7 +117,10 @@ final class SaleShow extends Component
             'printUrl' => route('sales.receipt', ['sale' => $sale->public_id, 'imprimer' => 1]),
             'whatsApp' => $sheet->whatsApp($sale, app()->getLocale()),
             'emailTo' => $email->address($sale),
-            'approver' => $sale->planChange?->approved_by !== null ? ($directory->names([$sale->planChange->approved_by])[$sale->planChange->approved_by] ?? '') : '',
+            'approver' => $names[$sale->planChange->approved_by ?? 0] ?? '',
+            // Remise au-delà de la part de l'accueil : le gérant qui l'a accordée (pas le vendeur lui-même).
+            'discountBy' => $sale->discount_approved_by !== null && $sale->discount_approved_by !== $sale->created_by ? ($names[$sale->discount_approved_by] ?? '') : '',
+            'broughtBy' => $names[$sale->brought_by ?? 0] ?? '',
         ]);
     }
 

@@ -22,6 +22,7 @@ use App\Modules\Sales\Livewire\SaleList;
 use App\Modules\Sales\Livewire\SaleShow;
 use App\Modules\Sales\Livewire\SalesSettings;
 use App\Modules\Sales\Queries\BranchCodes;
+use App\Modules\Sales\Queries\DiscountLimits;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\SaleCommands;
 use App\Modules\Sales\Queries\SalesFigures;
@@ -100,7 +101,9 @@ final class SalesServiceProvider extends ServiceProvider
 
         $registry->declare(
             // Remise maximale accordée à la caisse, en % du sous-total.
-            new SettingDefinition('sales.max_discount_percent', SettingType::Integer, 20, SettingScope::Branch, 0, 100),
+            new SettingDefinition(DiscountLimits::MAX, SettingType::Integer, DiscountLimits::DEFAULT_MAX, SettingScope::Branch, 0, 100),
+            // Ce que l'accueil accorde sans code ; au-delà, jusqu'au plafond, le gérant tape son code.
+            new SettingDefinition(DiscountLimits::FREE, SettingType::Integer, DiscountLimits::DEFAULT_FREE, SettingScope::Branch, 0, 100),
             // Autoriser une vente dont tout n'est pas encaissé tout de suite (reste à payer).
             new SettingDefinition('sales.allow_credit', SettingType::Boolean, false, SettingScope::Branch),
             // Le reçu (Réglages › Caisse) : papier, en-tête, message du bas, envoi par e-mail.

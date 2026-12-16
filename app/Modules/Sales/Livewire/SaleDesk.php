@@ -12,6 +12,7 @@ use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Identity\Contracts\StaffApprovals;
 use App\Modules\Identity\Contracts\StaffDirectory;
+use App\Modules\Identity\Enums\Role;
 use App\Modules\Identity\Exceptions\StationRefused;
 use App\Modules\Inventory\Contracts\Stock;
 use App\Modules\Inventory\Data\SellableProduct;
@@ -30,6 +31,7 @@ use App\Modules\Sales\Models\Sale;
 use App\Modules\Sales\Queries\BranchClock;
 use App\Modules\Sales\Queries\BranchCodes;
 use App\Modules\Sales\Queries\DeskCatalog;
+use App\Modules\Sales\Queries\DiscountLimits;
 use App\Modules\Sales\Queries\PlanChanges;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Modules\Sales\Queries\ReceiptSheet;
@@ -56,6 +58,9 @@ use Livewire\Component;
 #[Layout('layouts::admin')]
 final class SaleDesk extends Component
 {
+    /** Les motifs de remise proposés d'un geste ; « Autre » les écrit. */
+    private const array DISCOUNT_REASONS = ['loyal', 'goodwill', 'label'];
+
     #[Url(as: 'client')]
     public string $clientRef = '';
 
@@ -105,6 +110,29 @@ final class SaleDesk extends Component
     public string $discountPercent = '';
 
     public string $discountReason = '';
+
+    /** Le motif choisi parmi les motifs courants, ou « other » pour l'écrire. */
+    public string $discountReasonKey = '';
+
+    /** Le panneau « Ajouter une remise » est ouvert. */
+    public bool $discountOpen = false;
+
+    /** Au-delà de ce que l'accueil accorde seule : le gérant choisi, son code de poste. */
+    public string $discountApproverId = '';
+
+    public string $discountPin = '';
+
+    public string $discountApprovalError = '';
+
+    /** Le gérant qui a accordé la remise, jusqu'à quel pourcentage, et quand (ISO, UTC). */
+    public ?int $discountApprovedBy = null;
+
+    public int $discountApprovedPercent = 0;
+
+    public string $discountApprovedAt = '';
+
+    /** « Amené par » : le coach qui a fait venir le client ('' : personne). */
+    public string $broughtBy = '';
 
     /** Plusieurs moyens de paiement ou un paiement partiel. */
     public bool $splitPay = false;
@@ -451,6 +479,77 @@ final class SaleDesk extends Component
         $this->reset('approvedBy', 'approvedFor', 'approvalPin', 'approvalError');
     }
 
+    public function toggleDiscount(): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->discountOpen = ! $this->discountOpen;
+    }
+
+    /** Un pourcentage proposé (0 : pas de remise). Au-delà du plafond, la vente est refusée. */
+    public function pickDiscount(int $percent): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        abort_if($this->gift || $percent < 0 || $percent > 100, 404);
+        $this->discountPercent = $percent > 0 ? (string) $percent : '';
+        if ($percent === 0) {
+            $this->reset('discountReason', 'discountReasonKey');
+        }
+        $this->error = '';
+    }
+
+    /** Un motif courant, ou « Autre » pour l'écrire. */
+    public function pickReason(string $key): void
+    {
+        abort_unless(in_array($key, [...self::DISCOUNT_REASONS, 'other'], true), 404);
+        $this->discountReasonKey = $key;
+        $this->discountReason = $key === 'other' ? '' : __('sales::sales.desk.disc.reasons.'.$key);
+    }
+
+    /** Le gérant accorde la remise à l'accueil avec son code de poste, jusqu'au pourcentage affiché. */
+    public function approveDiscount(StaffApprovals $approvals, BranchContext $context, DiscountLimits $limits): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->discountApprovalError = '';
+        $branchId = $context->id();
+        $percent = (int) preg_replace('/\D/', '', $this->discountPercent);
+        if ($branchId === null || $percent === 0) {
+            return;
+        }
+        $approverId = (int) $this->discountApproverId;
+        if (! array_key_exists($approverId, $approvals->approvers($branchId, 'sales.discount'))) {
+            $this->discountApprovalError = __('sales::sales.desk.change.pick_manager');
+
+            return;
+        }
+        try {
+            $approvals->approve($approverId, $this->discountPin, $branchId, 'sales.discount');
+        } catch (StationRefused $e) {
+            $this->discountApprovalError = $e->getMessage();
+            $this->discountPin = '';
+
+            return;
+        }
+        $this->discountApprovedBy = $approverId;
+        $this->discountApprovedPercent = $percent;
+        $this->discountApprovedAt = now()->toIso8601String();
+        $this->discountPin = '';
+        if ($this->error === __('sales::sales.errors.discount_needs_manager', ['free' => $limits->free($branchId)])) {
+            $this->error = '';
+        }
+    }
+
+    public function clearDiscountApproval(): void
+    {
+        $this->reset('discountApprovedBy', 'discountApprovedPercent', 'discountApprovedAt', 'discountPin', 'discountApprovalError');
+    }
+
+    /** « Amené par » : un coach de la salle, ou personne. */
+    public function pickCoach(string $staffId): void
+    {
+        abort_unless(Gate::allows('sales.sell'), 403);
+        $this->broughtBy = $this->broughtBy === $staffId ? '' : $staffId;
+    }
+
     /** Le calendrier « Autre date » écrit directement dans la ligne. */
     public function updatedLines(mixed $value, string $key): void
     {
@@ -542,9 +641,8 @@ final class SaleDesk extends Component
     public function save(RecordSale $record, Offers $offers, BranchContext $context, Settings $settings): void
     {
         abort_unless(Gate::allows('sales.sell'), 403);
-        if ((trim($this->discountPercent) !== '' || $this->skipFee) && ! Gate::allows('sales.discount')) {
-            abort(403);
-        }
+        // La remise est à tous les vendeurs (au-delà de leur part, le gérant tape son code) ; les frais, non.
+        abort_if($this->skipFee && ! Gate::allows('sales.discount'), 403);
         abort_if($this->gift && ! Gate::allows('sales.give'), 403);
         $this->error = '';
         $branchId = $context->id();
@@ -630,6 +728,8 @@ final class SaleDesk extends Component
                 $this->gift,
                 $approvedBy,
                 $products,
+                $this->discountApprovedBy !== null && $totals['percent'] <= $this->discountApprovedPercent ? $this->discountApprovedBy : null,
+                $this->broughtBy !== '' ? (int) $this->broughtBy : null,
             ), is_int($id) ? $id : null);
         } catch (SaleRefused $e) {
             $this->error = $e->getMessage();
@@ -647,7 +747,7 @@ final class SaleDesk extends Component
     /** Ticket suivant : on garde la succursale, on repart de zéro. */
     public function newSale(BranchContext $context, BranchClock $clock): void
     {
-        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'walkIn', 'basket', 'shelf', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor', 'emailedTo');
+        $this->reset('clientRef', 'offerCode', 'personId', 'clientSearch', 'walkIn', 'basket', 'shelf', 'picked', 'offerSearch', 'scanMessage', 'discountPercent', 'discountReason', 'splitPay', 'note', 'promoCode', 'codeInput', 'codeMessage', 'codeOk', 'error', 'sold', 'active', 'skipFee', 'gift', 'approverId', 'approvalPin', 'approvalError', 'approvedBy', 'approvedFor', 'emailedTo', 'discountReasonKey', 'discountOpen', 'discountApproverId', 'discountPin', 'discountApprovalError', 'discountApprovedBy', 'discountApprovedPercent', 'discountApprovedAt', 'broughtBy');
         $this->lines = [self::line('', $clock->today($context->id()))];
         $this->payments = [['method' => PaymentMethod::Cash->value, 'amount' => '', 'reference' => '']];
     }
@@ -718,6 +818,8 @@ final class SaleDesk extends Component
             'approvers' => $needsApproval && ! $approved ? $approvals->approvers($branchId, 'sales.change_plan') : [],
             'approvedName' => $approved ? $this->staffName($this->approvedBy) : '',
             'soldApprover' => $sale?->planChange?->approved_by !== null ? $this->staffName($sale->planChange->approved_by) : '',
+            ...$this->discountPanel($branchId, $approvals, $clock),
+            'coaches' => $branchId !== null && $sale === null ? $this->coaches($branchId) : [],
             ...$this->receiptActions($sale, $locale),
         ]);
     }
@@ -967,6 +1069,52 @@ final class SaleDesk extends Component
         return [...$shelves, ...array_values($families)];
     }
 
+    /**
+     * La remise à la caisse : pourcentages proposés, part de l'accueil, motifs, et le code du
+     * gérant quand la remise dépasse ce que le vendeur accorde seul.
+     *
+     * @return array{discountSteps: list<int>, discountFree: int, discountMax: int, discountReasons: array<string, string>, discountNeedsCode: bool, discountApprovers: array<int, string>, discountApprovedName: string, discountApprovedTime: string}
+     */
+    private function discountPanel(?int $branchId, StaffApprovals $approvals, BranchClock $clock): array
+    {
+        $limits = app(DiscountLimits::class);
+        $percent = (int) preg_replace('/\D/', '', $this->discountPercent);
+        $free = $branchId !== null ? $limits->free($branchId) : 0;
+        $needsCode = $branchId !== null && ! $this->gift && $percent > $free && ! Gate::allows('sales.discount');
+        $approved = $needsCode && $this->discountApprovedBy !== null && $percent <= $this->discountApprovedPercent;
+        $reasons = [];
+        foreach (self::DISCOUNT_REASONS as $key) {
+            $reasons[$key] = __('sales::sales.desk.disc.reasons.'.$key);
+        }
+
+        return [
+            'discountSteps' => $branchId !== null ? $limits->steps($branchId) : [],
+            'discountFree' => $free,
+            'discountMax' => $branchId !== null ? $limits->max($branchId) : 0,
+            'discountReasons' => $reasons,
+            'discountNeedsCode' => $needsCode && ! $approved,
+            'discountApprovers' => $needsCode && ! $approved ? $approvals->approvers($branchId, 'sales.discount') : [],
+            'discountApprovedName' => $approved ? $this->staffName($this->discountApprovedBy) : '',
+            'discountApprovedTime' => $approved && $this->discountApprovedAt !== ''
+                ? CarbonImmutable::parse($this->discountApprovedAt)->setTimezone($clock->timezone($branchId))->format('H:i')
+                : '',
+        ];
+    }
+
+    /**
+     * « Amené par » : les coachs de la salle.
+     *
+     * @return array<int, string>
+     */
+    private function coaches(int $branchId): array
+    {
+        $staff = app(StaffDirectory::class);
+        $names = $staff->names($staff->activeIdsWithRole(Role::Coach, $branchId));
+        asort($names);
+
+        return $names;
+    }
+
     private function staffName(int $staffId): string
     {
         return app(StaffDirectory::class)->names([$staffId])[$staffId] ?? '';
@@ -1113,7 +1261,7 @@ final class SaleDesk extends Component
                 $items += $quantity;
             }
         }
-        $max = (int) $settings->get('sales.max_discount_percent', $branchId);
+        $max = app(DiscountLimits::class)->max($branchId);
         // Offert (direction) : toute la formule, hors plafond de l'accueil.
         $percent = $this->gift ? 100 : (int) preg_replace('/\D/', '', $this->discountPercent);
         $tooHigh = ! $this->gift && $percent > $max;

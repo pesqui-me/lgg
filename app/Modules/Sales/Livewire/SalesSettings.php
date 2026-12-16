@@ -7,12 +7,14 @@ namespace App\Modules\Sales\Livewire;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Organization\Data\BranchCard;
+use App\Modules\Sales\Actions\SaveDiscountLimit;
 use App\Modules\Sales\Actions\SaveReceiptSetting;
 use App\Modules\Sales\Data\Receipt;
 use App\Modules\Sales\Data\ReceiptLayout;
 use App\Modules\Sales\Enums\ReceiptFormat;
 use App\Modules\Sales\Exceptions\SaleRefused;
 use App\Modules\Sales\Presenters\AmountInWords;
+use App\Modules\Sales\Queries\DiscountLimits;
 use App\Modules\Sales\Queries\ReceiptSettings;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
@@ -22,7 +24,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Réglages › Caisse (direction) : le reçu, pour toutes les salles ou pour une salle. Chaque champ
+ * Réglages › Caisse (direction) : le reçu et les remises, pour toutes les salles ou pour une salle. Chaque champ
  * s'enregistre en quittant la case ; vide, il reprend la valeur de toutes les salles. L'aperçu
  * montre le reçu tel qu'il sortira de l'imprimante.
  */
@@ -91,21 +93,39 @@ final class SalesSettings extends Component
         $this->save($field, null, $save, $receipts);
     }
 
-    /** Toute la salle reprend les réglages communs. */
-    public function forget(SaveReceiptSetting $save, ReceiptSettings $receipts): void
+    /** Remises : la part de l'accueil (free) ou le plafond avec le code du gérant (max). */
+    public function pickDiscountLimit(string $field, int $percent, SaveDiscountLimit $save): void
+    {
+        abort_unless(in_array($field, ['free', 'max'], true), 404);
+        $this->saveDiscount($field, $percent, $save);
+    }
+
+    /** « Comme toutes les salles » pour une valeur de remise. */
+    public function inheritDiscount(string $field, SaveDiscountLimit $save): void
+    {
+        abort_unless(in_array($field, ['free', 'max'], true), 404);
+        $this->saveDiscount($field, null, $save);
+    }
+
+    /** Toute la salle reprend les réglages communs : le reçu et les remises. */
+    public function forget(SaveReceiptSetting $save, SaveDiscountLimit $discounts, ReceiptSettings $receipts): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
         if ($this->branchId === null) {
             return;
         }
         $save->forget($this->branchId, $this->actorId());
+        $discounts->forget($this->branchId, $this->actorId());
         $this->readOwn($receipts);
         $this->reset('error', 'errorField');
         $this->notice = Translate::text('sales::sales.receipt_settings.forgotten');
     }
 
-    public function render(Branches $branches, ReceiptSettings $receipts, Settings $settings): View
+    public function render(Branches $branches, ReceiptSettings $receipts, Settings $settings, DiscountLimits $limits): View
     {
+        $discountOwn = $limits->own($this->branchId);
+        $discounts = $limits->effective($this->branchId);
+        $choices = fn (array $base, int $current): array => collect([...$base, $current])->unique()->sort()->values()->all();
         $locale = app()->getLocale();
         $list = $branches->directory();
         $own = $receipts->own($this->branchId, $locale);
@@ -121,10 +141,31 @@ final class SalesSettings extends Component
             'format' => $format,
             'formats' => ReceiptFormat::cases(),
             'email' => $own['email'] ?? $inherited['email'],
-            'overridden' => $this->branchId !== null && array_filter($own, fn (mixed $v): bool => $v !== null && $v !== '') !== [],
+            'overridden' => $this->branchId !== null && array_filter([...array_values($own), ...array_values($discountOwn)], fn (mixed $v): bool => $v !== null && $v !== '') !== [],
+            'discounts' => $discounts,
+            'discountOwn' => $discountOwn,
+            'discountChoices' => ['free' => $choices(DiscountLimits::FREE_CHOICES, $discounts['free']), 'max' => $choices(DiscountLimits::MAX_CHOICES, $discounts['max'])],
             'preview' => $this->preview($format, $own, $inherited, $branch instanceof BranchCard ? $branch : ($list[0] ?? null), $locale, (string) $settings->get('organization.currency')),
             'limits' => ['name' => SaveReceiptSetting::NAME_MAX, 'taxId' => SaveReceiptSetting::TAX_ID_MAX, 'phone' => SaveReceiptSetting::PHONE_MAX, 'footer' => SaveReceiptSetting::FOOTER_MAX],
         ])->title(Translate::text('sales::sales.receipt_settings.title'));
+    }
+
+    /**
+     * @param  'free'|'max'  $field
+     */
+    private function saveDiscount(string $field, ?int $percent, SaveDiscountLimit $save): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $this->reset('notice', 'error', 'errorField');
+        try {
+            $save->handle($this->branchId, $field, $percent, $this->actorId());
+        } catch (SaleRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = $field;
+
+            return;
+        }
+        $this->notice = Translate::text('sales::sales.receipt_settings.saved');
     }
 
     private function save(string $field, string|bool|null $value, SaveReceiptSetting $save, ReceiptSettings $receipts): void

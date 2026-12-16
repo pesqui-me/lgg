@@ -18,6 +18,9 @@
         @else
             <span class="font-semibold">{{ __('sales::sales.walk_in.name') }}</span>
         @endif
+        @if ($broughtBy !== '')
+            <span class="text-sm text-ink-muted">· {{ __('sales::sales.show.brought_by', ['name' => $broughtBy]) }}</span>
+        @endif
     </x-ui.card>
 
     <x-ui.card :title="__('sales::sales.show.items')" flush>
@@ -42,7 +45,7 @@
         </ul>
         <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t border-line px-4 py-3 text-[15px] sm:px-6">
             @if ($sale->discount_minor > 0)
-                <dt class="text-ink-muted">{{ $sale->planChange === null && $sale->total_minor === 0 ? __('sales::sales.desk.gift_line') : __('sales::sales.desk.discount') }} <span class="text-sm">({{ $sale->discount_reason }})</span></dt><dd class="text-right whitespace-nowrap tabular-nums">− {{ $sale->discount()->format($locale) }}</dd>
+                <dt class="text-ink-muted">{{ $sale->planChange === null && $sale->total_minor === 0 ? __('sales::sales.desk.gift_line') : __('sales::sales.desk.discount') }} <span class="text-sm">({{ $sale->discount_reason }}@if ($discountBy !== '') · {{ __('sales::sales.show.discount_by', ['name' => $discountBy]) }}@endif)</span></dt><dd class="text-right whitespace-nowrap tabular-nums">− {{ $sale->discount()->format($locale) }}</dd>
             @endif
             @if ($sale->planChange)
                 <dt class="text-ink-muted">{{ trans_choice('sales::sales.desk.change.ticket_line', $sale->planChange->credit_days, ['count' => $sale->planChange->credit_days, 'old' => $sale->planChange->offer_name]) }} <span class="block text-sm">{{ __('sales::sales.desk.change.formula', ['paid' => $sale->planChange->paid($sale->currency)->format($locale), 'days' => $sale->planChange->paid_days, 'count' => $sale->planChange->credit_days]) }}</span></dt><dd class="text-right whitespace-nowrap tabular-nums text-success">− {{ $sale->credit()->format($locale) }}</dd>
