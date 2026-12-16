@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Modules\Sales\Http\CashOutPhotoController;
 use App\Modules\Sales\Http\CashReportController;
+use App\Modules\Sales\Http\InvoiceController;
+use App\Modules\Sales\Http\PublicInvoiceController;
 use App\Modules\Sales\Http\PublicReceiptController;
 use App\Modules\Sales\Http\PublicTabController;
 use App\Modules\Sales\Http\ReceiptController;
@@ -23,6 +25,8 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::livewire('/ventes/{sale}', SaleShow::class)->name('sales.show');
     Route::get('/ventes/{sale}/recu', ReceiptController::class)->name('sales.receipt');
     Route::post('/ventes/{sale}/recu/impression', ReceiptPrintController::class)->name('sales.receipt.printed');
+    // Une facture tirée d'une vente, ou l'avoir qui l'annule, en page A4.
+    Route::get('/factures/{invoice}', InvoiceController::class)->name('sales.invoice');
     // Les ardoises de la salle (accueil) et le relevé d'une ardoise à imprimer.
     Route::livewire('/caisse/ma-caisse', CashDrawerPage::class)->name('drawer.index');
     Route::get('/caisse/sorties/{out}/justificatif', CashOutPhotoController::class)->name('drawer.out_photo');
@@ -38,3 +42,6 @@ Route::middleware(['web', 'signed', 'throttle:60,1'])->get('/recu/{sale}', Publi
 
 // L'ardoise en ligne du client (e-mail, WhatsApp) : lien signé, sans compte, toujours à jour.
 Route::middleware(['web', 'signed', 'throttle:60,1'])->get('/ardoise/{tab}', PublicTabController::class)->name('tabs.public');
+
+// La facture en ligne, pour la comptabilité de l'entreprise (e-mail, QR code) : lien signé, sans compte.
+Route::middleware(['web', 'signed', 'throttle:60,1'])->get('/facture/{invoice}', PublicInvoiceController::class)->name('sales.invoice.public');

@@ -15,8 +15,12 @@ use NumberFormatter;
  */
 final class AmountInWords
 {
-    /** Null pour un montant nul, ou qui a des centimes (seuls les montants entiers s'écrivent en lettres). */
-    public static function sentence(Money $amount, string $locale): ?string
+    /**
+     * Null pour un montant nul, ou qui a des centimes (seuls les montants entiers s'écrivent en lettres).
+     *
+     * @param  string  $key  la phrase : celle du reçu, ou « Arrêtée la présente facture à la somme de… »
+     */
+    public static function sentence(Money $amount, string $locale, string $key = 'sales::sales.receipt.words'): ?string
     {
         $minor = abs($amount->amountMinor);
         $unit = 10 ** $amount->currency->minorDigits;
@@ -28,11 +32,11 @@ final class AmountInWords
             return null;
         }
         $code = $amount->currency->code;
-        $key = 'sales::sales.receipt.currency_words.'.$code;
+        $currency = 'sales::sales.receipt.currency_words.'.$code;
 
-        return Translate::text('sales::sales.receipt.words', [
+        return Translate::text($key, [
             'words' => $words,
-            'currency' => Lang::has($key, $locale) ? Translate::text($key, [], $locale) : $code,
+            'currency' => Lang::has($currency, $locale) ? Translate::text($currency, [], $locale) : $code,
         ], $locale);
     }
 }
