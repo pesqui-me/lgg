@@ -41,7 +41,7 @@
                         <a href="{{ route('sales.show', $sale->public_id) }}" wire:navigate class="grid gap-1 px-4 py-3 hover:bg-surface-sunken sm:grid-cols-[9rem_4rem_minmax(0,1fr)_auto_7rem] sm:items-center sm:gap-4 sm:px-6">
                             <span class="font-mono text-sm font-semibold tracking-wider text-ink-muted">{{ $sale->reference($codes->code($sale->branch_id)) }}</span>
                             <span class="text-sm tabular-nums text-ink-muted">{{ $sale->created_at->setTimezone($tz($sale->branch_id))->format('H:i') }}</span>
-                            <span class="min-w-0 truncate font-semibold">{{ $names[$sale->person_id] ?? '' }}@if ($branchNames !== [])<span class="ml-2 text-sm font-normal text-ink-muted">{{ $branchNames[$sale->branch_id] ?? '' }}</span>@endif</span>
+                            <span class="min-w-0 truncate font-semibold">{{ $sale->person_id !== null ? ($names[$sale->person_id] ?? '') : __('sales::sales.walk_in.name') }}@if ($branchNames !== [])<span class="ml-2 text-sm font-normal text-ink-muted">{{ $branchNames[$sale->branch_id] ?? '' }}</span>@endif</span>
                             <span class="font-semibold tabular-nums sm:text-right">{{ $sale->total()->format($locale) }}</span>
                             <span class="sm:text-right"><x-ui.badge :tone="$status->tone()">{{ $status->label() }}</x-ui.badge></span>
                         </a>

@@ -13,15 +13,20 @@
         @if ($client)
             <a href="{{ route('clients.show', $client->publicId) }}" wire:navigate class="font-semibold text-brand-ink hover:underline">{{ $client->name }}</a>
             <span class="ml-1 font-mono text-sm text-ink-muted">{{ $client->code }}</span>
+        @else
+            <span class="font-semibold">{{ __('sales::sales.walk_in.name') }}</span>
         @endif
     </x-ui.card>
 
-    <x-ui.card :title="__('sales::sales.desk.offers')" flush>
+    <x-ui.card :title="__('sales::sales.show.items')" flush>
         <ul class="divide-y divide-line">
             @foreach ($sale->lines as $line)
                 <li class="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 sm:px-6">
                     <span>
                         <span class="font-semibold">{{ $line->label }}</span>
+                        @if ($line->isProduct())
+                            <span class="block text-sm text-ink-muted">{{ __('sales::sales.show.qty_unit', ['qty' => $line->quantity, 'price' => $line->unitPrice($sale->currency)->format($locale)]) }}</span>
+                        @endif
                         @if ($line->starts_on)
                             <span class="block text-sm text-ink-muted">{{ __('sales::sales.show.starts', ['date' => $line->starts_on->locale($locale)->isoFormat('LL')]) }}</span>
                         @endif

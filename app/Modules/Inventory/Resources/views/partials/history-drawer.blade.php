@@ -19,7 +19,7 @@
                             <span @class(['mt-0.5 inline-flex h-7 min-w-12 shrink-0 items-center justify-center rounded-xs px-2 text-[13px] font-extrabold tabular-nums', 'bg-success-soft text-success' => $row['quantity'] > 0, 'bg-danger-soft text-danger' => $row['quantity'] < 0, 'bg-surface-sunken text-ink-muted' => $row['quantity'] === 0])>{{ $signed($row['quantity']) }}</span>
                             <div class="min-w-0 flex-1">
                                 <p class="text-[15px] font-bold">{{ $row['label'] }}</p>
-                                <p class="text-[13px] text-ink-muted">{{ $row['when'] }}@if ($row['by'] !== '') · {{ $row['by'] }}@endif @if ($row['detail'] !== '') · {{ $row['detail'] }}@endif</p>
+                                <p class="text-[13px] text-ink-muted">{{ $row['when'] }}@if ($row['by'] !== '') · {{ $row['by'] }}@endif @if ($row['detail'] !== '') · @if ($row['link'])<a href="{{ $row['link'] }}" wire:navigate class="font-semibold text-brand-ink hover:underline">{{ $row['detail'] }}</a>@else{{ $row['detail'] }}@endif @endif</p>
                             </div>
                             <span class="shrink-0 text-right text-[13px] text-ink-muted">{{ $t('history.after') }}<span class="block text-[15px] font-bold tabular-nums text-ink">{{ $row['after'] }}</span></span>
                         </li>

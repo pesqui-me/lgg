@@ -27,6 +27,8 @@
             <p>{{ $at->locale($locale)->isoFormat('LL, HH:mm') }}</p>
             @if ($client)
                 <p>{{ __('sales::sales.receipt.client') }} : {{ $client->name }} ({{ $client->code }})</p>
+            @else
+                <p>{{ __('sales::sales.receipt.client') }} : {{ __('sales::sales.walk_in.name') }}</p>
             @endif
         </section>
 
@@ -36,6 +38,7 @@
                     <tr>
                         <td class="py-2 pr-2 align-top">
                             {{ $line->label }}
+                            @if ($line->isProduct())<span class="block text-xs text-ink-muted">{{ __('sales::sales.show.qty_unit', ['qty' => $line->quantity, 'price' => $line->unitPrice($sale->currency)->format($locale)]) }}</span>@endif
                             @if ($line->starts_on)<span class="block text-xs text-ink-muted">{{ __('sales::sales.show.starts', ['date' => $line->starts_on->locale($locale)->isoFormat('LL')]) }}</span>@endif
                             @if ($line->price_label !== null && $line->listPrice($sale->currency) !== null)<span class="block text-xs text-ink-muted">{{ __($line->isRegistrationFee() ? 'sales::sales.show.fee_rate' : 'sales::sales.show.rate', ['label' => $line->price_label, 'price' => $line->listPrice($sale->currency)->format($locale)]) }}</span>@endif
                         </td>

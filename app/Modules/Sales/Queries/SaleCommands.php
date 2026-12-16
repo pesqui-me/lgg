@@ -47,7 +47,9 @@ final readonly class SaleCommands implements CommandSource
 
         $personIds = [];
         foreach ($sales as $sale) {
-            $personIds[$sale->person_id] = true;
+            if ($sale->person_id !== null) {
+                $personIds[$sale->person_id] = true;
+            }
         }
         $cards = $this->clients->findMany(array_keys($personIds));
         $locale = app()->getLocale();
@@ -57,7 +59,9 @@ final readonly class SaleCommands implements CommandSource
             $status = $sale->status();
             $day = $sale->created_at->setTimezone($this->clock->timezone($sale->branch_id))->settings(['locale' => $locale])->isoFormat('D MMM');
             $parts = [$sale->total()->format($locale)];
-            if (isset($cards[$sale->person_id])) {
+            if ($sale->person_id === null) {
+                $parts[] = __('sales::sales.walk_in.name');
+            } elseif (isset($cards[$sale->person_id])) {
                 $parts[] = $cards[$sale->person_id]->name;
             }
             $parts[] = $day;

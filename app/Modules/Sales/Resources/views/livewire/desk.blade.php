@@ -7,7 +7,10 @@
     $activeLine = $ticket[$this->active] ?? null;
     $currentOffer = $activeLine !== null && $activeLine['quote'] !== null ? $activeLine['quote']->offer->publicId : '';
     $method = $payments[0]['method'] ?? 'cash';
-    $hasLine = collect($ticket)->contains(fn (array $row): bool => $row['quote'] !== null);
+    $hasOffer = collect($ticket)->contains(fn (array $row): bool => $row['quote'] !== null);
+    $hasLine = $hasOffer || $basketRows !== [];
+    $hasProducts = $shelves !== [];
+    $showOffers = $hasOffers && ! $walkIn && in_array($shelf, ['all', 'offers'], true);
 @endphp
 <div class="grid grid-cols-1 gap-5">
     <div class="flex flex-wrap items-end justify-between gap-3">
@@ -20,7 +23,8 @@
     @if ($branchId === null)
         <x-ui.alert tone="warning">{{ __('sales::sales.desk.pick_branch') }}</x-ui.alert>
     @else
-        <form wire:submit="save" class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        @php $bar = ! $sale && $totals && $hasLine; @endphp
+        <form wire:submit="save" x-data="{ ticketSeen: false }" @class(['grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]', 'max-lg:pb-20' => $bar])>
             <div class="grid min-w-0 grid-cols-1 gap-4">
                 {{-- Le client : son prix en dépend --}}
                 @if ($client)
@@ -61,9 +65,25 @@
                             </ul>
                         @endif
                     </section>
+                @elseif ($walkIn)
+                    <section aria-label="{{ __('sales::sales.desk.client') }}" class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-1.5 rounded-md border border-line bg-surface p-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+                        <span aria-hidden="true" class="flex size-13 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink"><x-ui.icon name="shopping-bag" :size="22" /></span>
+                        <div class="min-w-0">
+                            <p class="text-lg font-extrabold leading-tight">{{ __('sales::sales.walk_in.name') }}</p>
+                            <p class="mt-0.5 text-[14px] text-ink-muted">{{ __('sales::sales.walk_in.hint') }}</p>
+                        </div>
+                        @unless ($sale)
+                            <button type="button" wire:click="clearClient" class="col-start-2 justify-self-start text-sm font-bold text-brand-ink hover:underline sm:col-start-3">{{ __('sales::sales.walk_in.pick_client') }}</button>
+                        @endunless
+                    </section>
                 @else
                     <section aria-label="{{ __('sales::sales.desk.client') }}" class="grid grid-cols-1 gap-2 rounded-md border border-line bg-surface p-4">
-                        <label for="f-client-search" class="text-[13px] font-semibold tracking-wide">{{ __('sales::sales.desk.find_client') }}</label>
+                        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                            <label for="f-client-search" class="text-[13px] font-semibold tracking-wide">{{ __('sales::sales.desk.find_client') }}</label>
+                            @if ($hasProducts)
+                                <button type="button" wire:click="passBy" class="ng-press inline-flex min-h-9 items-center gap-1.5 rounded-sm border border-line-control bg-surface px-3 text-[13px] font-bold hover:border-ink"><x-ui.icon name="shopping-bag" :size="15" />{{ __('sales::sales.walk_in.button') }}</button>
+                            @endif
+                        </div>
                         <input id="f-client-search" type="search" wire:model.live.debounce.300ms="clientSearch" autocomplete="off" placeholder="{{ __('sales::sales.desk.find_hint') }}" class="{{ $field }}">
                         @if ($matches !== [])
                             <ul class="mt-1 divide-y divide-line rounded-sm border border-line">
@@ -89,14 +109,14 @@
                 {{-- Les offres, chacune à son meilleur prix pour ce client --}}
                 @if ($sale)
                     {{-- Vente encaissée : la suite se passe dans le ticket (reçu, vente suivante). --}}
-                @elseif (! $hasOffers)
+                @elseif (! $hasOffers && ! $hasProducts)
                     <p class="rounded-md border border-line bg-surface p-4 text-ink-muted">{{ __('sales::sales.desk.no_offers') }}</p>
                 @else
                     <div class="grid grid-cols-1 gap-1.5">
                         <label class="flex h-12 items-center gap-2.5 rounded-sm border border-line-control bg-surface px-3.5 text-ink-muted focus-within:border-ink">
                             <x-ui.icon name="search" :size="18" class="shrink-0" />
                             <span class="sr-only">{{ __('sales::sales.desk.search_label') }}</span>
-                            <input id="f-offer-search" type="search" wire:model.live.debounce.250ms="offerSearch" wire:keydown.enter.prevent="scan" autocomplete="off" placeholder="{{ __('sales::sales.desk.search_offer') }}"
+                            <input id="f-offer-search" type="search" wire:model.live.debounce.250ms="offerSearch" wire:keydown.enter.prevent="scan" autocomplete="off" placeholder="{{ $hasProducts ? __('sales::sales.desk.search_any') : __('sales::sales.desk.search_offer') }}"
                                    class="h-full min-w-0 flex-1 border-0 bg-transparent text-[15px] font-medium text-ink outline-none placeholder:text-ink-muted">
                         </label>
                         @if ($scanMessage !== '')
@@ -104,9 +124,30 @@
                         @endif
                     </div>
 
-                    @if ($tiles === [])
+                    @if ($hasProducts)
+                        <div role="group" aria-label="{{ __('sales::sales.desk.shelf.label') }}" class="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+                            @foreach ($shelves as $chip)
+                                <button type="button" wire:key="shelf-{{ $chip['key'] }}" wire:click="pickShelf('{{ $chip['key'] }}')" aria-pressed="{{ $shelf === $chip['key'] ? 'true' : 'false' }}"
+                                        @class(['ng-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-sm border px-3 py-1.5 text-sm font-bold', 'border-ink bg-ink text-ink-inverse' => $shelf === $chip['key'], 'border-line-control bg-surface hover:border-ink' => $shelf !== $chip['key']])>
+                                    {{ $chip['label'] }}
+                                    <span @class(['tabular-nums', 'text-brand' => $shelf === $chip['key'], 'text-brand-ink' => $shelf !== $chip['key']])>{{ $chip['count'] }}</span>
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    @if ($walkIn && $hasOffers)
+                        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-ink-muted"><x-ui.icon name="info" :size="15" class="shrink-0" />{{ __('sales::sales.walk_in.offers_need_client') }}
+                            <button type="button" wire:click="clearClient" class="font-bold text-brand-ink hover:underline">{{ __('sales::sales.walk_in.pick_client') }}</button></p>
+                    @endif
+
+                    @if ($tiles === [] && $productTiles === [] && trim($offerSearch) !== '')
                         <p class="text-[14px] text-ink-muted">{{ __('sales::sales.desk.no_match', ['term' => trim($offerSearch)]) }}</p>
-                    @else
+                    @endif
+                    @if ($showOffers && $tiles !== [])
+                        @if ($hasProducts)
+                            <h2 class="-mb-1 text-[15px] font-extrabold">{{ __('sales::sales.desk.shelf.offers') }}</h2>
+                        @endif
                         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]">
                             @foreach ($tiles as $t)
                                 <button type="button" wire:key="tile-{{ $t['offer'] }}" wire:click="pickOffer('{{ $t['offer'] }}')" aria-pressed="{{ $picked === $t['offer'] ? 'true' : 'false' }}" @disabled($t['off'])
@@ -135,7 +176,7 @@
                         </div>
                     @endif
 
-                    @if ($pickedTile && $pickedTile['multi'])
+                    @if ($showOffers && $pickedTile && $pickedTile['multi'])
                         <section aria-label="{{ __('sales::sales.desk.which_duration', ['name' => $pickedTile['name']]) }}" class="grid grid-cols-1 gap-2.5 rounded-md border border-line bg-surface p-3.5">
                             <p class="text-[15px] font-extrabold">{{ __('sales::sales.desk.which_duration', ['name' => $pickedTile['name']]) }}</p>
                             <div class="flex flex-wrap gap-2">
@@ -156,7 +197,7 @@
                     @endif
 
                     {{-- Commence : à la suite par défaut ; ce que coûte chaque autre choix se voit avant d'encaisser. --}}
-                    @if ($activeLine && $activeLine['quote'] && $activeLine['dated'])
+                    @if ($showOffers && $activeLine && $activeLine['quote'] && $activeLine['dated'])
                         @php
                             $al = $activeLine;
                             $offerName = $al['quote']->offer->name;
@@ -325,11 +366,40 @@
                             @endif
                         </section>
                     @endif
+
+                    {{-- Les produits de la salle : les plus vendus d'abord, avec leur stock --}}
+                    @if ($productTiles !== [])
+                        <h2 class="-mb-1 text-[15px] font-extrabold">{{ __('sales::sales.desk.products_title') }}</h2>
+                        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]">
+                            @foreach ($productTiles as $p)
+                                <button type="button" wire:key="product-{{ $p['id'] }}" wire:click="addProduct('{{ $p['id'] }}')" aria-label="{{ __('sales::sales.desk.add_product', ['name' => $p['name'], 'price' => $p['price']]) }}"
+                                        @class(['ng-press relative flex min-w-0 flex-col items-start gap-2 rounded-md border-2 bg-surface p-3 text-left',
+                                            'border-ink' => $p['inBasket'] > 0,
+                                            'border-line hover:border-line-control' => $p['inBasket'] === 0])>
+                                    @if ($p['inBasket'] > 0)
+                                        <span class="absolute -top-2 -right-2 flex size-6.5 items-center justify-center rounded-full bg-ink text-[13px] font-extrabold text-ink-inverse tabular-nums" aria-hidden="true">{{ $p['inBasket'] }}</span>
+                                    @endif
+                                    @if ($p['photo'])
+                                        <img src="{{ $p['photo'] }}" alt="" loading="lazy" class="size-12 rounded-sm border border-line bg-white object-contain">
+                                    @else
+                                        <span aria-hidden="true" class="flex size-12 items-center justify-center rounded-sm bg-surface-sunken text-ink-muted"><x-ui.icon :name="$p['icon']" :size="22" /></span>
+                                    @endif
+                                    <span class="line-clamp-2 min-h-[2.5rem] text-[15px] font-bold leading-tight">{{ $p['name'] }}</span>
+                                    <span class="flex w-full flex-wrap items-baseline justify-between gap-x-2">
+                                        <b class="text-[16px] font-extrabold tabular-nums">{{ $p['price'] }}</b>
+                                        <span @class(['text-[12px] tabular-nums', 'text-ink-muted' => $p['state'] === 'ok', 'font-bold text-warning' => $p['state'] === 'low', 'font-bold text-danger' => $p['state'] === 'negative'])>
+                                            {{ match ($p['state']) { 'negative' => __('sales::sales.desk.stock_negative', ['count' => "\u{2212}".abs($p['stock'])]), 'low' => __('sales::sales.desk.stock_low', ['count' => $p['stock']]), default => __('sales::sales.desk.stock_ok', ['count' => $p['stock']]) } }}
+                                        </span>
+                                    </span>
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
                 @endif
             </div>
 
             {{-- Le ticket --}}
-            <aside aria-label="{{ __('sales::sales.desk.ticket') }}" class="grid grid-cols-1 overflow-hidden rounded-md border border-line bg-surface lg:sticky lg:top-20">
+            <aside id="ticket" x-ref="ticket" x-intersect:enter="ticketSeen = true" x-intersect:leave="ticketSeen = false" aria-label="{{ __('sales::sales.desk.ticket') }}" class="grid scroll-mt-20 grid-cols-1 overflow-hidden rounded-md border border-line bg-surface lg:sticky lg:top-20">
                 @if ($sale)
                     <div class="grid grid-cols-1 justify-items-start gap-2.5 p-5">
                         <span class="flex size-12 items-center justify-center rounded-full bg-success text-white"><x-ui.icon name="check" :size="26" :stroke="2.5" /></span>
@@ -338,7 +408,7 @@
                         <ul class="grid w-full grid-cols-1 gap-1.5 border-y border-line py-2.5 text-[14px]">
                             @foreach ($sale->lines as $line)
                                 <li wire:key="sold-{{ $line->id }}" class="flex items-baseline justify-between gap-3">
-                                    <span class="min-w-0 font-semibold">{{ $line->label }}@if ($line->isRegistrationFee() && $line->price_label)<span class="block text-[13px] font-normal text-ink-muted">{{ $line->price_label }}</span>@endif</span>
+                                    <span class="min-w-0 font-semibold">{{ $line->label }}@if ($line->isRegistrationFee() && $line->price_label)<span class="block text-[13px] font-normal text-ink-muted">{{ $line->price_label }}</span>@endif@if ($line->isProduct())<span class="block text-[13px] font-normal text-ink-muted">{{ __('sales::sales.show.qty_unit', ['qty' => $line->quantity, 'price' => $line->unitPrice($sale->currency)->format($locale)]) }}</span>@endif</span>
                                     <span class="shrink-0 tabular-nums">{{ \App\Support\Money\Money::of($line->total_minor, $sale->currency)->format($locale) }}</span>
                                 </li>
                             @endforeach
@@ -365,10 +435,11 @@
                             @php
                                 $q = $row['quote'];
                             @endphp
+                            @continue($q === null && ($basketRows !== [] || $walkIn))
                             <li wire:key="line-{{ $row['index'] }}" @class(['grid grid-cols-1 gap-2 px-4 py-3', 'bg-brand-soft/40' => $row['active'] && count($ticket) > 1])>
                                 <div class="flex items-start gap-2">
                                     <button type="button" wire:click="editLine({{ $row['index'] }})" class="min-w-0 flex-1 text-left">
-                                        <span @class(['block text-[17px] font-extrabold leading-tight', 'text-ink-muted' => $q === null])>{{ $q ? $q->offer->name : ($row['active'] && $pickedTile && $pickedTile['multi'] ? __('sales::sales.desk.pick_duration') : __('sales::sales.desk.pick_offer')) }}</span>
+                                        <span @class(['block text-[17px] font-extrabold leading-tight', 'text-ink-muted' => $q === null])>{{ $q ? $q->offer->name : ($row['active'] && $pickedTile && $pickedTile['multi'] ? __('sales::sales.desk.pick_duration') : ($hasProducts ? __('sales::sales.desk.pick_item') : __('sales::sales.desk.pick_offer'))) }}</span>
                                         @if ($row['period'] !== '')<span class="mt-0.5 block text-[13px] text-ink-muted">{{ $row['period'] }}</span>@endif
                                     </button>
                                     @if (count($ticket) > 1)
@@ -376,6 +447,12 @@
                                     @endif
                                 </div>
 
+                                @if ($q && $walkIn)
+                                    <div role="alert" class="rounded-sm bg-danger-soft px-2.5 py-2 text-[13px] text-danger">
+                                        <p class="font-bold">{{ __('sales::sales.errors.offer_needs_client') }}</p>
+                                        <p class="mt-0.5">{{ __('sales::sales.walk_in.offer_hint') }}</p>
+                                    </div>
+                                @endif
                                 @if ($q && $row['dated'])
                                     {{-- Le début se choisit dans « Commence » ; ici, ce qu'il coûte, d'un coup d'œil. --}}
                                     @if ($row['lost'] > 0)
@@ -422,6 +499,33 @@
                                 @endif
                             </li>
                         @endforeach
+                        @if ($walkIn && $basketRows === [] && ! $hasOffer)
+                            <li class="px-4 py-3 text-[17px] font-extrabold leading-tight text-ink-muted">{{ __('sales::sales.desk.pick_product') }}</li>
+                        @endif
+                        {{-- Les produits : quantité au doigt, et ce que la vente laisse en stock --}}
+                        @foreach ($basketRows as $item)
+                            <li wire:key="item-{{ $item['id'] }}" class="grid grid-cols-1 gap-2 px-4 py-3">
+                                <div class="flex items-start gap-3">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-[17px] font-extrabold leading-tight">{{ $item['name'] }}</p>
+                                        <p class="mt-0.5 text-[13px] text-ink-muted">{{ __('sales::sales.desk.unit_price', ['price' => $item['unit']]) }}</p>
+                                    </div>
+                                    <p class="shrink-0 text-[15px] font-bold tabular-nums">{{ $item['total'] }}</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <div class="inline-flex items-center rounded-sm border border-line-control bg-surface">
+                                        <button type="button" wire:click="lessProduct('{{ $item['id'] }}')" class="ng-press flex size-10 items-center justify-center rounded-l-sm hover:bg-surface-sunken" aria-label="{{ $item['quantity'] > 1 ? __('sales::sales.desk.one_less', ['name' => $item['name']]) : __('sales::sales.desk.remove_product', ['name' => $item['name']]) }}"><x-ui.icon :name="$item['quantity'] > 1 ? 'minus' : 'trash-2'" :size="16" /></button>
+                                        <span class="w-9 text-center text-[16px] font-extrabold tabular-nums" aria-live="polite">{{ $item['quantity'] }}</span>
+                                        <button type="button" wire:click="addProduct('{{ $item['id'] }}')" class="ng-press flex size-10 items-center justify-center rounded-r-sm hover:bg-surface-sunken" aria-label="{{ __('sales::sales.desk.one_more', ['name' => $item['name']]) }}"><x-ui.icon name="plus" :size="16" /></button>
+                                    </div>
+                                    @if ($item['negative'])
+                                        <span class="rounded-xs bg-danger-soft px-2 py-1 text-[12px] font-bold leading-snug text-danger">{{ __('sales::sales.desk.after_negative', ['count' => "\u{2212}".abs($item['after'])]) }}</span>
+                                    @elseif ($item['low'])
+                                        <span class="rounded-xs bg-warning-soft px-2 py-1 text-[12px] font-bold leading-snug text-warning">{{ trans_choice('sales::sales.desk.after_low', $item['after'], ['count' => $item['after']]) }}</span>
+                                    @endif
+                                </div>
+                            </li>
+                        @endforeach
                     </ul>
                     {{-- Frais d'inscription d'un nouveau client : une ligne ajoutée seule, à part --}}
                     @if ($totals && $totals['fee'])
@@ -447,7 +551,7 @@
                         </div>
                     @endif
 
-                    @if (($ticket[count($ticket) - 1]['quote'] ?? null) !== null)
+                    @if (! $walkIn && ($ticket[count($ticket) - 1]['quote'] ?? null) !== null)
                         <div class="border-t border-line px-4 py-2.5">
                             <button type="button" wire:click="addLine" class="text-[14px] font-bold text-brand-ink hover:underline">+ {{ __('sales::sales.desk.add_offer') }}</button>
                         </div>
@@ -473,14 +577,14 @@
                             <p role="status" @class(['text-[13px] font-semibold', 'text-success' => $codeOk, 'text-danger' => ! $codeOk])>{{ $codeMessage }}</p>
                         @endif
 
-                        @if ($canGive && $totals && $hasLine)
+                        @if ($canGive && $totals && $hasOffer && $basketRows === [])
                             {{-- Direction : la formule offerte en entier, vente à 0 F avec un motif. --}}
                             <button type="button" wire:click="toggleGift" aria-pressed="{{ $gift ? 'true' : 'false' }}"
                                     @class(['ng-press inline-flex min-h-9 items-center gap-1.5 justify-self-start rounded-sm border px-3 text-[13px] font-bold', 'border-ink bg-ink text-ink-inverse' => $gift, 'border-line-control bg-surface hover:border-ink' => ! $gift])>
                                 <x-ui.icon name="gift" :size="15" />{{ __('sales::sales.desk.gift') }}
                             </button>
                         @endif
-                        @if ($gift && $totals && $hasLine)
+                        @if ($gift && $totals && $hasOffer)
                             <input wire:model="discountReason" aria-label="{{ __('sales::sales.desk.gift_reason') }}" placeholder="{{ __('sales::sales.desk.gift_reason') }}" required class="h-10 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[14px] focus:border-ink focus:outline-none">
                             <p class="text-[13px] text-ink-muted">{{ __('sales::sales.desk.gift_hint') }}</p>
                         @elseif ($canDiscount && $totals && $hasLine)
@@ -502,7 +606,7 @@
                     @if ($totals && $hasLine)
                         <div class="grid grid-cols-1 gap-3 border-t border-line px-4 py-3.5">
                             <dl class="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1 text-[14px] tabular-nums">
-                                @if (count($ticket) > 1 || $totals['discount']->isPositive() || $totals['feeDue']->isPositive() || $totals['planCredit']->isPositive())
+                                @if ($totals['items'] > 1 || $totals['discount']->isPositive() || $totals['feeDue']->isPositive() || $totals['planCredit']->isPositive())
                                     <dt class="text-ink-muted">{{ __('sales::sales.desk.subtotal') }}</dt><dd class="text-right">{{ $totals['subtotal']->format($locale) }}</dd>
                                 @endif
                                 @if ($totals['discount']->isPositive())
@@ -591,6 +695,17 @@
                     @endif
                 @endif
             </aside>
+
+            {{-- Au téléphone, le ticket est sous les tuiles : son total reste à portée de pouce. --}}
+            @if ($bar)
+                <div x-show="! ticketSeen" x-transition.opacity class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] lg:hidden">
+                    <button type="button" @click="$refs.ticket.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="ng-press flex h-12 w-full items-center gap-3 rounded-sm bg-ink px-4 text-left text-ink-inverse">
+                        <span class="min-w-0 flex-1 truncate text-[14px] font-semibold">{{ trans_choice('sales::sales.desk.bar_items', $totals['items'], ['count' => $totals['items']]) }}</span>
+                        <b class="shrink-0 text-[17px] font-extrabold tabular-nums">{{ $totals['total']->format($locale) }}</b>
+                        <span class="inline-flex shrink-0 items-center gap-1 text-[14px] font-bold text-brand">{{ __('sales::sales.desk.see_ticket') }}<x-ui.icon name="chevron-down" :size="16" /></span>
+                    </button>
+                </div>
+            @endif
         </form>
     @endif
 </div>

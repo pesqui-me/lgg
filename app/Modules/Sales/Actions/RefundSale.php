@@ -6,6 +6,7 @@ namespace App\Modules\Sales\Actions;
 
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Entitlements\Contracts\Entitlements;
+use App\Modules\Inventory\Contracts\Stock;
 use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Events\SaleRefunded;
 use App\Modules\Sales\Exceptions\SaleRefused;
@@ -21,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  * et les droits d'accès vendus sont annulés avec le même motif. Un changement de formule
  * remboursé rend à l'ancien abonnement ses jours ; un abonnement qui a servi d'avoir à un
  * changement se rembourse seulement après celui-ci. Un abonnement transféré par la direction ne se
- * rembourse plus : quelqu'un d'autre (ou une autre salle) en profite.
+ * rembourse plus : quelqu'un d'autre (ou une autre salle) en profite. Les produits vendus
+ * reviennent dans le stock de la salle.
  */
 final readonly class RefundSale
 {
@@ -29,6 +31,7 @@ final readonly class RefundSale
         private Entitlements $entitlements,
         private BranchCodes $branches,
         private Offers $offers,
+        private Stock $stock,
     ) {}
 
     public function handle(Sale $sale, PaymentMethod $method, string $reason, ?int $by = null): Sale
@@ -77,6 +80,15 @@ final readonly class RefundSale
             $change = $sale->planChange;
             if ($change !== null && $change->entitlement_id !== null) {
                 $this->entitlements->undoChange($change->entitlement_id, $sale->public_id, $by);
+            }
+            $returned = [];
+            foreach ($sale->lines as $line) {
+                if ($line->product_ref !== null) {
+                    $returned[$line->product_ref] = ($returned[$line->product_ref] ?? 0) + $line->quantity;
+                }
+            }
+            if ($returned !== []) {
+                $this->stock->putBack($sale->branch_id, $returned, $sale->reference($this->branches->code($sale->branch_id)), $sale->public_id, $by);
             }
             // Les places prises sur une promotion limitée sont rendues.
             $this->offers->releasePromotions($sale->public_id);

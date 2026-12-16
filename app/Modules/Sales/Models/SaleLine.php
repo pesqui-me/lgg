@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Ligne de vente : une offre, figée au moment de la vente, et le droit d'accès créé.
+ * Ligne de vente, figée au moment de la vente : une offre et le droit d'accès créé, un produit
+ * (quantité, prix à l'unité) ou les frais d'inscription.
  *
  * @property int $id
  * @property int $sale_id
@@ -25,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $total_minor
  * @property CarbonImmutable|null $starts_on
  * @property int|null $entitlement_id
+ * @property string|null $product_ref
+ * @property string|null $product_code
  * @property-read Sale $sale
  */
 final class SaleLine extends Model
@@ -39,7 +42,7 @@ final class SaleLine extends Model
 
     protected $fillable = [
         'sale_id', 'offer_id', 'offer_code', 'label', 'quantity', 'unit_price_minor', 'list_price_minor', 'price_rule', 'price_label',
-        'total_minor', 'starts_on', 'entitlement_id',
+        'total_minor', 'starts_on', 'entitlement_id', 'product_ref', 'product_code',
     ];
 
     /**
@@ -50,9 +53,20 @@ final class SaleLine extends Model
         return $this->belongsTo(Sale::class);
     }
 
+    public function unitPrice(string $currency): Money
+    {
+        return Money::of($this->unit_price_minor, $currency);
+    }
+
     public function total(string $currency): Money
     {
         return Money::of($this->total_minor, $currency);
+    }
+
+    /** Un produit vendu au comptoir (boisson, complément, accessoire). */
+    public function isProduct(): bool
+    {
+        return $this->product_ref !== null;
     }
 
     public function isRegistrationFee(): bool

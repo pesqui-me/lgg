@@ -29,7 +29,7 @@ final readonly class ReceiptController
             'reference' => $model->reference($codes->code($model->branch_id)),
             'branch' => $codes->card($model->branch_id),
             'brand' => $branding->current(),
-            'client' => $clients->findById($model->person_id),
+            'client' => $model->person_id !== null ? $clients->findById($model->person_id) : null,
             'at' => $model->created_at->setTimezone($tz),
             'tz' => $tz,
             'locale' => app()->getLocale(),

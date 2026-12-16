@@ -23,6 +23,8 @@ return [
     'kinds' => [
         'receipt' => 'Lieferung',
         'count' => 'Inventur',
+        'sale' => 'Verkauf',
+        'return' => 'Erstattung',
     ],
     'reasons' => [
         'breakage' => 'Bruch',
@@ -47,6 +49,7 @@ return [
         'expected' => 'Erwartet',
         'counted' => 'Gezählt',
         'gap' => 'Abweichung und Grund',
+        'sold' => 'Verkauft in 30 T.',
     ],
     'state' => [
         'negative' => 'prüfen',
@@ -159,5 +162,6 @@ return [
         'counted' => 'Die gezählte Menge für „:name“ muss zwischen 0 und 100.000 liegen.',
         'counted_short' => 'Tippen Sie eine ganze Zahl ein.',
         'reason_required' => 'Wählen Sie, warum „:name“ abweicht.',
+        'sold_quantity' => 'Geben Sie eine verkaufte Menge von 1 bis 9.999 ein.',
     ],
 ];

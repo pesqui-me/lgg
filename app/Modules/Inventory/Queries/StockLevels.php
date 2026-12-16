@@ -7,6 +7,7 @@ namespace App\Modules\Inventory\Queries;
 use App\Modules\Inventory\Enums\MovementKind;
 use App\Modules\Inventory\Models\Product;
 use App\Modules\Inventory\Models\StockMovement;
+use Carbon\CarbonImmutable;
 
 /**
  * Le stock d'une salle n'est jamais stocké : c'est la somme des mouvements (décision 3).
@@ -96,6 +97,29 @@ final readonly class StockLevels
             ->first();
 
         return ['units' => (int) $row?->getAttribute('units'), 'spent' => (int) $row?->getAttribute('spent')];
+    }
+
+    /**
+     * Ce qui s'est vendu depuis une date, remboursements déduits.
+     *
+     * @param  list<int>|null  $productIds
+     * @return array<int, int> produit → quantité vendue
+     */
+    public function soldSince(int $branchId, CarbonImmutable $since, ?array $productIds = null): array
+    {
+        $query = StockMovement::query()
+            ->where('branch_id', $branchId)
+            ->whereIn('kind', [MovementKind::Sale->value, MovementKind::Return->value])
+            ->where('created_at', '>=', $since);
+        if ($productIds !== null) {
+            $query->whereIn('product_id', $productIds);
+        }
+        $sold = [];
+        foreach ($query->groupBy('product_id')->selectRaw('product_id, SUM(quantity) AS total')->get() as $row) {
+            $sold[(int) $row->getAttribute('product_id')] = max(0, -(int) $row->getAttribute('total'));
+        }
+
+        return $sold;
     }
 
     /** Combien de produits en vente demandent d'agir dans la salle : stock négatif ou sous le seuil. */

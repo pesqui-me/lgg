@@ -50,6 +50,14 @@ final class Product extends Model
         return ['public_id'];
     }
 
+    /** L'adresse de la photo pour l'équipe ; elle change avec la photo (pas de cache périmé). */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path !== null
+            ? route('inventory.photo', ['product' => $this->public_id, 'v' => substr(md5($this->photo_path), 0, 8)])
+            : null;
+    }
+
     public function getRouteKeyName(): string
     {
         return 'public_id';

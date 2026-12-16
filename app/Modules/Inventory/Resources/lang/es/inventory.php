@@ -23,6 +23,8 @@ return [
     'kinds' => [
         'receipt' => 'Recepción',
         'count' => 'Inventario',
+        'sale' => 'Venta',
+        'return' => 'Reembolso',
     ],
     'reasons' => [
         'breakage' => 'Rotura',
@@ -47,6 +49,7 @@ return [
         'expected' => 'Esperado',
         'counted' => 'Contado',
         'gap' => 'Diferencia y motivo',
+        'sold' => 'Vendidos en 30 d',
     ],
     'state' => [
         'negative' => 'revisar',
@@ -159,5 +162,6 @@ return [
         'counted' => 'El número contado para «:name» debe ir de 0 a 100 000.',
         'counted_short' => 'Escriba un número entero.',
         'reason_required' => 'Elija por qué «:name» tiene una diferencia.',
+        'sold_quantity' => 'Escriba una cantidad vendida de 1 a 9999.',
     ],
 ];

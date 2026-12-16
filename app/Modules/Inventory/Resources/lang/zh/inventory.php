@@ -23,6 +23,8 @@ return [
     'kinds' => [
         'receipt' => '入库',
         'count' => '盘点',
+        'sale' => '销售',
+        'return' => '退款',
     ],
     'reasons' => [
         'breakage' => '破损',
@@ -47,6 +49,7 @@ return [
         'expected' => '应有',
         'counted' => '实点',
         'gap' => '差异与原因',
+        'sold' => '30 天销量',
     ],
     'state' => [
         'negative' => '需核查',
@@ -159,5 +162,6 @@ return [
         'counted' => '“:name”的实点数量必须在 0 到 100000 之间。',
         'counted_short' => '请输入整数。',
         'reason_required' => '请选择“:name”出现差异的原因。',
+        'sold_quantity' => '请输入 1 至 9999 之间的销售数量。',
     ],
 ];

@@ -23,6 +23,8 @@ return [
     'kinds' => [
         'receipt' => 'Delivery',
         'count' => 'Stock count',
+        'sale' => 'Sale',
+        'return' => 'Refund',
     ],
     'reasons' => [
         'breakage' => 'Broken',
@@ -47,6 +49,7 @@ return [
         'expected' => 'Expected',
         'counted' => 'Counted',
         'gap' => 'Gap and reason',
+        'sold' => 'Sold in 30 days',
     ],
     'state' => [
         'negative' => 'check',
@@ -159,5 +162,6 @@ return [
         'counted' => 'The number counted for “:name” must be between 0 and 100,000.',
         'counted_short' => 'Type a whole number.',
         'reason_required' => 'Choose why “:name” has a gap.',
+        'sold_quantity' => 'Type a quantity sold from 1 to 9,999.',
     ],
 ];
