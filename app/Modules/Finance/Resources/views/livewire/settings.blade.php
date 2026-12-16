@@ -229,6 +229,110 @@
         </div>
     </section>
 
+    <section aria-labelledby="approvals-title" class="grid min-w-0 gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
+        @php
+            $ap = fn (string $key, array $replace = []): string => __('finance::finance.settings.approvals.'.$key, $replace);
+            $fmt = fn (int $v): string => \App\Support\Money\Money::fromDecimal((string) $v, $orgCurrency)->format($locale);
+            $sel = 'h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[15px] focus:border-ink focus:outline-none';
+            $mode = fn (bool $before): string => $before ? $ap('before') : $ap('after');
+        @endphp
+        <div class="grid gap-1">
+            <h2 id="approvals-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="stamp" :size="19" />{{ $ap('title') }}</h2>
+            <p class="max-w-[70ch] text-[14px] text-ink-muted">{{ $ap('hint') }}</p>
+        </div>
+        @if ($errorField === 'approval' && $error !== '')
+            <p role="alert" class="flex items-center gap-2 text-[14px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="16" />{{ $error }}</p>
+        @endif
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            @foreach ($approvalRules as $scope => $r)
+                @php
+                    $sc = (string) $scope;
+                    $up = $sc === 'all' ? $t('rules.inherit_nogym') : $t('rules.inherit_all');
+                    $e = $r['effective'];
+                @endphp
+                <div wire:key="ap-{{ $sc }}" class="grid content-start gap-3 rounded-sm border border-line p-3">
+                    <p class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ $sc === 'all' ? $t('routes.all') : ($branches[(int) $scope] ?? '') }}</p>
+                    <div>
+                        <label for="ap-on-{{ $sc }}" class="mb-1 block text-[13px] font-semibold">{{ $ap('on') }}</label>
+                        <select id="ap-on-{{ $sc }}" class="{{ $sel }}" wire:change="setApproval('{{ $sc }}', 'on', $event.target.value)">
+                            <option value="" @selected($r['own']['on'] === null)>{{ $up }} · {{ $e['on'] ? $ap('on_yes') : $ap('on_no') }}</option>
+                            <option value="yes" @selected($r['own']['on'] === true)>{{ $ap('on_yes') }}</option>
+                            <option value="no" @selected($r['own']['on'] === false)>{{ $ap('on_no') }}</option>
+                        </select>
+                    </div>
+                    @if ($e['on'])
+                        <div>
+                            <label for="ap-free-{{ $sc }}" class="mb-1 block text-[13px] font-semibold">{{ $ap('free') }}</label>
+                            <select id="ap-free-{{ $sc }}" class="{{ $sel }}" wire:change="setApproval('{{ $sc }}', 'free', $event.target.value)">
+                                <option value="" @selected($r['own']['free'] === null)>{{ $up }} · {{ $e['free'] === 0 ? $ap('free_none') : $ap('below', ['amount' => $fmt($e['free'])]) }}</option>
+                                @foreach ($freeChoices as $v)
+                                    <option value="{{ $v }}" @selected($r['own']['free'] === $v)>{{ $v === 0 ? $ap('free_none') : $ap('below', ['amount' => $fmt($v)]) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ap-mgr-{{ $sc }}" class="mb-1 block text-[13px] font-semibold">{{ $ap('manager') }}</label>
+                            <select id="ap-mgr-{{ $sc }}" class="{{ $sel }}" wire:change="setApproval('{{ $sc }}', 'manager', $event.target.value)">
+                                <option value="" @selected($r['own']['manager'] === null)>{{ $up }} · {{ $ap('up_to', ['amount' => $fmt($e['manager'])]) }}</option>
+                                @foreach ($managerChoices as $v)
+                                    <option value="{{ $v }}" @selected($r['own']['manager'] === $v)>{{ $ap('up_to', ['amount' => $fmt($v)]) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ap-mid-{{ $sc }}" class="mb-1 block text-[13px] font-semibold">{{ $ap('mid_mode') }}</label>
+                            <select id="ap-mid-{{ $sc }}" class="{{ $sel }}" wire:change="setApproval('{{ $sc }}', 'mid_before', $event.target.value)">
+                                <option value="" @selected($r['own']['mid_before'] === null)>{{ $up }} · {{ $mode($e['mid_before']) }}</option>
+                                <option value="no" @selected($r['own']['mid_before'] === false)>{{ $ap('after') }}</option>
+                                <option value="yes" @selected($r['own']['mid_before'] === true)>{{ $ap('before') }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ap-high-{{ $sc }}" class="mb-1 block text-[13px] font-semibold">{{ $ap('high_mode') }}</label>
+                            <select id="ap-high-{{ $sc }}" class="{{ $sel }}" wire:change="setApproval('{{ $sc }}', 'high_before', $event.target.value)">
+                                <option value="" @selected($r['own']['high_before'] === null)>{{ $up }} · {{ $mode($e['high_before']) }}</option>
+                                <option value="no" @selected($r['own']['high_before'] === false)>{{ $ap('after') }}</option>
+                                <option value="yes" @selected($r['own']['high_before'] === true)>{{ $ap('before') }}</option>
+                            </select>
+                        </div>
+                        <p class="text-[13px] text-ink-muted">{{ $ap('summary', ['free' => $fmt($e['free']), 'manager' => $fmt(max($e['manager'], $e['free']))]) }}</p>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+
+        <div class="grid gap-2">
+            <h3 class="text-[15px] font-extrabold">{{ $ap('exceptions') }}</h3>
+            <p class="max-w-[70ch] text-[13px] text-ink-muted">{{ $ap('exceptions_hint') }}</p>
+            <ul class="grid gap-2">
+                @foreach ($outCategories->whereNotNull('approval') as $c)
+                    <li wire:key="exc-{{ $c->public_id }}" class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm border border-line px-3 py-2">
+                        <span class="min-w-0 flex-1 font-bold">{{ $c->path() }}</span>
+                        <label for="exc-{{ $c->public_id }}" class="sr-only">{{ $c->path() }}</label>
+                        <select id="exc-{{ $c->public_id }}" class="{{ $sel }} sm:w-72" wire:change="setCategoryApproval('{{ $c->public_id }}', $event.target.value)">
+                            @foreach (\App\Modules\Finance\Enums\CategoryApproval::cases() as $case)
+                                <option value="{{ $case->value }}" @selected($c->approval === $case)>{{ $case->label() }}</option>
+                            @endforeach
+                            <option value="">{{ $ap('exception_remove') }}</option>
+                        </select>
+                    </li>
+                @endforeach
+            </ul>
+            @php $free = $outCategories->whereNull('approval'); @endphp
+            @if ($free->isNotEmpty())
+                <div class="max-w-md">
+                    <label for="exc-add" class="sr-only">{{ $ap('exception_add') }}</label>
+                    <select id="exc-add" class="{{ $sel }}" wire:change="setCategoryApproval($event.target.value, 'direction_before')">
+                        <option value="">+ {{ $ap('exception_add') }}</option>
+                        @foreach ($free as $c)
+                            <option value="{{ $c->public_id }}">{{ $c->path() }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
+        </div>
+    </section>
+
     <section aria-labelledby="rules-title" class="grid min-w-0 gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
         <div class="grid gap-1">
             <h2 id="rules-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="hand-coins" :size="19" />{{ $t('rules.title') }}</h2>

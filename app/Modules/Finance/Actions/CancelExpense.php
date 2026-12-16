@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Finance\Actions;
 
 use App\Modules\Finance\Enums\EntryKind;
+use App\Modules\Finance\Events\ApprovalClosed;
 use App\Modules\Finance\Exceptions\FinanceRefused;
+use App\Modules\Finance\Models\Approval;
 use App\Modules\Finance\Models\Expense;
 use App\Modules\Finance\Models\ExpenseCancellation;
 use App\Modules\Finance\Queries\Expenses;
@@ -49,6 +51,10 @@ final readonly class CancelExpense
                 ]);
             }
             ExpenseCancellation::query()->create(['expense_id' => $expense->id, 'created_by' => $by]);
+            if ($expense->approval_level !== null) {
+                // Annulée avant d'être validée : plus rien à valider.
+                ApprovalClosed::dispatch(Approval::EXPENSE, $expense->public_id);
+            }
 
             return $expense->load('cancellation');
         });

@@ -5,18 +5,23 @@ declare(strict_types=1);
 namespace App\Modules\Finance\Actions;
 
 use App\Modules\Finance\Data\ExpenseInput;
-use App\Modules\Finance\Enums\AccountKind;
+use App\Modules\Finance\Enums\ApprovalLevel;
+use App\Modules\Finance\Enums\ExpenseKind;
 use App\Modules\Finance\Exceptions\FinanceRefused;
-use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Models\Category;
 use App\Modules\Finance\Models\Expense;
+use App\Modules\Finance\Models\ExpenseRequest;
 use App\Modules\Finance\Models\ExpenseShare;
+use App\Modules\Finance\Queries\ApprovalRules;
 use App\Modules\Finance\Queries\Expenses;
-use App\Modules\Finance\Queries\FinanceRules;
 use App\Modules\Finance\Support\Amounts;
+use App\Modules\Finance\Support\ApprovalNotices;
+use App\Modules\Finance\Support\ExpenseChecks;
 use App\Modules\Finance\Support\Ledger;
 use App\Modules\Finance\Support\ReceiptPhoto;
+use App\Modules\Identity\Contracts\StaffApprovals;
 use App\Modules\Organization\Contracts\Branches;
+use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -38,7 +43,14 @@ final readonly class RecordExpense
 
     public const int PAYEE_MAX = 120;
 
-    public function __construct(private Ledger $ledger, private Branches $branches) {}
+    public function __construct(
+        private Ledger $ledger,
+        private Branches $branches,
+        private ExpenseChecks $checks,
+        private ApprovalRules $approvals,
+        private StaffApprovals $staff,
+        private ApprovalNotices $notices,
+    ) {}
 
     public function handle(ExpenseInput $input): Expense
     {
@@ -48,13 +60,13 @@ final readonly class RecordExpense
         if (! $this->branches->exists($input->branchId)) {
             throw FinanceRefused::because('branch', 'branch');
         }
-        $account = $this->account($input);
-        $category = $this->category($input);
+        $account = $this->checks->account($input);
+        $category = $this->checks->category($input);
         $amount = Amounts::parse($input->amount, $account->currency, 'amount');
         if (! $amount->isPositive()) {
             throw FinanceRefused::because('amount_zero', 'amount');
         }
-        $day = $this->day($input);
+        $day = $this->checks->day($input);
         $label = Str::squish($input->label);
         if ($label === '' && $category === null) {
             $label = $input->kind->label();
@@ -64,17 +76,26 @@ final readonly class RecordExpense
         }
         $payee = mb_substr(Str::squish($input->payee), 0, self::PAYEE_MAX);
         $note = mb_substr(Str::squish($input->note), 0, 255);
-        $shares = $this->shares($input, $amount->amountMinor);
+        $shares = $this->checks->shares($input, $amount->amountMinor);
+        $request = $this->request($input);
+        $level = $this->level($input, $request, $category, $amount);
         $jpeg = $input->photo !== null ? ReceiptPhoto::jpeg($input->photo) : null;
 
-        $path = null;
+        $path = $request?->photo_path;
         if ($jpeg !== null) {
             $path = 'finance/receipts/'.$day->format('Y/m').'/'.Str::random(40).'.jpg';
             Storage::disk(ReceiptPhoto::DISK)->put($path, $jpeg);
         }
 
         try {
-            return DB::transaction(function () use ($input, $account, $category, $amount, $day, $label, $payee, $note, $shares, $path): Expense {
+            $expense = DB::transaction(function () use ($input, $account, $category, $amount, $day, $label, $payee, $note, $shares, $path, $request, $level): Expense {
+                if ($request !== null) {
+                    // Une demande se paie une seule fois, même si deux personnes appuient en même temps.
+                    ExpenseRequest::query()->whereKey($request->id)->lockForUpdate()->first();
+                    if (Expense::query()->withoutGlobalScope('branch')->where('request_id', $request->id)->exists()) {
+                        throw FinanceRefused::because('request_paid');
+                    }
+                }
                 $expense = Expense::query()->create([
                     'branch_id' => $input->branchId,
                     'kind' => $input->kind,
@@ -88,12 +109,14 @@ final readonly class RecordExpense
                     'note' => $note === '' ? null : $note,
                     'photo_path' => $path,
                     'photo_added_at' => $path !== null ? CarbonImmutable::now() : null,
+                    'approval_level' => $level,
+                    'request_id' => $request?->id,
                     'created_by' => $input->by,
                 ]);
                 foreach ($shares as $branchId => [$percent, $part]) {
                     ExpenseShare::query()->create(['expense_id' => $expense->id, 'branch_id' => $branchId, 'percent' => $percent, 'amount_minor' => $part]);
                 }
-                $this->ledger->post($account, $input->kind->entryKind(), $input->kind->sign() * $amount->amountMinor, $account->currency, $this->moment($day, $input->branchId), $input->branchId, [
+                $this->ledger->post($account, $input->kind->entryKind(), $input->kind->sign() * $amount->amountMinor, $account->currency, $this->checks->moment($day, $input->branchId), $input->branchId, [
                     'source_type' => Expenses::SOURCE,
                     'source_id' => $expense->id,
                     'label' => $payee !== '' ? $payee.' · '.$label : $label,
@@ -104,109 +127,54 @@ final readonly class RecordExpense
                 return $expense;
             });
         } catch (Throwable $e) {
-            if ($path !== null) {
+            if ($path !== null && $path !== $request?->photo_path) {
                 Storage::disk(ReceiptPhoto::DISK)->delete($path);
             }
             throw $e;
         }
+        if ($level !== null) {
+            $this->notices->asked($expense);
+        }
+
+        return $expense;
     }
 
-    private function account(ExpenseInput $input): Account
+    /** La demande accordée que paie cette dépense, vérifiée. */
+    private function request(ExpenseInput $input): ?ExpenseRequest
     {
-        $account = Account::query()->where('public_id', $input->accountId)->first();
-        if ($account === null || $account->isArchived() || $account->unsorted) {
-            throw FinanceRefused::because('account_missing', 'account');
-        }
-        if ($account->branch_id !== null && $account->branch_id !== $input->branchId) {
-            throw FinanceRefused::because('account_other_branch', 'account');
-        }
-        if ($account->kind === AccountKind::Hand && ! $input->direction && $account->holder_id !== $input->by) {
-            throw FinanceRefused::because('not_your_hand', 'account');
-        }
-
-        return $account;
-    }
-
-    private function category(ExpenseInput $input): ?Category
-    {
-        $flow = $input->kind->flow();
-        if ($flow === null) {
+        if ($input->requestId === null) {
             return null;
         }
-        $category = $input->categoryId === '' ? null
-            : Category::query()->with('parent')->where('public_id', $input->categoryId)->where('flow', $flow)->whereNotNull('parent_id')->first();
-        if ($category === null || $category->isArchived()) {
-            throw FinanceRefused::because('pick_category', 'category');
+        $request = ExpenseRequest::query()->with(['approval', 'expense'])->where('public_id', $input->requestId)->first();
+        if ($request === null || $request->branch_id !== $input->branchId) {
+            throw FinanceRefused::because('request_missing');
         }
 
-        return $category;
-    }
-
-    private function day(ExpenseInput $input): CarbonImmutable
-    {
-        $tz = $this->branches->timezone($input->branchId) ?? (string) config('app.timezone');
-        $today = CarbonImmutable::now($tz)->startOfDay();
-        if (trim($input->date) === '') {
-            return $today;
-        }
-        try {
-            $day = CarbonImmutable::createFromFormat('!Y-m-d', trim($input->date), $tz);
-        } catch (Throwable) {
-            $day = null;
-        }
-        if (! $day instanceof CarbonImmutable) {
-            throw FinanceRefused::because('date', 'date');
-        }
-        if ($day->greaterThan($today)) {
-            throw FinanceRefused::because('date_future', 'date');
-        }
-        if (! $input->direction && $day->lessThan($today->subDays(FinanceRules::BACKDATE_DAYS))) {
-            throw FinanceRefused::because('date_too_old', 'date', ['days' => FinanceRules::BACKDATE_DAYS]);
-        }
-
-        return $day;
-    }
-
-    /** Aujourd'hui : maintenant ; un autre jour : midi, heure de la salle. */
-    private function moment(CarbonImmutable $day, int $branchId): CarbonImmutable
-    {
-        $tz = $this->branches->timezone($branchId) ?? (string) config('app.timezone');
-        $now = CarbonImmutable::now($tz);
-
-        return $day->isSameDay($now) ? $now : $day->setTime(12, 0);
+        return match ($request->state()) {
+            'granted' => $request,
+            'paid' => throw FinanceRefused::because('request_paid'),
+            default => throw FinanceRefused::because('request_not_granted'),
+        };
     }
 
     /**
-     * @return array<int, array{0: int, 1: int}> salle => [pourcentage, montant]
+     * Le niveau qui doit valider cette dépense après coup (payer puis valider), ou null. Refuse de payer
+     * sans accord ce que les règles demandent d'accorder avant.
      */
-    private function shares(ExpenseInput $input, int $amountMinor): array
+    private function level(ExpenseInput $input, ?ExpenseRequest $request, ?Category $category, Money $amount): ?ApprovalLevel
     {
-        $wanted = array_filter($input->shares, fn (int $p): bool => $p > 0);
-        if ($wanted === [] || $input->kind->ownerOnly()) {
-            return [$input->branchId => [100, $amountMinor]];
+        if ($request !== null || $input->kind !== ExpenseKind::Expense) {
+            return null;
         }
-        $total = 0;
-        foreach ($wanted as $branchId => $percent) {
-            if (! $this->branches->exists($branchId) || $percent > 100) {
-                throw FinanceRefused::because('shares', 'shares');
-            }
-            $total += $percent;
-        }
-        if ($total !== 100) {
-            throw FinanceRefused::because('shares_total', 'shares', ['total' => $total]);
-        }
-        // Chaque salle reçoit sa part arrondie ; le reste va à la salle de la dépense (ou à la première).
-        $first = array_key_exists($input->branchId, $wanted) ? $input->branchId : (int) array_key_first($wanted);
-        $given = 0;
-        foreach ($wanted as $branchId => $percent) {
-            $given += intdiv($amountMinor * $percent, 100);
-        }
-        $out = [];
-        foreach ($wanted as $branchId => $percent) {
-            $part = intdiv($amountMinor * $percent, 100) + ($branchId === $first ? $amountMinor - $given : 0);
-            $out[$branchId] = [$percent, $part];
-        }
+        $decision = $this->approvals->decide($input->branchId, $category, $amount);
+        $by = $input->by;
+        $manager = $by !== null && $this->staff->allows($by, $input->branchId, ApprovalLevel::Manager->ability());
+        $direction = $input->direction || ($by !== null && $this->staff->allows($by, $input->branchId, ApprovalLevel::Direction->ability()));
 
-        return $out;
+        return match ($decision->step($manager, $direction)) {
+            'before' => throw FinanceRefused::because('ask_first', 'amount', ['level' => $decision->level?->label() ?? '']),
+            'after' => $decision->level,
+            default => null,
+        };
     }
 }

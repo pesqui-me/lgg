@@ -34,5 +34,7 @@ final readonly class ExpenseInput
         public ?int $by = null,
         /** La direction : apport et prélèvement, date plus ancienne, en main de quelqu'un d'autre. */
         public bool $direction = false,
+        /** La demande accordée que cette dépense paie (circuit « demander avant »). */
+        public ?string $requestId = null,
     ) {}
 }

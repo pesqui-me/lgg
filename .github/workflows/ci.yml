@@ -26,7 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mariadb:
-        image: mariadb:10.6
+        # Image officielle Docker, servie par le miroir public d'AWS : Docker Hub limite les
+        # téléchargements anonymes des runners GitHub (erreur 429 du 16 déc.).
+        image: public.ecr.aws/docker/library/mariadb:10.6
         env:
           MARIADB_DATABASE: nogym_test
           MARIADB_ROOT_PASSWORD: root

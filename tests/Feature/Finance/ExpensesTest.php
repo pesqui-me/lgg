@@ -8,6 +8,7 @@ use App\Modules\Finance\Actions\ProposeCategory;
 use App\Modules\Finance\Actions\RecordExpense;
 use App\Modules\Finance\Actions\ReviewCategory;
 use App\Modules\Finance\Actions\SaveAccount;
+use App\Modules\Finance\Actions\SaveApprovalRule;
 use App\Modules\Finance\Actions\SaveCategory;
 use App\Modules\Finance\Data\AccountInput;
 use App\Modules\Finance\Data\ExpenseInput;
@@ -54,6 +55,8 @@ beforeEach(function (): void {
     $this->momo = app(SaveAccount::class)->handle(new AccountInput(AccountKind::MobileMoney, '', $this->cal, AccountProvider::Mtn, '97 00 00 01'));
     $this->fidSafe = app(SaveAccount::class)->handle(new AccountInput(AccountKind::Safe, 'Coffre', $this->fid, null, ''));
     $this->bank = app(SaveAccount::class)->handle(new AccountInput(AccountKind::Bank, 'Banque', null, null, '', managersSee: true));
+    // Les paliers d'accord ont leurs propres tests (ApprovalsTest) : ici, tout s'enregistre.
+    app(SaveApprovalRule::class)->handle(null, 'on', false);
 });
 
 afterEach(function (): void {

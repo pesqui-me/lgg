@@ -10,5 +10,25 @@ return [
             'title' => ':holder 保管着 :amount',
             'body' => '部分现金已保管 :days 天。请记得存入保险柜、银行或 Mobile Money。',
         ],
+        'approval_asked' => [
+            'label' => '待审批支出（管理层）',
+            'title' => ':by：:what，:amount',
+            'body' => '请在 资金 › 支出 中答复。',
+        ],
+        'approval_asked_manager' => [
+            'label' => '待确认支出（门店经理）',
+            'title' => ':by：:what，:amount',
+            'body' => '请在 资金 › 支出 中答复。',
+        ],
+        'approval_granted' => [
+            'label' => '支出已批准',
+            'title' => ':what：已批准',
+            'body' => ':by 批准了 :amount。已批准的申请可在 资金 › 支出 中付款。',
+        ],
+        'approval_refused' => [
+            'label' => '支出被拒绝',
+            'title' => ':what：被拒绝',
+            'body' => ':by 拒绝了 :amount。原因见 资金 › 支出。',
+        ],
     ],
 ];

@@ -95,6 +95,8 @@ enum Permission: string
     case FinanceMove = 'finance.move';
     /** Noter une dépense ou une autre entrée, joindre un justificatif, proposer une catégorie : gérant et direction. */
     case FinanceSpend = 'finance.spend';
+    /** Accorder ou valider les dépenses du palier du gérant, dans sa salle : gérant et direction. */
+    case FinanceApprove = 'finance.approve';
 
     /**
      * Ce qu'un poste d'accueil partagé permet, quel que soit le rôle de la personne qui l'ouvre
