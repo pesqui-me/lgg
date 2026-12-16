@@ -62,6 +62,9 @@ enum Role: string
                 Permission::SalesDiscount,
                 Permission::SalesRefund,
                 Permission::SalesChangePlan,
+                Permission::InventoryView,
+                Permission::InventoryReceive,
+                Permission::InventoryCount,
             ],
             self::Cashier, self::Reception => [
                 Permission::OrganizationViewBranch,

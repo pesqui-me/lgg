@@ -23,6 +23,7 @@
 | `Catalog` | Offres, prix par succursale, règles d'accès par défaut | Organization |
 | `Clients` | Personnes (clients), code unique, consentements | Organization |
 | `Entitlements` | Droits d'accès, pauses, annulations | Clients, Catalog |
+| `Inventory` | Produits vendus au comptoir, stock par salle (somme de mouvements), réceptions, inventaires, alertes | Organization, Identity |
 | `Sales` | Commandes, lignes, remises, remboursements, reçus | Catalog, Clients, Entitlements |
 | `Payments` | Encaissements, prestataires en ligne, webhooks | Sales |
 | `Finance` | Comptes, écritures, journées de caisse, catégories, rapports | Payments (par événements) |
