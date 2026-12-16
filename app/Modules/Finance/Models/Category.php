@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Finance\Models;
 
+use App\Modules\Finance\Enums\CategoryApproval;
 use App\Modules\Finance\Enums\CategoryFlow;
 use App\Support\I18n\TranslatableCast;
 use App\Support\I18n\TranslatableText;
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $key
  * @property TranslatableText|null $name
  * @property int $position
+ * @property CategoryApproval|null $approval
  * @property int|null $proposed_by
  * @property CarbonImmutable|null $reviewed_at
  * @property CarbonImmutable|null $archived_at
@@ -38,7 +40,7 @@ final class Category extends Model
 
     protected $table = 'finance_categories';
 
-    protected $fillable = ['parent_id', 'flow', 'key', 'name', 'position', 'proposed_by', 'reviewed_at', 'archived_at', 'created_by'];
+    protected $fillable = ['parent_id', 'flow', 'key', 'name', 'position', 'approval', 'proposed_by', 'reviewed_at', 'archived_at', 'created_by'];
 
     /**
      * @return list<string>
@@ -106,6 +108,7 @@ final class Category extends Model
             'flow' => CategoryFlow::class,
             'name' => TranslatableCast::class,
             'position' => 'integer',
+            'approval' => CategoryApproval::class,
             'proposed_by' => 'integer',
             'reviewed_at' => 'immutable_datetime',
             'archived_at' => 'immutable_datetime',

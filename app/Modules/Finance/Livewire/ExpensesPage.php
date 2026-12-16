@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Finance\Livewire;
 
+use App\Modules\Finance\Actions\AskExpense;
 use App\Modules\Finance\Actions\AttachExpenseReceipt;
 use App\Modules\Finance\Actions\CancelExpense;
+use App\Modules\Finance\Actions\PayExpenseRequest;
 use App\Modules\Finance\Actions\ProposeCategory;
 use App\Modules\Finance\Actions\RecordExpense;
+use App\Modules\Finance\Actions\WithdrawExpenseRequest;
+use App\Modules\Finance\Data\ApprovalDecision;
 use App\Modules\Finance\Data\ExpenseInput;
 use App\Modules\Finance\Enums\AccountKind;
 use App\Modules\Finance\Enums\CategoryFlow;
@@ -16,6 +20,8 @@ use App\Modules\Finance\Exceptions\FinanceRefused;
 use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Models\Category;
 use App\Modules\Finance\Models\Expense;
+use App\Modules\Finance\Models\ExpenseRequest;
+use App\Modules\Finance\Queries\ApprovalRules;
 use App\Modules\Finance\Queries\Balances;
 use App\Modules\Finance\Queries\Expenses;
 use App\Modules\Finance\Queries\FinanceRules;
@@ -31,6 +37,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -93,6 +100,11 @@ final class ExpensesPage extends Component
 
     public ?TemporaryUploadedFile $attachPhoto = null;
 
+    /** La demande accordée qu'on paie, et le compte choisi. */
+    public string $paying = '';
+
+    public string $payAccount = '';
+
     public string $notice = '';
 
     public string $error = '';
@@ -151,7 +163,7 @@ final class ExpensesPage extends Component
         $this->notice = Translate::text('finance::finance.expenses.proposed', ['name' => $made->title()]);
     }
 
-    public function save(RecordExpense $record, BranchContext $context, Branches $branches): void
+    public function save(RecordExpense $record, AskExpense $ask, ApprovalRules $approvals, BranchContext $context, Branches $branches): void
     {
         abort_unless(Gate::allows('finance.spend'), 403);
         $this->validate(['photo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:12288']]);
@@ -164,7 +176,7 @@ final class ExpensesPage extends Component
         $kind = ExpenseKind::from($this->kind);
         try {
             $photo = $this->photo?->get();
-            $expense = $record->handle(new ExpenseInput(
+            $input = new ExpenseInput(
                 kind: $kind,
                 branchId: $branchId,
                 accountId: $this->account,
@@ -178,13 +190,19 @@ final class ExpensesPage extends Component
                 shares: $this->split ? $this->typedShares() : [],
                 by: $this->actorId(),
                 direction: Gate::allows('finance.configure'),
-            ));
+            );
+            if ($this->step($approvals, $branchId) === 'before') {
+                $request = $ask->handle($input);
+                $this->notice = Translate::text('finance::finance.approvals.sent_'.$request->level->value);
+            } else {
+                $expense = $record->handle($input);
+                $this->notice = Translate::text('finance::finance.expenses.saved_'.$kind->value, ['amount' => $expense->amount()->format(app()->getLocale())]);
+            }
         } catch (FinanceRefused $e) {
             $this->fail($e, $e->field);
 
             return;
         }
-        $this->notice = Translate::text('finance::finance.expenses.saved_'.$kind->value, ['amount' => $expense->amount()->format(app()->getLocale())]);
         $this->reset('amount', 'day', 'dateOther', 'category', 'payee', 'label', 'note', 'photo', 'split', 'shares', 'error', 'errorField');
     }
 
@@ -225,7 +243,52 @@ final class ExpensesPage extends Component
         $this->notice = Translate::text('finance::finance.expenses.receipt_added');
     }
 
-    public function render(BranchContext $context, Branches $branches, Settings $settings, Balances $balances, FinanceRules $rules, Expenses $expenses, StaffDirectory $staff): View
+    public function startPay(string $publicId): void
+    {
+        abort_unless(Gate::allows('finance.spend'), 403);
+        $request = ExpenseRequest::query()->with('account')->where('public_id', $publicId)->first();
+        abort_if($request === null, 404);
+        $this->paying = $publicId;
+        $this->payAccount = $request->account !== null && ! $request->account->isArchived() ? $request->account->public_id : '';
+        $this->reset('error', 'errorField');
+    }
+
+    public function pay(PayExpenseRequest $pay): void
+    {
+        abort_unless(Gate::allows('finance.spend'), 403);
+        $me = $this->actorId();
+        abort_if($me === null, 403);
+        try {
+            $expense = $pay->handle($this->paying, $this->payAccount, $me, Gate::allows('finance.configure'));
+        } catch (FinanceRefused $e) {
+            $this->fail($e, 'list');
+
+            return;
+        }
+        $this->reset('paying', 'payAccount', 'error', 'errorField');
+        $this->notice = Translate::text('finance::finance.expenses.saved_expense', ['amount' => $expense->amount()->format(app()->getLocale())]);
+    }
+
+    public function withdraw(string $publicId, WithdrawExpenseRequest $withdraw): void
+    {
+        abort_unless(Gate::allows('finance.spend'), 403);
+        $me = $this->actorId();
+        abort_if($me === null, 403);
+        try {
+            $withdraw->handle($publicId, $me);
+        } catch (FinanceRefused $e) {
+            $this->fail($e, 'list');
+
+            return;
+        }
+        $this->notice = Translate::text('finance::finance.approvals.withdrawn');
+    }
+
+    /** Une réponse donnée dans « À accorder » : la liste se redessine. */
+    #[On('finance-approval-answered')]
+    public function refreshAfterAnswer(): void {}
+
+    public function render(BranchContext $context, Branches $branches, Settings $settings, Balances $balances, FinanceRules $rules, Expenses $expenses, StaffDirectory $staff, ApprovalRules $approvals): View
     {
         $direction = Gate::allows('finance.configure');
         $canSpend = Gate::allows('finance.spend');
@@ -286,9 +349,24 @@ final class ExpensesPage extends Component
             }
         }
 
+        // Ce qui va se passer : les paliers d'accord de la salle, pour cette catégorie et ce montant.
+        $decision = null;
+        $step = 'free';
+        $pickedCategory = $this->category !== '' ? Category::query()->where('public_id', $this->category)->first() : null;
+        if ($kind === ExpenseKind::Expense && $branchId !== null && $typed !== null && $typed->isPositive()) {
+            $decision = $approvals->decide($branchId, $pickedCategory, $typed);
+            $step = $this->step($approvals, $branchId, $decision);
+        }
+
         // La liste du mois.
         $month = $this->monthStart($today);
-        $rows = Expense::query()->with(['account', 'category.parent', 'cancellation', 'shares'])
+        $requests = ExpenseRequest::query()->with(['account', 'category.parent', 'approval', 'expense'])
+            ->whereBetween('created_at', [$month->startOfDay()->utc(), $month->endOfMonth()->endOfDay()->utc()])
+            ->orderByDesc('created_at')->get()
+            // Une demande payée est devenue une dépense : elle apparaît comme telle.
+            ->reject(fn (ExpenseRequest $r): bool => $r->state() === 'paid')
+            ->values();
+        $rows = Expense::query()->with(['account', 'category.parent', 'cancellation', 'shares', 'approval', 'request.approval'])
             ->whereBetween('occurred_on', [$month->toDateString(), $month->endOfMonth()->toDateString()])
             ->orderByDesc('occurred_on')->orderByDesc('id')->get();
         // « Sans justificatif » : seulement au-delà du seuil de la salle (0 : jamais demandé).
@@ -301,15 +379,23 @@ final class ExpensesPage extends Component
 
             return $from > 0 && $e->amount_minor > Money::fromDecimal((string) $from, $e->currency)->amountMinor;
         };
+        $waiting = fn (Expense $e): bool => $e->awaitsApproval();
         $counts = [
-            'all' => $rows->count(),
+            'all' => $rows->count() + $requests->count(),
+            'approval' => $rows->filter($waiting)->count() + $requests->filter(fn (ExpenseRequest $r): bool => in_array($r->state(), ['pending', 'granted'], true))->count(),
             'no_receipt' => $rows->filter($noReceipt)->count(),
             'drawer' => $rows->filter(fn (Expense $e): bool => $e->fromDrawer())->count(),
         ];
         $shown = match ($this->filter) {
             'no_receipt' => $rows->filter($noReceipt),
             'drawer' => $rows->filter(fn (Expense $e): bool => $e->fromDrawer()),
+            'approval' => $rows->filter($waiting),
             default => $rows,
+        };
+        $shownRequests = match ($this->filter) {
+            'no_receipt', 'drawer' => $requests->take(0),
+            'approval' => $requests->filter(fn (ExpenseRequest $r): bool => in_array($r->state(), ['pending', 'granted'], true))->values(),
+            default => $requests,
         };
         $spent = 0;
         foreach ($rows as $e) {
@@ -347,10 +433,58 @@ final class ExpensesPage extends Component
             'counts' => $counts,
             'spent' => Money::of($spent, (string) $settings->get('organization.currency')),
             'cancellable' => $shown->filter(fn (Expense $e): bool => ($direction || $e->created_by === $me) && $expenses->cancellable($e, $now))->modelKeys(),
-            'people' => $staff->names(array_values(array_unique(array_filter($shown->pluck('created_by')->all(), fn ($id): bool => is_int($id))))),
+            'people' => $staff->names(array_values(array_unique(array_filter(array_merge(
+                $shown->pluck('created_by')->all(),
+                $shown->pluck('approval.decided_by')->all(),
+                $shown->pluck('request.approval.decided_by')->all(),
+                $shownRequests->pluck('created_by')->all(),
+                $shownRequests->pluck('approval.decided_by')->all(),
+            ), fn ($id): bool => is_int($id))))),
+            'requests' => $shownRequests,
+            'decision' => $decision,
+            'step' => $step,
+            'payAccounts' => $this->paying !== '' ? $this->payAccounts($direction, $me) : collect(),
+            'me' => $me,
             'backdate' => FinanceRules::BACKDATE_DAYS,
             'locale' => $locale,
         ])->title(Translate::text('finance::finance.expenses.title'));
+    }
+
+    /** free, after ou before, pour la personne connectée, d'après le formulaire. */
+    private function step(ApprovalRules $approvals, int $branchId, ?ApprovalDecision $decision = null): string
+    {
+        if ($decision === null) {
+            if (ExpenseKind::tryFrom($this->kind) !== ExpenseKind::Expense) {
+                return 'free';
+            }
+            $category = $this->category !== '' ? Category::query()->where('public_id', $this->category)->first() : null;
+            try {
+                $amount = Amounts::parse($this->amount, (string) app(Settings::class)->get('organization.currency'), 'amount');
+            } catch (FinanceRefused) {
+                return 'free';
+            }
+            $decision = $approvals->decide($branchId, $category, $amount);
+        }
+
+        return $decision->step(Gate::allows('finance.approve'), Gate::allows('finance.configure'));
+    }
+
+    /**
+     * Les comptes avec lesquels on peut payer une demande accordée, dans la salle de la demande.
+     *
+     * @return Collection<int, Account>
+     */
+    private function payAccounts(bool $direction, ?int $me): Collection
+    {
+        $request = ExpenseRequest::query()->where('public_id', $this->paying)->first();
+        if ($request === null) {
+            return new Collection;
+        }
+
+        return Account::query()->whereNull('archived_at')->where('unsorted', false)
+            ->where(fn ($q) => $q->where('branch_id', $request->branch_id)->orWhere(fn ($c) => $c->whereNull('branch_id')->when(! $direction, fn ($w) => $w->where('managers_see', true))))
+            ->where(fn ($q) => $q->where('kind', '!=', AccountKind::Hand)->orWhere('holder_id', $me))
+            ->orderByRaw("kind = 'hand' DESC")->orderByRaw('branch_id IS NULL')->orderBy('id')->get();
     }
 
     private function fail(FinanceRefused $e, string $field): void

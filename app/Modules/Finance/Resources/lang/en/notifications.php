@@ -10,5 +10,25 @@ return [
             'title' => ':holder is holding :amount',
             'body' => 'Part of it has been held for :days days. Remember to deposit it in the safe, the bank or Mobile Money.',
         ],
+        'approval_asked' => [
+            'label' => 'Expense to approve (management)',
+            'title' => ':by: :what, :amount',
+            'body' => 'It is waiting for your answer in Treasury › Expenses.',
+        ],
+        'approval_asked_manager' => [
+            'label' => 'Expense to approve (manager)',
+            'title' => ':by: :what, :amount',
+            'body' => 'It is waiting for your answer in Treasury › Expenses.',
+        ],
+        'approval_granted' => [
+            'label' => 'Expense approved',
+            'title' => ':what: approved',
+            'body' => ':by approved :amount. An approved request is paid from Treasury › Expenses.',
+        ],
+        'approval_refused' => [
+            'label' => 'Expense refused',
+            'title' => ':what: refused',
+            'body' => ':by refused :amount. The reason is in Treasury › Expenses.',
+        ],
     ],
 ];

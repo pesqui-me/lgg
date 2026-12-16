@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Finance\Models;
 
+use App\Modules\Finance\Enums\ApprovalLevel;
 use App\Modules\Finance\Enums\ExpenseKind;
 use App\Support\Branches\BelongsToBranch;
 use App\Support\Money\Money;
@@ -36,6 +37,8 @@ use LogicException;
  * @property string|null $photo_path
  * @property string|null $source_type
  * @property string|null $source_ref
+ * @property ApprovalLevel|null $approval_level
+ * @property int|null $request_id
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable|null $photo_added_at
@@ -56,7 +59,7 @@ final class Expense extends Model
 
     protected $table = 'finance_expenses';
 
-    protected $fillable = ['branch_id', 'kind', 'account_id', 'category_id', 'amount_minor', 'currency', 'occurred_on', 'payee', 'label', 'note', 'photo_path', 'source_type', 'source_ref', 'created_by', 'photo_added_at'];
+    protected $fillable = ['branch_id', 'kind', 'account_id', 'category_id', 'amount_minor', 'currency', 'occurred_on', 'payee', 'label', 'note', 'photo_path', 'source_type', 'source_ref', 'approval_level', 'request_id', 'created_by', 'photo_added_at'];
 
     /**
      * @return list<string>
@@ -98,6 +101,28 @@ final class Expense extends Model
         return $this->hasOne(ExpenseCancellation::class);
     }
 
+    /**
+     * @return HasOne<Approval, $this>
+     */
+    public function approval(): HasOne
+    {
+        return $this->hasOne(Approval::class, 'subject_id')->where('subject_type', Approval::EXPENSE);
+    }
+
+    /**
+     * @return BelongsTo<ExpenseRequest, $this>
+     */
+    public function request(): BelongsTo
+    {
+        return $this->belongsTo(ExpenseRequest::class, 'request_id')->withoutGlobalScope('branch');
+    }
+
+    /** Payée, en attente qu'on la valide. */
+    public function awaitsApproval(): bool
+    {
+        return $this->approval_level !== null && $this->approval === null && ! $this->isCancelled();
+    }
+
     public function amount(): Money
     {
         return Money::of($this->amount_minor, $this->currency);
@@ -129,6 +154,8 @@ final class Expense extends Model
         return [
             'branch_id' => 'integer',
             'kind' => ExpenseKind::class,
+            'approval_level' => ApprovalLevel::class,
+            'request_id' => 'integer',
             'account_id' => 'integer',
             'category_id' => 'integer',
             'amount_minor' => 'integer',

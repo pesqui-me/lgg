@@ -10,5 +10,25 @@ return [
             'title' => ':holder verwahrt :amount',
             'body' => 'Ein Teil wird seit :days Tagen verwahrt. Bitte in den Tresor, auf die Bank oder per Mobile Money einzahlen.',
         ],
+        'approval_asked' => [
+            'label' => 'Ausgabe freizugeben (Geschäftsleitung)',
+            'title' => ':by: :what, :amount',
+            'body' => 'Sie wartet auf Ihre Antwort unter Finanzen › Ausgaben.',
+        ],
+        'approval_asked_manager' => [
+            'label' => 'Ausgabe freizugeben (Studioleitung)',
+            'title' => ':by: :what, :amount',
+            'body' => 'Sie wartet auf Ihre Antwort unter Finanzen › Ausgaben.',
+        ],
+        'approval_granted' => [
+            'label' => 'Ausgabe freigegeben',
+            'title' => ':what: freigegeben',
+            'body' => ':by hat :amount freigegeben. Eine freigegebene Anfrage wird unter Finanzen › Ausgaben bezahlt.',
+        ],
+        'approval_refused' => [
+            'label' => 'Ausgabe abgelehnt',
+            'title' => ':what: abgelehnt',
+            'body' => ':by hat :amount abgelehnt. Der Grund steht unter Finanzen › Ausgaben.',
+        ],
     ],
 ];

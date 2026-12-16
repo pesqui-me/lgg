@@ -19,6 +19,8 @@
     </header>
     @include('finance::partials.tabs', ['current' => 'finance.index'])
 
+    <livewire:finance.approvals />
+
     @if ($notice !== '')
         <div wire:key="notice-{{ md5($notice.microtime()) }}" x-data="{ show: true }" x-init="setTimeout(() => show = false, 2600)" x-show="show" x-transition.opacity.duration.300ms
              class="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">

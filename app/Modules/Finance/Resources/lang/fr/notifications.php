@@ -10,5 +10,25 @@ return [
             'title' => ':holder garde :amount',
             'body' => 'Une partie est gardée depuis :days jours. Pensez à la déposer au coffre, à la banque ou en Mobile Money.',
         ],
+        'approval_asked' => [
+            'label' => 'Dépense à accorder (direction)',
+            'title' => ':by : :what, :amount',
+            'body' => 'Elle attend votre réponse dans Trésorerie › Dépenses.',
+        ],
+        'approval_asked_manager' => [
+            'label' => 'Dépense à valider (gérant)',
+            'title' => ':by : :what, :amount',
+            'body' => 'Elle attend votre réponse dans Trésorerie › Dépenses.',
+        ],
+        'approval_granted' => [
+            'label' => 'Dépense accordée',
+            'title' => ':what : accordée',
+            'body' => ':by a accordé :amount. Une demande accordée se paie depuis Trésorerie › Dépenses.',
+        ],
+        'approval_refused' => [
+            'label' => 'Dépense refusée',
+            'title' => ':what : refusée',
+            'body' => ':by a refusé :amount. Le motif est dans Trésorerie › Dépenses.',
+        ],
     ],
 ];

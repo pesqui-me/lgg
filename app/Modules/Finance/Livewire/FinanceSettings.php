@@ -9,18 +9,22 @@ use App\Modules\Finance\Actions\CreateStarterAccounts;
 use App\Modules\Finance\Actions\RestoreAccount;
 use App\Modules\Finance\Actions\ReviewCategory;
 use App\Modules\Finance\Actions\SaveAccount;
+use App\Modules\Finance\Actions\SaveApprovalRule;
 use App\Modules\Finance\Actions\SaveCategory;
 use App\Modules\Finance\Actions\SaveFinanceRule;
+use App\Modules\Finance\Actions\SetCategoryApproval;
 use App\Modules\Finance\Actions\SetOpeningBalance;
 use App\Modules\Finance\Actions\SetPaymentRoute;
 use App\Modules\Finance\Data\AccountInput;
 use App\Modules\Finance\Enums\AccountKind;
 use App\Modules\Finance\Enums\AccountProvider;
+use App\Modules\Finance\Enums\CategoryApproval;
 use App\Modules\Finance\Enums\CategoryFlow;
 use App\Modules\Finance\Enums\RoutedMethod;
 use App\Modules\Finance\Exceptions\FinanceRefused;
 use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Models\Category;
+use App\Modules\Finance\Queries\ApprovalRules;
 use App\Modules\Finance\Queries\Balances;
 use App\Modules\Finance\Queries\FinanceRules;
 use App\Modules\Finance\Queries\PaymentRoutes;
@@ -238,6 +242,47 @@ final class FinanceSettings extends Component
         $this->notice = Translate::text('finance::finance.settings.rules.saved');
     }
 
+    public function setApproval(string $scope, string $field, string $value, SaveApprovalRule $save): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        abort_if(! array_key_exists($field, ApprovalRules::FIELDS) || ($scope !== 'all' && ! ctype_digit($scope)), 404);
+        $typed = match (true) {
+            $value === '' => null,
+            in_array($field, ['free', 'manager'], true) => ctype_digit($value) ? (int) $value : -1,
+            default => $value === 'yes',
+        };
+        try {
+            $save->handle($scope === 'all' ? null : (int) $scope, $field, $typed, $this->actorId());
+        } catch (FinanceRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'approval';
+
+            return;
+        }
+        $this->reset('error', 'errorField');
+        $this->notice = Translate::text('finance::finance.settings.rules.saved');
+    }
+
+    public function setCategoryApproval(string $publicId, string $value, SetCategoryApproval $set): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        if ($publicId === '') {
+            return;
+        }
+        $approval = $value === '' ? null : CategoryApproval::tryFrom($value);
+        abort_if($value !== '' && $approval === null, 404);
+        try {
+            $category = $set->handle($publicId, $approval);
+        } catch (FinanceRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'approval';
+
+            return;
+        }
+        $this->reset('error', 'errorField');
+        $this->notice = Translate::text('finance::finance.settings.approvals.exception_saved', ['name' => $category->title()]);
+    }
+
     public function editCategory(string $target): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
@@ -290,7 +335,7 @@ final class FinanceSettings extends Component
         $this->notice = Translate::text('finance::finance.settings.categories.'.$decision.'_done', ['name' => $category->title()]);
     }
 
-    public function render(Branches $branches, Balances $balances, PaymentRoutes $routes, FinanceRules $rules, StaffDirectory $staff): View
+    public function render(Branches $branches, Balances $balances, PaymentRoutes $routes, FinanceRules $rules, StaffDirectory $staff, ApprovalRules $approvals): View
     {
         $names = $branches->names();
         $accounts = Account::query()->regular()
@@ -338,6 +383,11 @@ final class FinanceSettings extends Component
             'kinds' => AccountKind::choosable(),
             'rules' => ['all' => ['own' => $rules->own(null), 'effective' => $rules->effective(null)]]
                 + array_map(fn (int $id): array => ['own' => $rules->own($id), 'effective' => $rules->effective($id)], array_combine(array_keys($names), array_keys($names))),
+            'approvalRules' => ['all' => ['own' => $approvals->own(null), 'effective' => $approvals->effective(null)]]
+                + array_map(fn (int $id): array => ['own' => $approvals->own($id), 'effective' => $approvals->effective($id)], array_combine(array_keys($names), array_keys($names))),
+            'freeChoices' => ApprovalRules::FREE_CHOICES,
+            'managerChoices' => ApprovalRules::MANAGER_CHOICES,
+            'outCategories' => Category::query()->open()->with('parent')->where('flow', CategoryFlow::Out)->whereNotNull('parent_id')->orderBy('parent_id')->orderBy('position')->get(),
             'heldChoices' => FinanceRules::HELD_CHOICES,
             'receiptChoices' => FinanceRules::RECEIPT_CHOICES,
             'orgCurrency' => $this->currency(),

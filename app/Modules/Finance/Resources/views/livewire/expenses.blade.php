@@ -25,6 +25,8 @@
         </div>
     @endif
 
+    <livewire:finance.approvals />
+
     <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
         @if ($canSpend)
             <form wire:submit="save" class="grid min-w-0 gap-5 rounded-md border border-line bg-surface p-4 sm:p-5" aria-labelledby="new-title">
@@ -211,8 +213,30 @@
                     <p role="alert" class="flex items-center gap-2 rounded-sm border border-danger/40 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="18" class="shrink-0" />{{ $error }}</p>
                 @endif
 
+                @if ($decision !== null)
+                    @php
+                        $ap = fn (string $key, array $replace = []): string => __('finance::finance.approvals.'.$key, $replace);
+                        $money = fn (int $v): string => \App\Support\Money\Money::fromDecimal((string) $v, $spent->currency)->format($locale);
+                        $bounds = ['free' => $money($decision->free), 'manager' => $money($decision->manager), 'level' => $decision->level?->label() ?? ''];
+                        $why = $ap('why_'.$decision->reason, $bounds);
+                        [$boxTitle, $boxText] = match ($step) {
+                            'before' => [$ap('box_before'), $why.' '.$ap('box_before_text', $bounds)],
+                            'after' => [$ap('box_after'), $why.' '.$ap('box_after_text', $bounds)],
+                            default => [$ap('box_free'), $decision->level === null ? $why : $why.' '.$ap('box_self')],
+                        };
+                    @endphp
+                    <div role="status" @class(['flex items-start gap-3 rounded-sm border px-3 py-3', 'border-warning/40 bg-warning-soft text-warning' => $step !== 'free', 'border-success/30 bg-success-soft text-success' => $step === 'free'])>
+                        <x-ui.icon :name="$step === 'free' ? 'circle-check' : 'stamp'" :size="18" class="mt-0.5 shrink-0" />
+                        <div class="min-w-0">
+                            <p class="text-[13px] font-bold uppercase tracking-wide">{{ $ap('box_title') }}</p>
+                            <p class="font-extrabold">{{ $boxTitle }}</p>
+                            <p class="text-[14px] text-ink">{{ $boxText }}</p>
+                        </div>
+                    </div>
+                @endif
+
                 <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="save,photo" class="h-12 text-[16px]">
-                    <x-ui.icon name="check" :size="18" />{{ $t('save_'.$kindNow->value) }}
+                    <x-ui.icon :name="$step === 'before' ? 'send' : 'check'" :size="18" />{{ $step === 'before' ? __('finance::finance.approvals.send') : $t('save_'.$kindNow->value) }}
                 </x-ui.button>
             </form>
         @endif
@@ -229,7 +253,8 @@
             </div>
             <p class="-mt-2 text-[14px] text-ink-muted">{{ $t('spent', ['amount' => $spent->format($locale)]) }}</p>
             <div class="flex flex-wrap gap-2" role="group" aria-label="{{ $t('filter') }}">
-                @foreach (['all', 'no_receipt', 'drawer'] as $f)
+                @foreach (['all', 'approval', 'no_receipt', 'drawer'] as $f)
+                    @continue($f === 'approval' && $counts['approval'] === 0 && $filter !== 'approval')
                     <button type="button" wire:click="$set('filter', '{{ $f }}')" aria-pressed="{{ $filter === $f ? 'true' : 'false' }}" class="{{ $chip($filter === $f) }}">
                         {{ $t('filter_'.$f) }} <span class="tabular-nums opacity-75">{{ $counts[$f] }}</span>
                     </button>
@@ -239,9 +264,67 @@
                 <p role="alert" class="flex items-center gap-2 text-[14px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="16" />{{ $error }}</p>
             @endif
 
-            @if ($rows->isEmpty())
+            @if ($requests->isNotEmpty())
+                <div class="grid gap-2">
+                    <h3 class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ __('finance::finance.approvals.requests') }}</h3>
+                    <ol class="grid divide-y divide-line border-y border-line">
+                        @foreach ($requests as $r)
+                            @php $state = $r->state(); @endphp
+                            <li wire:key="rq-{{ $r->public_id }}" class="grid gap-1.5 py-3">
+                                <div class="flex items-start gap-3">
+                                    <div class="w-14 shrink-0 text-[13px] font-bold leading-tight">{{ $r->created_at->setTimezone($today->timezone)->locale($locale)->isoFormat('D MMM') }}</div>
+                                    <div class="min-w-0 flex-1">
+                                        <p @class(['break-words font-bold', 'line-through text-ink-muted' => in_array($state, ['refused', 'withdrawn'], true)])>{{ $r->label }}@if ($r->payee)<span class="font-semibold text-ink-muted"> · {{ $r->payee }}</span>@endif</p>
+                                        <p class="text-[13px] text-ink-muted">{{ $r->category?->path() }} · {{ $r->account?->title() }}@if ($consolidated) · {{ $branches[$r->branch_id] ?? '' }}@endif</p>
+                                        <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+                                            @switch($state)
+                                                @case('pending')
+                                                    <span class="font-bold text-warning">{{ __('finance::finance.approvals.state_pending', ['name' => $people[$r->created_by] ?? '', 'level' => $r->level->label()]) }}</span>
+                                                    @if ($r->created_by === $me)
+                                                        <button type="button" wire:click="withdraw('{{ $r->public_id }}')" class="font-bold text-ink-muted hover:text-ink hover:underline">{{ __('finance::finance.approvals.withdraw') }}</button>
+                                                    @endif
+                                                    @break
+                                                @case('granted')
+                                                    <span class="font-bold text-success">{{ __('finance::finance.approvals.state_granted', ['name' => $people[$r->approval?->decided_by] ?? '']) }}</span>
+                                                    @if ($canAttach && $paying !== $r->public_id)
+                                                        <button type="button" wire:click="startPay('{{ $r->public_id }}')" class="font-bold text-brand-ink hover:underline">{{ __('finance::finance.approvals.pay') }}</button>
+                                                    @endif
+                                                    @break
+                                                @case('refused')
+                                                    <span class="font-bold text-danger">{{ __('finance::finance.approvals.state_refused', ['name' => $people[$r->approval?->decided_by] ?? '']) }}</span>
+                                                    @break
+                                                @default
+                                                    <span class="font-bold text-ink-muted">{{ __('finance::finance.approvals.state_withdrawn') }}</span>
+                                            @endswitch
+                                            @if ($r->approval?->note)<span class="basis-full text-ink-muted">« {{ $r->approval->note }} »</span>@endif
+                                        </div>
+                                        @if ($paying === $r->public_id)
+                                            <div class="mt-2 grid gap-2 rounded-sm border border-line-control p-3">
+                                                <label for="pay-account" class="text-[13px] font-semibold">{{ $t('paid_with') }}</label>
+                                                <select id="pay-account" wire:model="payAccount" class="{{ $field }}">
+                                                    <option value="">{{ __('finance::finance.approvals.pick_account') }}</option>
+                                                    @foreach ($payAccounts as $a)
+                                                        <option value="{{ $a->public_id }}">{{ $a->title() }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <div class="flex flex-wrap gap-2">
+                                                    <x-ui.button wire:click="pay" class="h-10"><x-ui.icon name="check" :size="16" />{{ __('finance::finance.approvals.pay_go', ['amount' => $r->amount()->format($locale)]) }}</x-ui.button>
+                                                    <x-ui.button variant="ghost" wire:click="$set('paying', '')" class="h-10">{{ __('finance::finance.cancel') }}</x-ui.button>
+                                                </div>
+                                            </div>
+                                        @endif
+                                    </div>
+                                    <p @class(['shrink-0 font-extrabold tabular-nums', 'line-through text-ink-muted' => in_array($state, ['refused', 'withdrawn'], true)])>{{ "\u{2212}" }}{{ $r->amount()->format($locale) }}</p>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ol>
+                </div>
+            @endif
+
+            @if ($rows->isEmpty() && $requests->isEmpty())
                 <p class="rounded-sm bg-surface-sunken px-4 py-8 text-center text-ink-muted">{{ $t('empty') }}</p>
-            @else
+            @elseif ($rows->isNotEmpty())
                 <ol class="grid divide-y divide-line border-y border-line">
                     @foreach ($rows as $e)
                         @php
@@ -268,6 +351,16 @@
                                             <span class="font-semibold text-ink-muted">{{ $t('state_drawer') }}</span>
                                         @else
                                             <span class="text-ink-muted">{{ $t('state_ok', ['by' => $people[$e->created_by] ?? '']) }}</span>
+                                            @if ($e->request_id !== null)
+                                                <span class="font-semibold text-success">{{ __('finance::finance.approvals.state_granted_before', ['name' => $people[$e->request?->approval?->decided_by] ?? '']) }}</span>
+                                            @elseif ($e->awaitsApproval())
+                                                <span class="font-bold text-warning">{{ __('finance::finance.approvals.state_waiting', ['level' => $e->approval_level?->label() ?? '']) }}</span>
+                                            @elseif ($e->approval !== null && $e->approval->decision === 'yes')
+                                                <span class="font-semibold text-success">{{ __('finance::finance.approvals.state_validated', ['name' => $people[$e->approval->decided_by] ?? '']) }}</span>
+                                            @elseif ($e->approval !== null)
+                                                <span class="font-bold text-danger">{{ __('finance::finance.approvals.state_refused_paid', ['name' => $people[$e->approval->decided_by] ?? '']) }}</span>
+                                                @if ($e->approval->note)<span class="basis-full text-ink-muted">« {{ $e->approval->note }} »</span>@endif
+                                            @endif
                                         @endif
                                         @if ($receiptUrl !== null)
                                             <a href="{{ $receiptUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-bold text-brand-ink hover:underline"><x-ui.icon name="paperclip" :size="14" />{{ $t('receipt') }}</a>
