@@ -35,5 +35,15 @@ return [
             'title' => 'Fällig am :due: :what',
             'body' => ':amount. Zu zahlen unter Finanzen › Zu zahlen.',
         ],
+        'budget_reached' => [
+            'label' => 'Budget fast erreicht',
+            'title' => ':what: :pct % des Budgets',
+            'body' => ':spent von :budget ausgegeben. Nichts wird blockiert: siehe Finanzen › Budgets.',
+        ],
+        'budget_over' => [
+            'label' => 'Budget überschritten',
+            'title' => ':what: Budget überschritten',
+            'body' => ':spent von :budget ausgegeben. Nichts wird blockiert: siehe Finanzen › Budgets.',
+        ],
     ],
 ];

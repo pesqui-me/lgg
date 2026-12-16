@@ -35,5 +35,15 @@ return [
             'title' => 'À payer le :due : :what',
             'body' => ':amount. À payer depuis Trésorerie › À payer.',
         ],
+        'budget_reached' => [
+            'label' => 'Budget presque atteint',
+            'title' => ':what : :pct % du budget',
+            'body' => ':spent dépensés sur :budget. Rien n\'est bloqué : voir Trésorerie › Budgets.',
+        ],
+        'budget_over' => [
+            'label' => 'Budget dépassé',
+            'title' => ':what : budget dépassé',
+            'body' => ':spent dépensés sur :budget. Rien n\'est bloqué : voir Trésorerie › Budgets.',
+        ],
     ],
 ];

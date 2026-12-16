@@ -35,5 +35,15 @@ return [
             'title' => 'Due :due: :what',
             'body' => ':amount. Pay it from Treasury › To pay.',
         ],
+        'budget_reached' => [
+            'label' => 'Budget almost reached',
+            'title' => ':what: :pct % of the budget',
+            'body' => ':spent spent of :budget. Nothing is blocked: see Treasury › Budgets.',
+        ],
+        'budget_over' => [
+            'label' => 'Budget exceeded',
+            'title' => ':what: budget exceeded',
+            'body' => ':spent spent of :budget. Nothing is blocked: see Treasury › Budgets.',
+        ],
     ],
 ];

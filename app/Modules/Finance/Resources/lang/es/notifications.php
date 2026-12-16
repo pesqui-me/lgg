@@ -35,5 +35,15 @@ return [
             'title' => 'Vence el :due: :what',
             'body' => ':amount. Se paga desde Tesorería › Por pagar.',
         ],
+        'budget_reached' => [
+            'label' => 'Presupuesto casi alcanzado',
+            'title' => ':what: :pct % del presupuesto',
+            'body' => ':spent gastados de :budget. Nada se bloquea: ver Tesorería › Presupuestos.',
+        ],
+        'budget_over' => [
+            'label' => 'Presupuesto superado',
+            'title' => ':what: presupuesto superado',
+            'body' => ':spent gastados de :budget. Nada se bloquea: ver Tesorería › Presupuestos.',
+        ],
     ],
 ];
