@@ -39,6 +39,8 @@ use LogicException;
  * @property string|null $source_ref
  * @property ApprovalLevel|null $approval_level
  * @property int|null $request_id
+ * @property int|null $recurring_id
+ * @property CarbonImmutable|null $recurring_month
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable|null $photo_added_at
@@ -59,7 +61,7 @@ final class Expense extends Model
 
     protected $table = 'finance_expenses';
 
-    protected $fillable = ['branch_id', 'kind', 'account_id', 'category_id', 'amount_minor', 'currency', 'occurred_on', 'payee', 'label', 'note', 'photo_path', 'source_type', 'source_ref', 'approval_level', 'request_id', 'created_by', 'photo_added_at'];
+    protected $fillable = ['branch_id', 'kind', 'account_id', 'category_id', 'amount_minor', 'currency', 'occurred_on', 'payee', 'label', 'note', 'photo_path', 'source_type', 'source_ref', 'approval_level', 'request_id', 'created_by', 'photo_added_at', 'recurring_id', 'recurring_month'];
 
     /**
      * @return list<string>
@@ -161,6 +163,8 @@ final class Expense extends Model
             'amount_minor' => 'integer',
             'occurred_on' => 'immutable_date',
             'created_by' => 'integer',
+            'recurring_id' => 'integer',
+            'recurring_month' => 'immutable_date',
             'created_at' => 'immutable_datetime',
             'photo_added_at' => 'immutable_datetime',
         ];

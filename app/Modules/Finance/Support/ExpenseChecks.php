@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Finance\Support;
 
+use App\Modules\Finance\Data\Bill;
 use App\Modules\Finance\Data\ExpenseInput;
 use App\Modules\Finance\Enums\AccountKind;
 use App\Modules\Finance\Exceptions\FinanceRefused;
 use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Models\Category;
+use App\Modules\Finance\Models\Recurring;
+use App\Modules\Finance\Queries\Bills;
 use App\Modules\Finance\Queries\FinanceRules;
 use App\Modules\Organization\Contracts\Branches;
 use Carbon\CarbonImmutable;
@@ -20,7 +23,7 @@ use Throwable;
  */
 final readonly class ExpenseChecks
 {
-    public function __construct(private Branches $branches) {}
+    public function __construct(private Branches $branches, private Bills $bills) {}
 
     public function account(ExpenseInput $input): Account
     {
@@ -119,5 +122,35 @@ final readonly class ExpenseChecks
         }
 
         return $out;
+    }
+
+    /**
+     * L'échéance payée : la dépense qui revient (de la même salle) et le 1er du mois, vérifiés ; refuse
+     * une échéance déjà payée, demandée ou sautée.
+     *
+     * @return array{0: Recurring, 1: CarbonImmutable}|null
+     */
+    public function recurring(ExpenseInput $input): ?array
+    {
+        if ($input->recurringId === null) {
+            return null;
+        }
+        $recurring = Recurring::query()->where('public_id', $input->recurringId)->first();
+        try {
+            $month = CarbonImmutable::createFromFormat('!Y-m', $input->recurringMonth);
+        } catch (Throwable) {
+            $month = null;
+        }
+        if ($recurring === null || $recurring->branch_id !== $input->branchId || ! $month instanceof CarbonImmutable || ! $recurring->dueIn($month)) {
+            throw FinanceRefused::because('bill_missing');
+        }
+        if ($this->bills->bills(collect([$recurring]), $month)->first()?->state === Bill::SKIPPED) {
+            throw FinanceRefused::because('bill_skipped');
+        }
+        if ($this->bills->settled($recurring, $month, $input->requestId)) {
+            throw FinanceRefused::because('bill_done');
+        }
+
+        return [$recurring, $month];
     }
 }

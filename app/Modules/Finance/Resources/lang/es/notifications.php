@@ -30,5 +30,10 @@ return [
             'title' => ':what: rechazado',
             'body' => ':by rechazó :amount. El motivo está en Tesorería › Gastos.',
         ],
+        'bill_due' => [
+            'label' => 'Gasto que vuelve por pagar',
+            'title' => 'Vence el :due: :what',
+            'body' => ':amount. Se paga desde Tesorería › Por pagar.',
+        ],
     ],
 ];

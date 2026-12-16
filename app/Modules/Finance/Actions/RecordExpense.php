@@ -78,6 +78,7 @@ final readonly class RecordExpense
         $note = mb_substr(Str::squish($input->note), 0, 255);
         $shares = $this->checks->shares($input, $amount->amountMinor);
         $request = $this->request($input);
+        $bill = $this->checks->recurring($input);
         $level = $this->level($input, $request, $category, $amount);
         $jpeg = $input->photo !== null ? ReceiptPhoto::jpeg($input->photo) : null;
 
@@ -88,7 +89,7 @@ final readonly class RecordExpense
         }
 
         try {
-            $expense = DB::transaction(function () use ($input, $account, $category, $amount, $day, $label, $payee, $note, $shares, $path, $request, $level): Expense {
+            $expense = DB::transaction(function () use ($input, $account, $category, $amount, $day, $label, $payee, $note, $shares, $path, $request, $level, $bill): Expense {
                 if ($request !== null) {
                     // Une demande se paie une seule fois, même si deux personnes appuient en même temps.
                     ExpenseRequest::query()->whereKey($request->id)->lockForUpdate()->first();
@@ -111,6 +112,8 @@ final readonly class RecordExpense
                     'photo_added_at' => $path !== null ? CarbonImmutable::now() : null,
                     'approval_level' => $level,
                     'request_id' => $request?->id,
+                    'recurring_id' => $bill[0]->id ?? null,
+                    'recurring_month' => isset($bill[1]) ? $bill[1]->toDateString() : null,
                     'created_by' => $input->by,
                 ]);
                 foreach ($shares as $branchId => [$percent, $part]) {

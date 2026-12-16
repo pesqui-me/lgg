@@ -32,11 +32,18 @@ final readonly class FinanceRules
     /** Les seuils proposés pour le justificatif, en unités de la monnaie. */
     public const array RECEIPT_CHOICES = [0, 5_000, 10_000, 25_000, 50_000];
 
+    /** Combien de jours avant l'échéance d'une dépense qui revient on prévient (0 : le jour même). */
+    public const string BILL_DAYS = 'finance.bill_remind_days';
+
+    public const int DEFAULT_BILL_DAYS = 3;
+
+    public const array BILL_CHOICES = [0, 1, 3, 5, 7];
+
     /** Une dépense se date jusqu'à 31 jours en arrière ; au-delà, la direction. */
     public const int BACKDATE_DAYS = 31;
 
     /** Les règles réglables à l'écran, par nom court. */
-    public const array FIELDS = ['to_safe' => self::CASH_TO_SAFE, 'held' => self::HELD_DAYS, 'receipt' => self::RECEIPT_FROM];
+    public const array FIELDS = ['to_safe' => self::CASH_TO_SAFE, 'held' => self::HELD_DAYS, 'receipt' => self::RECEIPT_FROM, 'bill' => self::BILL_DAYS];
 
     public function __construct(private Settings $settings) {}
 
@@ -44,7 +51,7 @@ final readonly class FinanceRules
      * La valeur posée à cet endroit (toutes les salles : null ; une salle : son id), ou null si
      * elle reprend celle du dessus.
      *
-     * @return array{to_safe: bool|null, held: int|null, receipt: int|null}
+     * @return array{to_safe: bool|null, held: int|null, receipt: int|null, bill: int|null}
      */
     public function own(?int $branchId): array
     {
@@ -52,18 +59,20 @@ final readonly class FinanceRules
         $safe = $this->settings->resolve(self::CASH_TO_SAFE, $branchId);
         $held = $this->settings->resolve(self::HELD_DAYS, $branchId);
         $receipt = $this->settings->resolve(self::RECEIPT_FROM, $branchId);
+        $bill = $this->settings->resolve(self::BILL_DAYS, $branchId);
 
         return [
             'to_safe' => $safe->source === $at ? (bool) $safe->value : null,
             'held' => $held->source === $at ? (int) $held->value : null,
             'receipt' => $receipt->source === $at ? (int) $receipt->value : null,
+            'bill' => $bill->source === $at ? (int) $bill->value : null,
         ];
     }
 
     /**
      * Ce qui s'applique à cet endroit.
      *
-     * @return array{to_safe: bool, held: int, receipt: int}
+     * @return array{to_safe: bool, held: int, receipt: int, bill: int}
      */
     public function effective(?int $branchId): array
     {
@@ -71,6 +80,7 @@ final readonly class FinanceRules
             'to_safe' => (bool) $this->settings->get(self::CASH_TO_SAFE, $branchId),
             'held' => (int) $this->settings->get(self::HELD_DAYS, $branchId),
             'receipt' => $this->receiptFrom($branchId),
+            'bill' => $this->billDays($branchId),
         ];
     }
 
@@ -88,5 +98,10 @@ final readonly class FinanceRules
     public function heldDays(int $branchId): int
     {
         return (int) $this->settings->get(self::HELD_DAYS, $branchId);
+    }
+
+    public function billDays(?int $branchId): int
+    {
+        return (int) $this->settings->get(self::BILL_DAYS, $branchId);
     }
 }

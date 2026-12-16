@@ -30,5 +30,10 @@ return [
             'title' => ':what: abgelehnt',
             'body' => ':by hat :amount abgelehnt. Der Grund steht unter Finanzen › Ausgaben.',
         ],
+        'bill_due' => [
+            'label' => 'Wiederkehrende Ausgabe fällig',
+            'title' => 'Fällig am :due: :what',
+            'body' => ':amount. Zu zahlen unter Finanzen › Zu zahlen.',
+        ],
     ],
 ];

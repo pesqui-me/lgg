@@ -20,7 +20,7 @@ final readonly class SaveFinanceRule
     public function __construct(private UpdateSetting $update, private ResetSetting $reset) {}
 
     /**
-     * @param  'to_safe'|'held'|'receipt'  $field
+     * @param  'to_safe'|'held'|'receipt'|'bill'  $field
      */
     public function handle(?int $branchId, string $field, bool|int|null $value, ?int $by = null): void
     {
@@ -35,6 +35,9 @@ final readonly class SaveFinanceRule
             throw FinanceRefused::because('rule_invalid');
         }
         if ($field === 'receipt' && (! is_int($value) || ! in_array($value, FinanceRules::RECEIPT_CHOICES, true))) {
+            throw FinanceRefused::because('rule_invalid');
+        }
+        if ($field === 'bill' && (! is_int($value) || ! in_array($value, FinanceRules::BILL_CHOICES, true))) {
             throw FinanceRefused::because('rule_invalid');
         }
         if ($field === 'to_safe' && ! is_bool($value)) {

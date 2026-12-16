@@ -20,7 +20,7 @@ final readonly class PayExpenseRequest
 
     public function handle(string $publicId, string $accountId, int $by, bool $direction = false): Expense
     {
-        $request = ExpenseRequest::query()->with('category')->where('public_id', $publicId)->first();
+        $request = ExpenseRequest::query()->with(['category', 'recurring'])->where('public_id', $publicId)->first();
         if ($request === null || $request->category === null) {
             throw FinanceRefused::because('request_missing');
         }
@@ -43,6 +43,8 @@ final readonly class PayExpenseRequest
             by: $by,
             direction: $direction,
             requestId: $request->public_id,
+            recurringId: $request->recurring?->public_id,
+            recurringMonth: $request->recurring_month?->format('Y-m') ?? '',
         ));
     }
 }

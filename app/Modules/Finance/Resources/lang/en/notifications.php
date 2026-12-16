@@ -30,5 +30,10 @@ return [
             'title' => ':what: refused',
             'body' => ':by refused :amount. The reason is in Treasury › Expenses.',
         ],
+        'bill_due' => [
+            'label' => 'Recurring expense to pay',
+            'title' => 'Due :due: :what',
+            'body' => ':amount. Pay it from Treasury › To pay.',
+        ],
     ],
 ];

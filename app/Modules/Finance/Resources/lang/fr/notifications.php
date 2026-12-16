@@ -30,5 +30,10 @@ return [
             'title' => ':what : refusée',
             'body' => ':by a refusé :amount. Le motif est dans Trésorerie › Dépenses.',
         ],
+        'bill_due' => [
+            'label' => 'Dépense qui revient à payer',
+            'title' => 'À payer le :due : :what',
+            'body' => ':amount. À payer depuis Trésorerie › À payer.',
+        ],
     ],
 ];
