@@ -7,19 +7,24 @@ namespace App\Modules\Finance\Livewire;
 use App\Modules\Finance\Actions\ArchiveAccount;
 use App\Modules\Finance\Actions\CreateStarterAccounts;
 use App\Modules\Finance\Actions\RestoreAccount;
+use App\Modules\Finance\Actions\ReviewCategory;
 use App\Modules\Finance\Actions\SaveAccount;
+use App\Modules\Finance\Actions\SaveCategory;
 use App\Modules\Finance\Actions\SaveFinanceRule;
 use App\Modules\Finance\Actions\SetOpeningBalance;
 use App\Modules\Finance\Actions\SetPaymentRoute;
 use App\Modules\Finance\Data\AccountInput;
 use App\Modules\Finance\Enums\AccountKind;
 use App\Modules\Finance\Enums\AccountProvider;
+use App\Modules\Finance\Enums\CategoryFlow;
 use App\Modules\Finance\Enums\RoutedMethod;
 use App\Modules\Finance\Exceptions\FinanceRefused;
 use App\Modules\Finance\Models\Account;
+use App\Modules\Finance\Models\Category;
 use App\Modules\Finance\Queries\Balances;
 use App\Modules\Finance\Queries\FinanceRules;
 use App\Modules\Finance\Queries\PaymentRoutes;
+use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
 use App\Support\I18n\Translate;
@@ -60,6 +65,15 @@ final class FinanceSettings extends Component
     public bool $showArchived = false;
 
     public string $notice = '';
+
+    /** La catégorie qu'on renomme (son id public), ou « new:<groupe> », « group:<out|in> » pour en créer une. */
+    public string $catEditing = '';
+
+    public string $catName = '';
+
+    public string $catFlow = 'out';
+
+    public bool $showArchivedCategories = false;
 
     public string $error = '';
 
@@ -209,6 +223,7 @@ final class FinanceSettings extends Component
         $typed = match (true) {
             $value === '' => null,
             $field === 'to_safe' => $value === 'safe',
+            $field === 'receipt' => ctype_digit($value) ? (int) $value : -1,
             default => ctype_digit($value) ? (int) $value : -1,
         };
         try {
@@ -223,7 +238,59 @@ final class FinanceSettings extends Component
         $this->notice = Translate::text('finance::finance.settings.rules.saved');
     }
 
-    public function render(Branches $branches, Balances $balances, PaymentRoutes $routes, FinanceRules $rules): View
+    public function editCategory(string $target): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $this->catEditing = $target;
+        $category = Category::query()->where('public_id', $target)->first();
+        $this->catName = $category?->title() ?? '';
+        $this->reset('error', 'errorField');
+    }
+
+    public function closeCategory(): void
+    {
+        $this->reset('catEditing', 'catName', 'error', 'errorField');
+    }
+
+    public function saveCategory(SaveCategory $save): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $flow = CategoryFlow::tryFrom($this->catFlow) ?? CategoryFlow::Out;
+        try {
+            if (str_starts_with($this->catEditing, 'group:')) {
+                $made = $save->handle(null, CategoryFlow::tryFrom(substr($this->catEditing, 6)) ?? $flow, '', $this->catName, $this->actorId());
+            } elseif (str_starts_with($this->catEditing, 'new:')) {
+                $parent = Category::query()->where('public_id', substr($this->catEditing, 4))->firstOrFail();
+                $made = $save->handle(null, $parent->flow, $parent->public_id, $this->catName, $this->actorId());
+            } else {
+                $current = Category::query()->with('parent')->where('public_id', $this->catEditing)->firstOrFail();
+                $made = $save->handle($current->public_id, $current->flow, $current->parent->public_id ?? '', $this->catName, $this->actorId());
+            }
+        } catch (FinanceRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'category';
+
+            return;
+        }
+        $this->notice = Translate::text('finance::finance.settings.categories.saved', ['name' => $made->title()]);
+        $this->closeCategory();
+    }
+
+    public function reviewCategory(string $publicId, string $decision, ReviewCategory $review): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        try {
+            $category = $review->handle($publicId, $decision);
+        } catch (FinanceRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'category';
+
+            return;
+        }
+        $this->notice = Translate::text('finance::finance.settings.categories.'.$decision.'_done', ['name' => $category->title()]);
+    }
+
+    public function render(Branches $branches, Balances $balances, PaymentRoutes $routes, FinanceRules $rules, StaffDirectory $staff): View
     {
         $names = $branches->names();
         $accounts = Account::query()->regular()
@@ -272,6 +339,11 @@ final class FinanceSettings extends Component
             'rules' => ['all' => ['own' => $rules->own(null), 'effective' => $rules->effective(null)]]
                 + array_map(fn (int $id): array => ['own' => $rules->own($id), 'effective' => $rules->effective($id)], array_combine(array_keys($names), array_keys($names))),
             'heldChoices' => FinanceRules::HELD_CHOICES,
+            'receiptChoices' => FinanceRules::RECEIPT_CHOICES,
+            'orgCurrency' => $this->currency(),
+            'categoryTree' => $this->categoryTree(),
+            'pendingCount' => Category::query()->whereNotNull('proposed_by')->whereNull('reviewed_at')->whereNull('archived_at')->count(),
+            'proposers' => $staff->names(array_values(array_filter(Category::query()->whereNotNull('proposed_by')->whereNull('reviewed_at')->pluck('proposed_by')->all(), fn ($id): bool => is_int($id)))),
             'providers' => AccountKind::tryFrom($this->kind)?->providers() ?? [],
             'current' => $current,
             'currentBalance' => $current !== null ? Money::of($sums[$current->id] ?? 0, $current->currency) : null,
@@ -300,6 +372,25 @@ final class FinanceSettings extends Component
         }
 
         return $names === [] ? null : Translate::text('finance::finance.settings.routes.by_service', ['accounts' => implode(', ', $names)]);
+    }
+
+    /**
+     * Les catégories, par côté (dépenses, entrées) puis par groupe.
+     *
+     * @return array<string, list<array{group: Category, items: list<Category>}>>
+     */
+    private function categoryTree(): array
+    {
+        $all = Category::query()->when(! $this->showArchivedCategories, fn ($q) => $q->whereNull('archived_at'))->orderBy('position')->get();
+        $tree = [];
+        foreach (CategoryFlow::cases() as $flow) {
+            $tree[$flow->value] = [];
+            foreach ($all->where('flow', $flow)->whereNull('parent_id') as $group) {
+                $tree[$flow->value][] = ['group' => $group, 'items' => array_values($all->where('parent_id', $group->id)->all())];
+            }
+        }
+
+        return $tree;
     }
 
     private function currency(): string

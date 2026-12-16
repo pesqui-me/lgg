@@ -167,6 +167,68 @@
         <p class="text-[13px] text-ink-muted">{{ $t('routes.footer') }}</p>
     </section>
 
+    <section aria-labelledby="cats-title" class="grid min-w-0 gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="grid gap-1">
+                <h2 id="cats-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="tag" :size="19" />{{ $t('categories.title') }}
+                    @if ($pendingCount > 0)<span class="rounded-full bg-warning-soft px-2 py-0.5 text-[13px] font-bold text-warning">{{ trans_choice('finance::finance.settings.categories.pending_count', $pendingCount, ['count' => $pendingCount]) }}</span>@endif
+                </h2>
+                <p class="max-w-[70ch] text-[14px] text-ink-muted">{{ $t('categories.hint') }}</p>
+            </div>
+            <label class="flex cursor-pointer items-center gap-2 text-[14px] font-semibold">
+                <input type="checkbox" wire:model.live="showArchivedCategories" class="size-4 accent-ink">{{ $t('categories.show_archived') }}
+            </label>
+        </div>
+        @if ($errorField === 'category' && $error !== '')
+            <p role="alert" class="flex items-center gap-2 text-[14px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="16" />{{ $error }}</p>
+        @endif
+        @php
+            $catInput = 'h-10 min-w-0 flex-1 rounded-sm border border-line-control bg-surface px-3 text-[15px] focus:border-ink focus:outline-none';
+        @endphp
+        <div class="grid gap-6 lg:grid-cols-2">
+            @foreach ($categoryTree as $flow => $groupsOfFlow)
+                <div wire:key="flow-{{ $flow }}" class="grid content-start gap-3">
+                    <h3 class="text-[15px] font-extrabold">{{ $t('categories.flow_'.$flow) }}</h3>
+                    @foreach ($groupsOfFlow as $g)
+                        @php $grp = $g['group']; @endphp
+                        <div wire:key="cg-{{ $grp->public_id }}" class="grid gap-1 rounded-sm border border-line p-3">
+                            @include('finance::partials.category-row', ['c' => $grp, 'isGroup' => true])
+                            <ul class="grid gap-0.5 pl-3">
+                                @foreach ($g['items'] as $c)
+                                    <li wire:key="ci-{{ $c->public_id }}">@include('finance::partials.category-row', ['c' => $c, 'isGroup' => false])</li>
+                                @endforeach
+                            </ul>
+                            @if ($catEditing === 'new:'.$grp->public_id)
+                                <form wire:submit="saveCategory" class="flex items-center gap-2 pl-3">
+                                    <label for="cat-new-{{ $grp->public_id }}" class="sr-only">{{ $t('categories.name') }}</label>
+                                    <input id="cat-new-{{ $grp->public_id }}" type="text" wire:model="catName" maxlength="40" class="{{ $catInput }}" placeholder="{{ $t('categories.name') }}" autofocus>
+                                    <x-ui.button type="submit" class="h-10 px-3">{{ $t('categories.add') }}</x-ui.button>
+                                    <x-ui.button variant="ghost" wire:click="closeCategory" class="h-10 px-3">{{ __('finance::finance.cancel') }}</x-ui.button>
+                                </form>
+                            @elseif (! $grp->isArchived())
+                                <button type="button" wire:click="editCategory('new:{{ $grp->public_id }}')" class="inline-flex min-h-9 items-center gap-1.5 justify-self-start rounded-sm px-3 text-[14px] font-bold text-brand-ink hover:bg-surface-sunken">
+                                    <x-ui.icon name="plus" :size="15" />{{ $t('categories.add_in') }}
+                                </button>
+                            @endif
+                        </div>
+                    @endforeach
+                    @if ($catEditing === 'group:'.$flow)
+                        <form wire:submit="saveCategory" class="flex items-center gap-2">
+                            <label for="cat-group-{{ $flow }}" class="sr-only">{{ $t('categories.group_name') }}</label>
+                            <input id="cat-group-{{ $flow }}" type="text" wire:model="catName" maxlength="40" class="{{ $catInput }}" placeholder="{{ $t('categories.group_name') }}" autofocus>
+                            <x-ui.button type="submit" class="h-10 px-3">{{ $t('categories.add') }}</x-ui.button>
+                            <x-ui.button variant="ghost" wire:click="closeCategory" class="h-10 px-3">{{ __('finance::finance.cancel') }}</x-ui.button>
+                        </form>
+                    @else
+                        <button type="button" wire:click="editCategory('group:{{ $flow }}')" class="inline-flex min-h-9 items-center gap-1.5 justify-self-start rounded-sm px-2 text-[14px] font-bold text-brand-ink hover:bg-surface-sunken">
+                            <x-ui.icon name="plus" :size="15" />{{ $t('categories.add_group') }}
+                        </button>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    </section>
+
     <section aria-labelledby="rules-title" class="grid min-w-0 gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
         <div class="grid gap-1">
             <h2 id="rules-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="hand-coins" :size="19" />{{ $t('rules.title') }}</h2>
@@ -198,6 +260,15 @@
                             <option value="" @selected($r['own']['held'] === null)>{{ $up }} · {{ $r['effective']['held'] === 0 ? $t('rules.never') : trans_choice('finance::finance.settings.rules.days', $r['effective']['held'], ['count' => $r['effective']['held']]) }}</option>
                             @foreach ($heldChoices as $d)
                                 <option value="{{ $d }}" @selected($r['own']['held'] === $d)>{{ $d === 0 ? $t('rules.never') : trans_choice('finance::finance.settings.rules.days', $d, ['count' => $d]) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="rule-receipt-{{ $sc }}" class="mb-1 block text-[13px] font-semibold">{{ $t('rules.receipt') }}</label>
+                        <select id="rule-receipt-{{ $sc }}" class="{{ $select }}" wire:change="setRule('{{ $sc }}', 'receipt', $event.target.value)">
+                            <option value="" @selected($r['own']['receipt'] === null)>{{ $up }} · {{ $r['effective']['receipt'] === 0 ? $t('rules.never') : $t('rules.above', ['amount' => \App\Support\Money\Money::fromDecimal((string) $r['effective']['receipt'], $orgCurrency)->format($locale)]) }}</option>
+                            @foreach ($receiptChoices as $a)
+                                <option value="{{ $a }}" @selected($r['own']['receipt'] === $a)>{{ $a === 0 ? $t('rules.never') : $t('rules.above', ['amount' => \App\Support\Money\Money::fromDecimal((string) $a, $orgCurrency)->format($locale)]) }}</option>
                             @endforeach
                         </select>
                     </div>

@@ -7,8 +7,10 @@ namespace App\Modules\Finance;
 use App\Modules\Finance\Console\RemindHeldCashCommand;
 use App\Modules\Finance\Events\CashHeldLong;
 use App\Modules\Finance\Listeners\RecordCashHandover;
+use App\Modules\Finance\Listeners\RecordCashOut;
 use App\Modules\Finance\Listeners\RecordOnlinePayment;
 use App\Modules\Finance\Listeners\RecordSalePayment;
+use App\Modules\Finance\Livewire\ExpensesPage;
 use App\Modules\Finance\Livewire\FinanceSettings;
 use App\Modules\Finance\Livewire\TreasuryPage;
 use App\Modules\Finance\Queries\FinanceRules;
@@ -18,6 +20,7 @@ use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Modules\Payments\Events\PaymentSucceeded;
 use App\Modules\Sales\Events\CashHandedOver;
+use App\Modules\Sales\Events\CashOutRecorded;
 use App\Modules\Sales\Events\SalePaymentTaken;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
@@ -50,10 +53,12 @@ final class FinanceServiceProvider extends ServiceProvider
 
         Livewire::addComponent(name: 'finance.treasury', class: TreasuryPage::class);
         Livewire::addComponent(name: 'finance.settings', class: FinanceSettings::class);
+        Livewire::addComponent(name: 'finance.expenses', class: ExpensesPage::class);
 
         Event::listen(SalePaymentTaken::class, RecordSalePayment::class);
         Event::listen(PaymentSucceeded::class, RecordOnlinePayment::class);
         Event::listen(CashHandedOver::class, RecordCashHandover::class);
+        Event::listen(CashOutRecorded::class, RecordCashOut::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([RemindHeldCashCommand::class]);
@@ -64,6 +69,8 @@ final class FinanceServiceProvider extends ServiceProvider
             new SettingDefinition(FinanceRules::CASH_TO_SAFE, SettingType::Boolean, false, SettingScope::Branch),
             // Après combien de jours l'argent gardé en main prévient la direction (0 : jamais).
             new SettingDefinition(FinanceRules::HELD_DAYS, SettingType::Integer, FinanceRules::DEFAULT_HELD_DAYS, SettingScope::Branch, 0, 30),
+            // Au-delà de ce montant, un justificatif est demandé pour une dépense (jamais exigé ; 0 : jamais).
+            new SettingDefinition(FinanceRules::RECEIPT_FROM, SettingType::Integer, FinanceRules::DEFAULT_RECEIPT_FROM, SettingScope::Branch, 0, 1_000_000),
         );
 
         $catalog->declare(

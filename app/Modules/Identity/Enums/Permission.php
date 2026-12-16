@@ -93,6 +93,8 @@ enum Permission: string
     case FinanceConfigure = 'finance.configure';
     /** Déposer l'argent « en main », faire un virement entre comptes, compter le coffre : gérant et direction. */
     case FinanceMove = 'finance.move';
+    /** Noter une dépense ou une autre entrée, joindre un justificatif, proposer une catégorie : gérant et direction. */
+    case FinanceSpend = 'finance.spend';
 
     /**
      * Ce qu'un poste d'accueil partagé permet, quel que soit le rôle de la personne qui l'ouvre
