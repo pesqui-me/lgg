@@ -385,6 +385,15 @@
                             @endforeach
                         </select>
                     </div>
+                    <div>
+                        <label for="rule-budget-{{ $sc }}" class="mb-1 block text-[13px] font-semibold">{{ $t('rules.budget') }}</label>
+                        <select id="rule-budget-{{ $sc }}" class="{{ $select }}" wire:change="setRule('{{ $sc }}', 'budget', $event.target.value)">
+                            <option value="" @selected($r['own']['budget'] === null)>{{ $up }} · {{ $r['effective']['budget'] === 0 ? $t('rules.budget_over') : $t('rules.budget_at', ['pct' => $r['effective']['budget']]) }}</option>
+                            @foreach ($budgetChoices as $p)
+                                <option value="{{ $p }}" @selected($r['own']['budget'] === $p)>{{ $p === 0 ? $t('rules.budget_over') : $t('rules.budget_at', ['pct' => $p]) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
             @endforeach
         </div>

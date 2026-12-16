@@ -35,5 +35,15 @@ return [
             'title' => ':due 到期：:what',
             'body' => ':amount。请在 资金 › 待付款 中支付。',
         ],
+        'budget_reached' => [
+            'label' => '预算即将用完',
+            'title' => ':what：已用预算的 :pct %',
+            'body' => '已支出 :spent，预算 :budget。不会阻止任何操作：见 资金 › 预算。',
+        ],
+        'budget_over' => [
+            'label' => '预算已超出',
+            'title' => ':what：预算已超出',
+            'body' => '已支出 :spent，预算 :budget。不会阻止任何操作：见 资金 › 预算。',
+        ],
     ],
 ];

@@ -9,6 +9,7 @@ use App\Modules\Finance\Console\RemindHeldCashCommand;
 use App\Modules\Finance\Events\ApprovalAnswered;
 use App\Modules\Finance\Events\ApprovalAsked;
 use App\Modules\Finance\Events\BillDue;
+use App\Modules\Finance\Events\BudgetReached;
 use App\Modules\Finance\Events\CashHeldLong;
 use App\Modules\Finance\Listeners\RecordCashHandover;
 use App\Modules\Finance\Listeners\RecordCashOut;
@@ -16,6 +17,7 @@ use App\Modules\Finance\Listeners\RecordOnlinePayment;
 use App\Modules\Finance\Listeners\RecordSalePayment;
 use App\Modules\Finance\Livewire\ApprovalsPanel;
 use App\Modules\Finance\Livewire\BillsPage;
+use App\Modules\Finance\Livewire\BudgetsPage;
 use App\Modules\Finance\Livewire\ExpensesPage;
 use App\Modules\Finance\Livewire\FinanceSettings;
 use App\Modules\Finance\Livewire\TreasuryPage;
@@ -63,6 +65,7 @@ final class FinanceServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'finance.expenses', class: ExpensesPage::class);
         Livewire::addComponent(name: 'finance.approvals', class: ApprovalsPanel::class);
         Livewire::addComponent(name: 'finance.bills', class: BillsPage::class);
+        Livewire::addComponent(name: 'finance.budgets', class: BudgetsPage::class);
 
         Event::listen(SalePaymentTaken::class, RecordSalePayment::class);
         Event::listen(PaymentSucceeded::class, RecordOnlinePayment::class);
@@ -82,6 +85,8 @@ final class FinanceServiceProvider extends ServiceProvider
             new SettingDefinition(FinanceRules::RECEIPT_FROM, SettingType::Integer, FinanceRules::DEFAULT_RECEIPT_FROM, SettingScope::Branch, 0, 1_000_000),
             // Combien de jours avant l'échéance d'une dépense qui revient on prévient.
             new SettingDefinition(FinanceRules::BILL_DAYS, SettingType::Integer, FinanceRules::DEFAULT_BILL_DAYS, SettingScope::Branch, 0, 31),
+            // À quel pourcentage d'un budget on prévient avant le dépassement (0 : seulement au dépassement).
+            new SettingDefinition(FinanceRules::BUDGET_WARN, SettingType::Integer, FinanceRules::DEFAULT_BUDGET_WARN, SettingScope::Branch, 0, 100),
             // Qui accorde une dépense : interrupteur des paliers, les deux seuils, et pour chaque palier
             // « demander avant » (sinon : payer puis faire valider).
             new SettingDefinition(ApprovalRules::ON, SettingType::Boolean, true, SettingScope::Branch),
@@ -105,6 +110,14 @@ final class FinanceServiceProvider extends ServiceProvider
             new EventDefinition(BillDue::KEY, BillDue::class, 'finance', ['what', 'amount', 'due'], ['amount_minor'], defaultRules: [
                 new Rule(BillDue::KEY.'.direction', BillDue::KEY, [Recipient::role('director'), Recipient::role('owner')], [Channel::InApp], Importance::Action, allBranches: true),
                 new Rule(BillDue::KEY.'.manager', BillDue::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Action),
+            ]),
+            new EventDefinition(BudgetReached::KEY, BudgetReached::class, 'finance', ['what', 'pct', 'spent', 'budget'], ['spent_minor', 'pct'], defaultRules: [
+                new Rule(BudgetReached::KEY.'.direction', BudgetReached::KEY, [Recipient::role('director'), Recipient::role('owner')], [Channel::InApp], allBranches: true),
+                new Rule(BudgetReached::KEY.'.manager', BudgetReached::KEY, [Recipient::role('manager')], [Channel::InApp]),
+            ]),
+            new EventDefinition(BudgetReached::KEY_OVER, BudgetReached::class, 'finance', ['what', 'pct', 'spent', 'budget'], ['spent_minor', 'pct'], defaultRules: [
+                new Rule(BudgetReached::KEY_OVER.'.direction', BudgetReached::KEY_OVER, [Recipient::role('director'), Recipient::role('owner')], [Channel::InApp], allBranches: true),
+                new Rule(BudgetReached::KEY_OVER.'.manager', BudgetReached::KEY_OVER, [Recipient::role('manager')], [Channel::InApp]),
             ]),
             new EventDefinition(ApprovalAnswered::GRANTED, ApprovalAnswered::class, 'finance', ['by', 'what', 'amount'], ['before'], defaultRules: [
                 new Rule(ApprovalAnswered::GRANTED.'.subject', ApprovalAnswered::GRANTED, [Recipient::subject()], [Channel::InApp]),

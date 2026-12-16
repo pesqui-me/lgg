@@ -16,6 +16,7 @@ use App\Modules\Finance\Queries\ApprovalRules;
 use App\Modules\Finance\Queries\Expenses;
 use App\Modules\Finance\Support\Amounts;
 use App\Modules\Finance\Support\ApprovalNotices;
+use App\Modules\Finance\Support\BudgetWatch;
 use App\Modules\Finance\Support\ExpenseChecks;
 use App\Modules\Finance\Support\Ledger;
 use App\Modules\Finance\Support\ReceiptPhoto;
@@ -50,6 +51,7 @@ final readonly class RecordExpense
         private ApprovalRules $approvals,
         private StaffApprovals $staff,
         private ApprovalNotices $notices,
+        private BudgetWatch $budgets,
     ) {}
 
     public function handle(ExpenseInput $input): Expense
@@ -138,6 +140,7 @@ final readonly class RecordExpense
         if ($level !== null) {
             $this->notices->asked($expense);
         }
+        $this->budgets->after($expense);
 
         return $expense;
     }

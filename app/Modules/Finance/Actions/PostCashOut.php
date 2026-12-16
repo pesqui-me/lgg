@@ -8,6 +8,7 @@ use App\Modules\Finance\Enums\ExpenseKind;
 use App\Modules\Finance\Models\Category;
 use App\Modules\Finance\Models\Expense;
 use App\Modules\Finance\Models\ExpenseShare;
+use App\Modules\Finance\Support\BudgetWatch;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Sales\Events\CashOutRecorded;
 use Illuminate\Support\Facades\DB;
@@ -21,11 +22,11 @@ final readonly class PostCashOut
 {
     public const string SOURCE = 'cash_out';
 
-    public function __construct(private Branches $branches) {}
+    public function __construct(private Branches $branches, private BudgetWatch $budgets) {}
 
     public function handle(CashOutRecorded $out): ?Expense
     {
-        return DB::transaction(function () use ($out): ?Expense {
+        $expense = DB::transaction(function () use ($out): ?Expense {
             $exists = Expense::query()->withoutGlobalScope('branch')
                 ->where('source_type', self::SOURCE)->where('source_ref', $out->publicId)->exists();
             if ($exists) {
@@ -54,5 +55,10 @@ final readonly class PostCashOut
 
             return $expense;
         });
+        if ($expense !== null) {
+            $this->budgets->after($expense);
+        }
+
+        return $expense;
     }
 }
