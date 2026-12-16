@@ -87,6 +87,10 @@ enum Permission: string
     case InventoryCount = 'inventory.count';
     /** Le catalogue des produits (fiches, prix, photos, archivage) : direction seule. */
     case InventoryManage = 'inventory.manage';
+    /** Voir les comptes de trésorerie de la salle (coffre, Mobile Money, banque) et leur journal : gérant et direction. */
+    case FinanceView = 'finance.view';
+    /** Créer et régler les comptes, choisir où arrivent les paiements, ranger ce qui est « À ranger » : direction seule. */
+    case FinanceConfigure = 'finance.configure';
 
     /**
      * Ce qu'un poste d'accueil partagé permet, quel que soit le rôle de la personne qui l'ouvre
