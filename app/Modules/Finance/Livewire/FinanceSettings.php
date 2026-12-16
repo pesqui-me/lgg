@@ -8,6 +8,7 @@ use App\Modules\Finance\Actions\ArchiveAccount;
 use App\Modules\Finance\Actions\CreateStarterAccounts;
 use App\Modules\Finance\Actions\RestoreAccount;
 use App\Modules\Finance\Actions\SaveAccount;
+use App\Modules\Finance\Actions\SaveFinanceRule;
 use App\Modules\Finance\Actions\SetOpeningBalance;
 use App\Modules\Finance\Actions\SetPaymentRoute;
 use App\Modules\Finance\Data\AccountInput;
@@ -17,6 +18,7 @@ use App\Modules\Finance\Enums\RoutedMethod;
 use App\Modules\Finance\Exceptions\FinanceRefused;
 use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Queries\Balances;
+use App\Modules\Finance\Queries\FinanceRules;
 use App\Modules\Finance\Queries\PaymentRoutes;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
@@ -76,7 +78,7 @@ final class FinanceSettings extends Component
 
     public function editAccount(string $publicId, Balances $balances): void
     {
-        $account = Account::query()->where('public_id', $publicId)->where('unsorted', false)->first();
+        $account = Account::query()->where('public_id', $publicId)->regular()->first();
         abort_if($account === null, 404);
         $this->reset('error', 'errorField', 'notice');
         $this->editing = $account->public_id;
@@ -196,10 +198,35 @@ final class FinanceSettings extends Component
         $this->notice = Translate::text('finance::finance.settings.route_saved', ['method' => $routed->label()]);
     }
 
-    public function render(Branches $branches, Balances $balances, PaymentRoutes $routes): View
+    /**
+     * Une case de « Règles » : to_safe = 'hand' | 'safe', held = un nombre de jours ; '' : reprendre la
+     * valeur du dessus.
+     */
+    public function setRule(string $scope, string $field, string $value, SaveFinanceRule $save): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        abort_if(! array_key_exists($field, FinanceRules::FIELDS) || ($scope !== 'all' && ! ctype_digit($scope)), 404);
+        $typed = match (true) {
+            $value === '' => null,
+            $field === 'to_safe' => $value === 'safe',
+            default => ctype_digit($value) ? (int) $value : -1,
+        };
+        try {
+            $save->handle($scope === 'all' ? null : (int) $scope, $field, $typed, $this->actorId());
+        } catch (FinanceRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'rule';
+
+            return;
+        }
+        $this->reset('error', 'errorField');
+        $this->notice = Translate::text('finance::finance.settings.rules.saved');
+    }
+
+    public function render(Branches $branches, Balances $balances, PaymentRoutes $routes, FinanceRules $rules): View
     {
         $names = $branches->names();
-        $accounts = Account::query()->where('unsorted', false)
+        $accounts = Account::query()->regular()
             ->when(! $this->showArchived, fn ($q) => $q->whereNull('archived_at'))
             ->orderByRaw('branch_id IS NULL')->orderBy('branch_id')->orderBy('id')->get()
             ->filter(fn (Account $a): bool => $a->branch_id === null || isset($names[$a->branch_id]))->values();
@@ -241,14 +268,17 @@ final class FinanceSettings extends Component
             'openings' => $openings,
             'branches' => $names,
             'grid' => $grid,
-            'kinds' => AccountKind::cases(),
+            'kinds' => AccountKind::choosable(),
+            'rules' => ['all' => ['own' => $rules->own(null), 'effective' => $rules->effective(null)]]
+                + array_map(fn (int $id): array => ['own' => $rules->own($id), 'effective' => $rules->effective($id)], array_combine(array_keys($names), array_keys($names))),
+            'heldChoices' => FinanceRules::HELD_CHOICES,
             'providers' => AccountKind::tryFrom($this->kind)?->providers() ?? [],
             'current' => $current,
             'currentBalance' => $current !== null ? Money::of($sums[$current->id] ?? 0, $current->currency) : null,
-            'archivedCount' => Account::query()->where('unsorted', false)->whereNotNull('archived_at')->count(),
+            'archivedCount' => Account::query()->regular()->whereNotNull('archived_at')->count(),
             'locale' => app()->getLocale(),
             'symbol' => trim((string) preg_replace('/[\d\s\x{00a0}\x{202f},.]+/u', ' ', Money::of(0, $current->currency ?? $this->currency())->format(app()->getLocale()))),
-            'empty' => ! Account::query()->where('unsorted', false)->exists(),
+            'empty' => ! Account::query()->regular()->exists(),
         ])->title(Translate::text('finance::finance.settings.title'));
     }
 

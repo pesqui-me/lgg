@@ -12,6 +12,8 @@ enum AccountKind: string
     case Bank = 'bank';
     case Online = 'online';
     case Other = 'other';
+    /** L'argent remis à une personne à la fermeture de caisse, créé par NOGYM. */
+    case Hand = 'hand';
 
     public function label(): string
     {
@@ -26,6 +28,7 @@ enum AccountKind: string
             self::Bank => 'landmark',
             self::Online => 'globe',
             self::Other => 'wallet',
+            self::Hand => 'hand-coins',
         };
     }
 
@@ -37,5 +40,15 @@ enum AccountKind: string
     public function providers(): array
     {
         return array_values(array_filter(AccountProvider::cases(), fn (AccountProvider $p): bool => $p->kind() === $this));
+    }
+
+    /**
+     * Les types qu'on choisit en créant un compte (« en main » est tenu par NOGYM).
+     *
+     * @return list<self>
+     */
+    public static function choosable(): array
+    {
+        return [self::Safe, self::MobileMoney, self::Bank, self::Online, self::Other];
     }
 }

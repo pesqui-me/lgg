@@ -9,11 +9,11 @@ use App\Modules\Finance\Exceptions\FinanceRefused;
 use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Models\LedgerEntry;
 use App\Modules\Finance\Queries\Balances;
+use App\Modules\Finance\Support\Amounts;
 use App\Modules\Finance\Support\Ledger;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
-use Throwable;
 
 /**
  * Pose ou corrige le solde de départ d'un compte (direction) : l'argent qui s'y trouvait le jour où
@@ -22,17 +22,15 @@ use Throwable;
  */
 final readonly class SetOpeningBalance
 {
-    public const int MAX = 100_000_000_000;
-
     public function __construct(private Balances $balances, private Ledger $ledger) {}
 
     public function handle(string $accountPublicId, string $amount, ?int $by = null): ?LedgerEntry
     {
         $account = Account::query()->where('public_id', $accountPublicId)->first();
-        if ($account === null || $account->unsorted) {
+        if ($account === null || $account->isSystem()) {
             throw FinanceRefused::because('account_missing');
         }
-        $wanted = $this->parse($amount, $account->currency);
+        $wanted = Amounts::parse($amount, $account->currency, 'opening', negative: true);
         $current = $this->balances->opening($account->id);
         $difference = $wanted->amountMinor - $current;
         if ($difference === 0) {
@@ -48,24 +46,5 @@ final readonly class SetOpeningBalance
             ]),
             'by' => $by,
         ]);
-    }
-
-    private function parse(string $typed, string $currency): Money
-    {
-        $value = str_replace([' ', "\u{00A0}", "\u{202F}"], '', trim($typed));
-        $value = str_replace("\u{2212}", '-', $value);
-        if ($value === '') {
-            $value = '0';
-        }
-        try {
-            $money = Money::fromDecimal($value, $currency);
-        } catch (Throwable) {
-            throw FinanceRefused::because('amount', 'opening');
-        }
-        if (abs($money->amountMinor) > self::MAX) {
-            throw FinanceRefused::because('amount', 'opening');
-        }
-
-        return $money;
     }
 }

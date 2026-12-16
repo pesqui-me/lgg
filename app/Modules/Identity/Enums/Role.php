@@ -67,6 +67,7 @@ enum Role: string
                 Permission::InventoryReceive,
                 Permission::InventoryCount,
                 Permission::FinanceView,
+                Permission::FinanceMove,
             ],
             self::Cashier, self::Reception => [
                 Permission::OrganizationViewBranch,

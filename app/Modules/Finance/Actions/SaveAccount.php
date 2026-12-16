@@ -36,7 +36,7 @@ final readonly class SaveAccount
         $account = null;
         if ($publicId !== null) {
             $account = Account::query()->where('public_id', $publicId)->first();
-            if ($account === null || $account->unsorted) {
+            if ($account === null || $account->isSystem()) {
                 throw FinanceRefused::because('account_missing');
             }
         }

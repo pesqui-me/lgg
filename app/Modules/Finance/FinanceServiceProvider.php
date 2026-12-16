@@ -4,15 +4,30 @@ declare(strict_types=1);
 
 namespace App\Modules\Finance;
 
+use App\Modules\Finance\Console\RemindHeldCashCommand;
+use App\Modules\Finance\Events\CashHeldLong;
+use App\Modules\Finance\Listeners\RecordCashHandover;
 use App\Modules\Finance\Listeners\RecordOnlinePayment;
 use App\Modules\Finance\Listeners\RecordSalePayment;
 use App\Modules\Finance\Livewire\FinanceSettings;
 use App\Modules\Finance\Livewire\TreasuryPage;
+use App\Modules\Finance\Queries\FinanceRules;
+use App\Modules\Organization\Data\SettingDefinition;
+use App\Modules\Organization\Enums\SettingScope;
+use App\Modules\Organization\Enums\SettingType;
+use App\Modules\Organization\SettingsRegistry;
 use App\Modules\Payments\Events\PaymentSucceeded;
+use App\Modules\Sales\Events\CashHandedOver;
 use App\Modules\Sales\Events\SalePaymentTaken;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Navigation\NavSection;
+use App\Support\Notifications\Channel;
+use App\Support\Notifications\EventDefinition;
+use App\Support\Notifications\Importance;
+use App\Support\Notifications\NotificationCatalog;
+use App\Support\Notifications\Recipient;
+use App\Support\Notifications\Rule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -23,7 +38,7 @@ use Livewire\Livewire;
  */
 final class FinanceServiceProvider extends ServiceProvider
 {
-    public function boot(Navigation $navigation): void
+    public function boot(Navigation $navigation, SettingsRegistry $registry, NotificationCatalog $catalog): void
     {
         $navigation->add(new NavItem('finance', 'finance::finance.nav', 'finance.index', 'vault', ['finance.view'], order: 35, activeRoutes: 'finance.*'));
         $navigation->add(new NavItem('finance-settings', 'finance::finance.settings.nav', 'settings.finance', 'vault', ['finance.configure'], NavSection::Settings, 33, description: 'finance::finance.settings.nav_description'));
@@ -38,5 +53,24 @@ final class FinanceServiceProvider extends ServiceProvider
 
         Event::listen(SalePaymentTaken::class, RecordSalePayment::class);
         Event::listen(PaymentSucceeded::class, RecordOnlinePayment::class);
+        Event::listen(CashHandedOver::class, RecordCashHandover::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([RemindHeldCashCommand::class]);
+        }
+
+        $registry->declare(
+            // Les espèces remises à la fermeture vont directement au coffre de la salle, plutôt qu'« en main ».
+            new SettingDefinition(FinanceRules::CASH_TO_SAFE, SettingType::Boolean, false, SettingScope::Branch),
+            // Après combien de jours l'argent gardé en main prévient la direction (0 : jamais).
+            new SettingDefinition(FinanceRules::HELD_DAYS, SettingType::Integer, FinanceRules::DEFAULT_HELD_DAYS, SettingScope::Branch, 0, 30),
+        );
+
+        $catalog->declare(
+            new EventDefinition(CashHeldLong::KEY, CashHeldLong::class, 'finance', ['holder', 'amount', 'days'], ['amount_minor', 'days'], defaultRules: [
+                new Rule(CashHeldLong::KEY.'.direction', CashHeldLong::KEY, [Recipient::role('director'), Recipient::role('owner')], [Channel::InApp], Importance::Action, allBranches: true),
+                new Rule(CashHeldLong::KEY.'.holder', CashHeldLong::KEY, [Recipient::subject()], [Channel::InApp]),
+            ]),
+        );
     }
 }

@@ -23,14 +23,14 @@ final readonly class AccountBoard
     {
         $accounts = Account::query()->visibleIn($branchId, $direction)
             ->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
-            ->orderBy('unsorted')->orderBy('id')->get();
+            ->orderBy('unsorted')->orderByRaw("kind = 'hand'")->orderBy('id')->get();
         $balances = $this->balances->many($accounts->map(fn (Account $a): int => $a->id)->values()->all());
         $names = $this->branches->names();
 
         $groups = [];
         foreach ($accounts as $account) {
             $balance = Money::of($balances[$account->id] ?? 0, $account->currency);
-            if ($account->unsorted && $balance->isZero() && ! $archived) {
+            if ($account->isSystem() && $balance->isZero() && ! $archived) {
                 continue;
             }
             if ($account->branch_id !== null && ! isset($names[$account->branch_id])) {
