@@ -106,6 +106,21 @@
         <p @class(['font-semibold', 'mt-1.5' => $small, 'mt-3' => ! $small])>{{ $p->validity }}</p>
     @endif
 
+    {{-- Facture normalisée (e-MECeF) : les éléments de sécurité rendus par la DGI, et son QR code. --}}
+    @if ($p->emecef)
+        <section data-emecef @class(['flex items-start justify-between gap-4 rounded-sm border border-[#1d1d1b]', 'mt-3 px-3 py-2' => $small, 'mt-6 px-4 py-3' => ! $small])>
+            <div class="grid min-w-0 gap-0.5 text-[13px]">
+                <p class="text-[12px] font-extrabold uppercase tracking-wider">{{ __('sales::sales.emecef.paper.title', [], $l) }}</p>
+                <p>{{ __('sales::sales.emecef.paper.code', [], $l) }} <span class="font-mono font-bold break-all">{{ $p->emecef['code'] }}</span></p>
+                <p>{{ __('sales::sales.emecef.paper.nim', [], $l) }} <span class="font-mono">{{ $p->emecef['nim'] }}</span> · {{ __('sales::sales.emecef.paper.counters', [], $l) }} <span class="font-mono">{{ $p->emecef['counters'] }}</span></p>
+                <p>{{ __('sales::sales.emecef.paper.at', [], $l) }} <span class="font-mono">{{ $p->emecef['at'] }}</span></p>
+            </div>
+            @if ($p->emecef['qr'] !== '' && ! $small)
+                <div wire:ignore data-ng-qr="{{ $p->emecef['qr'] }}" x-data x-init="window.ngQrInto && ngQrInto($el, $el.dataset.ngQr)" role="img" aria-label="{{ __('sales::sales.emecef.paper.title', [], $l) }}" class="size-[24mm] shrink-0 bg-white [&>svg]:size-full"></div>
+            @endif
+        </section>
+    @endif
+
     @unless ($small)
         <footer class="mt-12 flex items-end justify-between gap-6 border-t border-[#e2dfd8] pt-5">
             <p class="text-[15px] font-semibold">{{ $p->issuer['footer'] }}</p>

@@ -11,14 +11,18 @@ use App\Modules\Sales\Actions\ChangeOutCategories;
 use App\Modules\Sales\Actions\SaveAcceptedMethod;
 use App\Modules\Sales\Actions\SaveCashRule;
 use App\Modules\Sales\Actions\SaveDiscountLimit;
+use App\Modules\Sales\Actions\SaveEmecefAccount;
 use App\Modules\Sales\Actions\SaveQuoteRule;
 use App\Modules\Sales\Actions\SaveReceiptSetting;
 use App\Modules\Sales\Actions\SaveTabRule;
 use App\Modules\Sales\Actions\SwitchCashAlert;
+use App\Modules\Sales\Actions\SwitchEmecef;
 use App\Modules\Sales\Data\OutCategory;
 use App\Modules\Sales\Data\Receipt;
 use App\Modules\Sales\Data\ReceiptLayout;
 use App\Modules\Sales\Enums\CashOutCategory;
+use App\Modules\Sales\Enums\EmecefMode;
+use App\Modules\Sales\Enums\EmecefTaxGroup;
 use App\Modules\Sales\Enums\PaymentMethod;
 use App\Modules\Sales\Enums\ReceiptFormat;
 use App\Modules\Sales\Exceptions\SaleRefused;
@@ -28,6 +32,7 @@ use App\Modules\Sales\Queries\AlertGrid;
 use App\Modules\Sales\Queries\CashRules;
 use App\Modules\Sales\Queries\Denominations;
 use App\Modules\Sales\Queries\DiscountLimits;
+use App\Modules\Sales\Queries\Emecef;
 use App\Modules\Sales\Queries\OutCategories;
 use App\Modules\Sales\Queries\QuoteRules;
 use App\Modules\Sales\Queries\ReceiptSettings;
@@ -77,19 +82,30 @@ final class SalesSettings extends Component
 
     public string $newCategory = '';
 
-    public function mount(ReceiptSettings $receipts): void
+    /** e-MECeF de la salle choisie : l'IFU, le serveur et le groupe de taxe ; le jeton n'est jamais relu. */
+    public string $emecefIfu = '';
+
+    public string $emecefToken = '';
+
+    public string $emecefMode = 'test';
+
+    public string $emecefGroup = 'E';
+
+    public function mount(ReceiptSettings $receipts, Emecef $emecef): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
         $this->readOwn($receipts);
+        $this->readEmecef($emecef);
     }
 
-    public function pick(?int $branchId, Branches $branches, ReceiptSettings $receipts): void
+    public function pick(?int $branchId, Branches $branches, ReceiptSettings $receipts, Emecef $emecef): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
         abort_if($branchId !== null && ! $branches->exists($branchId), 404);
         $this->branchId = $branchId;
         $this->reset('notice', 'error');
         $this->readOwn($receipts);
+        $this->readEmecef($emecef);
     }
 
     /** Un champ de texte : enregistré en quittant la case. */
@@ -271,6 +287,45 @@ final class SalesSettings extends Component
         ]);
     }
 
+    /** e-MECeF : enregistre l'IFU, le jeton, le serveur et le groupe de taxe de la salle (sans l'allumer). */
+    public function saveEmecef(SaveEmecefAccount $save, Emecef $emecef): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        abort_if($this->branchId === null, 404);
+        $mode = EmecefMode::tryFrom($this->emecefMode);
+        $group = EmecefTaxGroup::tryFrom($this->emecefGroup);
+        abort_if($mode === null || $group === null, 404);
+        $this->reset('notice', 'error', 'errorField');
+        try {
+            $save->handle($this->branchId, $this->emecefIfu, $this->emecefToken, $mode, $group, $this->actorId());
+        } catch (SaleRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'emecef';
+
+            return;
+        }
+        $this->readEmecef($emecef);
+        $this->notice = Translate::text('sales::sales.emecef.settings.saved');
+    }
+
+    /** e-MECeF : allumer (après vérification auprès de la DGI) ou couper la normalisation dans la salle. */
+    public function switchEmecef(SwitchEmecef $switch, Emecef $emecef): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        abort_if($this->branchId === null, 404);
+        $on = ! $emecef->enabled($this->branchId);
+        $this->reset('notice', 'error', 'errorField');
+        try {
+            $switch->handle($this->branchId, $on, $this->actorId());
+        } catch (SaleRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'emecef';
+
+            return;
+        }
+        $this->notice = Translate::text('sales::sales.emecef.settings.'.($on ? 'switched_on' : 'switched_off'));
+    }
+
     /** Toute la salle reprend les réglages communs : le reçu, les remises, la journée de caisse et l'ardoise. */
     public function forget(SaveReceiptSetting $save, SaveDiscountLimit $discounts, SaveTabRule $tabs, SaveCashRule $cash, ChangeOutCategories $categories, ReceiptSettings $receipts, SaveQuoteRule $quotes): void
     {
@@ -289,8 +344,9 @@ final class SalesSettings extends Component
         $this->notice = Translate::text('sales::sales.receipt_settings.forgotten');
     }
 
-    public function render(Branches $branches, ReceiptSettings $receipts, Settings $settings, DiscountLimits $limits, TabRules $tabRules, CashRules $cashRules, OutCategories $outCategories, AcceptedMethods $accepted, AlertGrid $alerts, QuoteRules $quoteRules): View
+    public function render(Branches $branches, ReceiptSettings $receipts, Settings $settings, DiscountLimits $limits, TabRules $tabRules, CashRules $cashRules, OutCategories $outCategories, AcceptedMethods $accepted, AlertGrid $alerts, QuoteRules $quoteRules, Emecef $emecef): View
     {
+        $emecefAccount = $this->branchId !== null ? $emecef->account($this->branchId) : null;
         $quoteOwn = $quoteRules->own($this->branchId);
         $quote = $quoteRules->effective($this->branchId);
         $discountOwn = $limits->own($this->branchId);
@@ -343,6 +399,13 @@ final class SalesSettings extends Component
             'alerts' => $alerts->for($this->alertBranchIds($branches)),
             'canAlerts' => Gate::allows(self::TEAM_ABILITY),
             'canAllRules' => Gate::allows('notifications.manage_rules') || Gate::allows(self::TEAM_ABILITY),
+            'emecef' => $emecefAccount === null ? null : [
+                'enabled' => $emecefAccount->enabled,
+                'nim' => (string) $emecefAccount->nim,
+                'checked' => $emecefAccount->checked_at?->setTimezone($branch instanceof BranchCard ? $branch->timezone : 'UTC')->settings(['locale' => $locale])->isoFormat('LL HH:mm') ?? '',
+            ],
+            'emecefModes' => EmecefMode::cases(),
+            'emecefGroups' => EmecefTaxGroup::cases(),
             'limits' => ['name' => SaveReceiptSetting::NAME_MAX, 'taxId' => SaveReceiptSetting::TAX_ID_MAX, 'phone' => SaveReceiptSetting::PHONE_MAX, 'footer' => SaveReceiptSetting::FOOTER_MAX],
         ])->title(Translate::text('sales::sales.receipt_settings.title'));
     }
@@ -491,6 +554,15 @@ final class SalesSettings extends Component
         }
         $this->readOwn($receipts);
         $this->notice = Translate::text('sales::sales.receipt_settings.saved');
+    }
+
+    private function readEmecef(Emecef $emecef): void
+    {
+        $account = $this->branchId !== null ? $emecef->account($this->branchId) : null;
+        $this->emecefIfu = $account->ifu ?? '';
+        $this->emecefToken = '';
+        $this->emecefMode = $account?->mode->value ?? EmecefMode::Test->value;
+        $this->emecefGroup = $account?->tax_group->value ?? EmecefTaxGroup::E->value;
     }
 
     private function readOwn(ReceiptSettings $receipts): void

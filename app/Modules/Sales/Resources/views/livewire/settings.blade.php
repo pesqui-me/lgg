@@ -306,6 +306,82 @@
             <p class="text-[13px] text-ink-muted">{{ $t('methods_note') }}</p>
         </section>
 
+        {{-- Factures normalisées (e-MECeF) : option coupée par défaut, réglée salle par salle (chaque salle a sa machine
+             e-MECeF auprès de la DGI). Enregistrer ne l'allume pas ; l'interrupteur vérifie d'abord le compte. --}}
+        @php $e = fn (string $key, array $replace = []): string => __('sales::sales.emecef.settings.'.$key, $replace); @endphp
+        <section aria-labelledby="emecef-title" class="grid grid-cols-1 content-start gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
+            <div class="grid gap-1">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="emecef-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="qr-code" :size="19" />{{ $e('title') }}</h2>
+                    @if ($atBranch)
+                        <span @class(['inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold', 'bg-success-soft text-success' => $emecef['enabled'] ?? false, 'bg-surface-sunken text-ink-muted' => ! ($emecef['enabled'] ?? false)])>
+                            <span aria-hidden="true" @class(['size-2 rounded-full', 'bg-success' => $emecef['enabled'] ?? false, 'bg-ink-muted' => ! ($emecef['enabled'] ?? false)])></span>{{ ($emecef['enabled'] ?? false) ? $e('on') : $e('off') }}
+                        </span>
+                    @endif
+                </div>
+                <p class="text-[14px] text-ink-muted">{{ $e('intro') }}</p>
+            </div>
+            @if (! $atBranch)
+                <p class="flex items-start gap-2 rounded-sm bg-surface-sunken px-3 py-2.5 text-[13px] font-semibold text-ink-muted"><x-ui.icon name="info" :size="16" class="mt-px shrink-0" />{{ $e('pick_branch') }}</p>
+            @else
+                <form wire:submit="saveEmecef" class="grid gap-4">
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="emecef-ifu" class="{{ $label }}">{{ $e('ifu') }}</label>
+                            <input id="emecef-ifu" type="text" wire:model="emecefIfu" inputmode="numeric" maxlength="20" autocomplete="off" spellcheck="false" placeholder="3201234567890" aria-describedby="emecef-ifu-hint" class="{{ $field }} font-mono tabular-nums placeholder:font-sans">
+                            <p id="emecef-ifu-hint" class="mt-1 text-[13px] text-ink-muted">{{ $e('ifu_hint') }}</p>
+                        </div>
+                        <div>
+                            <label for="emecef-token" class="{{ $label }}">{{ $e('token') }}</label>
+                            <input id="emecef-token" type="password" wire:model="emecefToken" autocomplete="new-password" spellcheck="false" placeholder="{{ $emecef !== null ? $e('token_kept') : '' }}" aria-describedby="emecef-token-hint" class="{{ $field }} font-mono placeholder:font-sans">
+                            <p id="emecef-token-hint" class="mt-1 text-[13px] text-ink-muted">{{ $e('token_hint') }}</p>
+                        </div>
+                    </div>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div class="grid gap-1">
+                            <p class="{{ $label }}"><span id="emecef-mode">{{ $e('mode') }}</span></p>
+                            <div role="radiogroup" aria-labelledby="emecef-mode" class="grid grid-cols-2 rounded-sm border border-line-control bg-surface p-0.5">
+                                @foreach ($emecefModes as $m)
+                                    <button type="button" role="radio" wire:key="em-{{ $m->value }}" wire:click="$set('emecefMode', '{{ $m->value }}')" aria-checked="{{ $emecefMode === $m->value ? 'true' : 'false' }}"
+                                            @class(['ng-press min-h-11 rounded-[5px] px-3 text-[14px] font-bold', 'bg-ink text-ink-inverse' => $emecefMode === $m->value, 'hover:bg-surface-sunken' => $emecefMode !== $m->value])>{{ $e('modes.'.$m->value) }}</button>
+                                @endforeach
+                            </div>
+                            <p class="text-[13px] text-ink-muted">{{ $e('mode_hint') }}</p>
+                        </div>
+                        <div class="grid gap-1">
+                            <p class="{{ $label }}"><span id="emecef-group">{{ $e('group') }}</span></p>
+                            <div role="radiogroup" aria-labelledby="emecef-group" class="grid grid-cols-3 rounded-sm border border-line-control bg-surface p-0.5">
+                                @foreach ($emecefGroups as $g)
+                                    <button type="button" role="radio" wire:key="eg-{{ $g->value }}" wire:click="$set('emecefGroup', '{{ $g->value }}')" aria-checked="{{ $emecefGroup === $g->value ? 'true' : 'false' }}"
+                                            @class(['ng-press min-h-11 rounded-[5px] px-2 text-[14px] font-bold', 'bg-ink text-ink-inverse' => $emecefGroup === $g->value, 'hover:bg-surface-sunken' => $emecefGroup !== $g->value])>{{ $e('groups.'.$g->value) }}</button>
+                                @endforeach
+                            </div>
+                            <p class="text-[13px] text-ink-muted">{{ $e('group_hint') }}</p>
+                        </div>
+                    </div>
+                    <div>
+                        <button type="submit" class="ng-press inline-flex h-11 items-center gap-2 rounded-sm border border-line-control bg-surface px-4 text-[15px] font-bold hover:bg-surface-sunken"><x-ui.icon name="check" :size="17" />{{ $e('save') }}</button>
+                    </div>
+                </form>
+                <div class="flex items-start gap-3.5 border-t border-line pt-4">
+                    <div class="grid min-w-0 flex-1 gap-1">
+                        <p id="emecef-switch" class="text-[15px] font-bold">{{ $e('switch') }}</p>
+                        <p class="text-[13px] text-ink-muted">
+                            @if ($emecef === null){{ $e('switch_first') }}
+                            @elseif ($emecef['enabled']){{ $e('switch_on', ['nim' => $emecef['nim'] !== '' ? $emecef['nim'] : '—', 'at' => $emecef['checked']]) }}
+                            @else{{ $e('switch_off') }}@endif
+                        </p>
+                    </div>
+                    <button type="button" role="switch" aria-checked="{{ ($emecef['enabled'] ?? false) ? 'true' : 'false' }}" aria-labelledby="emecef-switch" wire:click="switchEmecef" @disabled($emecef === null)
+                            class="{{ $switch }} mt-0.5 disabled:cursor-not-allowed disabled:opacity-40"><span class="{{ $knob }}"></span></button>
+                </div>
+                @if ($errorField === 'emecef')
+                    <p role="alert" class="flex items-start gap-1.5 text-[13px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="15" class="mt-px shrink-0" />{{ $error }}</p>
+                @endif
+                <p class="text-[13px] text-ink-muted">{{ $e('note') }}</p>
+            @endif
+        </section>
+
         {{-- Qui est prévenu : une carte qui s'ouvre sur les 13 événements de caisse et les rôles prévenus dans NOGYM. Une case = un clic ;
              « Toutes les salles » règle chaque salle, et une case allumée dans certaines salles seulement est à moitié pleine. --}}
         @php $a = fn (string $key, array $replace = []): string => __('sales::sales.alerts_grid.'.$key, $replace); @endphp

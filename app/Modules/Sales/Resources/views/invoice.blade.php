@@ -22,6 +22,19 @@
             </div>
         </div>
         @php $quote ??= null; @endphp
+        @php $emecef ??= null; @endphp
+        {{-- Facture normalisée : en attente, refusée (avec la raison de la DGI et « Réessayer ») ou sans objet. --}}
+        @if ($emecef && $emecef['state'] !== 'confirmed')
+            <div role="status" @class(['no-print grid w-full max-w-[190mm] gap-2 rounded-sm px-4 py-3 text-[15px]', 'bg-danger-soft text-danger' => $emecef['state'] === 'failed', 'bg-surface-sunken text-ink' => $emecef['state'] !== 'failed'])>
+                <p class="flex items-start gap-2 font-semibold"><x-ui.icon :name="$emecef['state'] === 'failed' ? 'circle-alert' : 'clock'" :size="18" class="mt-0.5 shrink-0" /><span>{{ __('sales::sales.emecef.state.'.$emecef['state']) }}@if ($emecef['error'] !== '') {{ $emecef['error'] }}@endif</span></p>
+                @if ($emecef['retryUrl'])
+                    <form method="POST" action="{{ $emecef['retryUrl'] }}">
+                        @csrf
+                        <button type="submit" class="ng-press inline-flex h-10 items-center gap-2 rounded-sm bg-ink px-4 text-[14px] font-bold text-ink-inverse"><x-ui.icon name="refresh-cw" :size="16" />{{ __('sales::sales.emecef.retry') }}</button>
+                    </form>
+                @endif
+            </div>
+        @endif
         @if ($quote && $quote['sentTo'] !== '')
             <p role="status" class="no-print flex items-center gap-2 rounded-sm bg-success-soft px-4 py-2.5 text-[15px] font-semibold text-success"><x-ui.icon name="check" :size="18" />{{ __('sales::sales.quote.sent_to', ['email' => $quote['sentTo']]) }}</p>
         @endif

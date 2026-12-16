@@ -24,6 +24,12 @@
 {{ $p->paymentNote }}
 @endif
 
+@if ($p->emecef)
+**{{ __('sales::sales.emecef.paper.title', [], $p->locale) }}**<br>
+{{ __('sales::sales.emecef.paper.code', [], $p->locale) }} {{ $p->emecef['code'] }}<br>
+{{ __('sales::sales.emecef.paper.nim', [], $p->locale) }} {{ $p->emecef['nim'] }} · {{ __('sales::sales.emecef.paper.counters', [], $p->locale) }} {{ $p->emecef['counters'] }} · {{ $p->emecef['at'] }}
+
+@endif
 @if ($p->validity)
 **{{ $p->validity }}**
 @endif

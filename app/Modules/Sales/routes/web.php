@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Sales\Http\CashOutPhotoController;
 use App\Modules\Sales\Http\CashReportController;
 use App\Modules\Sales\Http\InvoiceController;
+use App\Modules\Sales\Http\InvoiceNormalizeController;
 use App\Modules\Sales\Http\PublicInvoiceController;
 use App\Modules\Sales\Http\PublicQuoteController;
 use App\Modules\Sales\Http\PublicReceiptController;
@@ -31,6 +32,7 @@ Route::middleware('admin')->prefix('admin')->group(function (): void {
     Route::post('/ventes/{sale}/recu/impression', ReceiptPrintController::class)->name('sales.receipt.printed');
     // Une facture tirée d'une vente, ou l'avoir qui l'annule, en page A4.
     Route::get('/factures/{invoice}', InvoiceController::class)->name('sales.invoice');
+    Route::post('/factures/{invoice}/normaliser', InvoiceNormalizeController::class)->middleware('throttle:10,1')->name('sales.invoice.normalize');
     // Les pro-formas faits à la caisse : la liste, la page A4 (« Transformer en vente »), l'envoi.
     Route::livewire('/pro-forma', QuoteList::class)->name('sales.quotes');
     Route::get('/pro-forma/{quote}', QuoteController::class)->name('sales.quote');
