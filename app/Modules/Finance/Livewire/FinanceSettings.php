@@ -15,6 +15,7 @@ use App\Modules\Finance\Actions\SaveCategory;
 use App\Modules\Finance\Actions\SaveFinanceRule;
 use App\Modules\Finance\Actions\SetBudget;
 use App\Modules\Finance\Actions\SetCategoryApproval;
+use App\Modules\Finance\Actions\SetCategoryLedgerAccount;
 use App\Modules\Finance\Actions\SetOpeningBalance;
 use App\Modules\Finance\Actions\SetPaymentRoute;
 use App\Modules\Finance\Data\AccountInput;
@@ -281,6 +282,22 @@ final class FinanceSettings extends Component
         }
         $this->reset('error', 'errorField');
         $this->notice = Translate::text('finance::finance.settings.rules.saved');
+    }
+
+    /** Le compte SYSCOHADA d'une catégorie, tapé dans sa ligne (vide : le retirer). */
+    public function setLedgerAccount(string $publicId, string $value, SetCategoryLedgerAccount $set): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        try {
+            $category = $set->handle($publicId, $value);
+        } catch (FinanceRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'category';
+
+            return;
+        }
+        $this->reset('error', 'errorField');
+        $this->notice = Translate::text('finance::finance.settings.categories.ledger_saved', ['category' => $category->title()]);
     }
 
     public function setCategoryApproval(string $publicId, string $value, SetCategoryApproval $set): void

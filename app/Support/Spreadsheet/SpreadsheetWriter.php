@@ -10,7 +10,8 @@ use ZipArchive;
 /**
  * Écrit un classeur Excel (.xlsx) d'une feuille : une ligne d'en-tête en gras et figée, puis
  * des lignes de texte. Tout est écrit en texte (format « @ ») : un téléphone ou un code garde
- * ses zéros de tête, et une colonne vide reste au format texte pour ce qu'on y tapera.
+ * ses zéros de tête, et une colonne vide reste au format texte pour ce qu'on y tapera. Seul un
+ * nombre à virgule (float, un montant) s'écrit comme un nombre, pour que le tableur puisse l'additionner.
  */
 final class SpreadsheetWriter
 {
@@ -18,7 +19,7 @@ final class SpreadsheetWriter
      * Crée le fichier dans le dossier temporaire et rend son chemin (à effacer après l'envoi).
      *
      * @param  list<string>  $header
-     * @param  iterable<list<string|int|null>>  $rows
+     * @param  iterable<list<string|int|float|null>>  $rows
      */
     public static function xlsx(array $header, iterable $rows, string $sheet = 'Sheet1'): string
     {
@@ -87,10 +88,11 @@ final class SpreadsheetWriter
             .'<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
             .'<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            .'<cellXfs count="3">'
+            .'<cellXfs count="4">'
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             .'<xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/>'
             .'<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+            .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
             .'</cellXfs>'
             .'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
             .'</styleSheet>');
@@ -101,14 +103,19 @@ final class SpreadsheetWriter
     }
 
     /**
-     * @param  list<string|int|null>  $cells
+     * @param  list<string|int|float|null>  $cells
      */
     private static function row(int $line, array $cells, int $style): string
     {
         $xml = '<row r="'.$line.'">';
         foreach ($cells as $i => $value) {
-            $text = (string) $value;
             $ref = self::column($i).$line;
+            if (is_float($value)) {
+                $xml .= '<c r="'.$ref.'" s="3"><v>'.rtrim(rtrim(sprintf('%.6F', $value), '0'), '.').'</v></c>';
+
+                continue;
+            }
+            $text = (string) $value;
             $xml .= $text === ''
                 ? '<c r="'.$ref.'" s="'.$style.'"/>'
                 : '<c r="'.$ref.'" s="'.$style.'" t="inlineStr"><is><t xml:space="preserve">'.self::escape($text).'</t></is></c>';

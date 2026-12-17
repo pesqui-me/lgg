@@ -21,14 +21,15 @@ final readonly class Budgets
 {
     /**
      * Dépensé ce mois, par salle puis par catégorie (sous-catégories remontées dans leur parent).
+     * $until arrête le compte à ce jour-là (pour comparer « du 1er au 16 »).
      *
      * @param  list<int>  $branchIds
      * @return array<int, array<int, int>>
      */
-    public function spent(array $branchIds, CarbonImmutable $month): array
+    public function spent(array $branchIds, CarbonImmutable $month, ?CarbonImmutable $until = null): array
     {
         $from = $month->startOfMonth()->toDateString();
-        $to = $month->endOfMonth()->toDateString();
+        $to = $until !== null && $until->lessThan($month->endOfMonth()) ? $until->toDateString() : $month->endOfMonth()->toDateString();
         $rows = DB::table('finance_expense_shares as s')
             ->join('finance_expenses as e', 'e.id', '=', 's.expense_id')
             ->leftJoin('finance_expense_cancellations as c', 'c.expense_id', '=', 'e.id')

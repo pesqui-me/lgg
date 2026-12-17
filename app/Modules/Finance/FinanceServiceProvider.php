@@ -52,7 +52,7 @@ final class FinanceServiceProvider extends ServiceProvider
 {
     public function boot(Navigation $navigation, SettingsRegistry $registry, NotificationCatalog $catalog): void
     {
-        $navigation->add(new NavItem('finance', 'finance::finance.nav', 'finance.index', 'vault', ['finance.view'], order: 35, activeRoutes: 'finance.*'));
+        $navigation->add(new NavItem('finance', 'finance::finance.nav', 'finance.overview', 'vault', ['finance.view'], order: 35, activeRoutes: 'finance.*'));
         $navigation->add(new NavItem('finance-settings', 'finance::finance.settings.nav', 'settings.finance', 'vault', ['finance.configure'], NavSection::Settings, 33, description: 'finance::finance.settings.nav_description'));
 
         $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
