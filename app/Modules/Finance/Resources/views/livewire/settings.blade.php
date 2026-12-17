@@ -174,6 +174,7 @@
                     @if ($pendingCount > 0)<span class="rounded-full bg-warning-soft px-2 py-0.5 text-[13px] font-bold text-warning">{{ trans_choice('finance::finance.settings.categories.pending_count', $pendingCount, ['count' => $pendingCount]) }}</span>@endif
                 </h2>
                 <p class="max-w-[70ch] text-[14px] text-ink-muted">{{ $t('categories.hint') }}</p>
+                <p class="max-w-[70ch] text-[13px] text-ink-muted">{{ $t('categories.ledger_hint') }}</p>
             </div>
             <label class="flex cursor-pointer items-center gap-2 text-[14px] font-semibold">
                 <input type="checkbox" wire:model.live="showArchivedCategories" class="size-4 accent-ink">{{ $t('categories.show_archived') }}

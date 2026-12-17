@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $key
  * @property TranslatableText|null $name
  * @property int $position
+ * @property string|null $ledger_account
  * @property CategoryApproval|null $approval
  * @property int|null $proposed_by
  * @property CarbonImmutable|null $reviewed_at
@@ -40,7 +41,7 @@ final class Category extends Model
 
     protected $table = 'finance_categories';
 
-    protected $fillable = ['parent_id', 'flow', 'key', 'name', 'position', 'approval', 'proposed_by', 'reviewed_at', 'archived_at', 'created_by'];
+    protected $fillable = ['parent_id', 'flow', 'key', 'name', 'position', 'ledger_account', 'approval', 'proposed_by', 'reviewed_at', 'archived_at', 'created_by'];
 
     /**
      * @return list<string>
