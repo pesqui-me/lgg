@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Finance\Livewire;
 
 use App\Modules\Finance\Actions\ArchiveAccount;
+use App\Modules\Finance\Actions\CloseMonth;
 use App\Modules\Finance\Actions\CreateStarterAccounts;
 use App\Modules\Finance\Actions\RestoreAccount;
 use App\Modules\Finance\Actions\ReviewCategory;
@@ -12,6 +13,7 @@ use App\Modules\Finance\Actions\SaveAccount;
 use App\Modules\Finance\Actions\SaveApprovalRule;
 use App\Modules\Finance\Actions\SaveCategory;
 use App\Modules\Finance\Actions\SaveFinanceRule;
+use App\Modules\Finance\Actions\SetBudget;
 use App\Modules\Finance\Actions\SetCategoryApproval;
 use App\Modules\Finance\Actions\SetOpeningBalance;
 use App\Modules\Finance\Actions\SetPaymentRoute;
@@ -26,6 +28,7 @@ use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Models\Category;
 use App\Modules\Finance\Queries\ApprovalRules;
 use App\Modules\Finance\Queries\Balances;
+use App\Modules\Finance\Queries\Closings;
 use App\Modules\Finance\Queries\FinanceRules;
 use App\Modules\Finance\Queries\PaymentRoutes;
 use App\Modules\Identity\Contracts\StaffDirectory;
@@ -33,6 +36,7 @@ use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Settings;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -242,6 +246,22 @@ final class FinanceSettings extends Component
         $this->notice = Translate::text('finance::finance.settings.rules.saved');
     }
 
+    /** Clôture (ou rouvre) un mois passé, AAAA-MM. */
+    public function closeMonth(string $month, bool $close, CloseMonth $action): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        try {
+            $action->handle($month, $this->actorId(), $close);
+        } catch (FinanceRefused $e) {
+            $this->error = $e->getMessage();
+            $this->errorField = 'closing';
+
+            return;
+        }
+        $label = SetBudget::month($month)->settings(['locale' => app()->getLocale()])->isoFormat('MMMM YYYY');
+        $this->notice = Translate::text($close ? 'finance::finance.closing.closed_done' : 'finance::finance.closing.reopened_done', ['month' => $label]);
+    }
+
     public function setApproval(string $scope, string $field, string $value, SaveApprovalRule $save): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
@@ -335,7 +355,7 @@ final class FinanceSettings extends Component
         $this->notice = Translate::text('finance::finance.settings.categories.'.$decision.'_done', ['name' => $category->title()]);
     }
 
-    public function render(Branches $branches, Balances $balances, PaymentRoutes $routes, FinanceRules $rules, StaffDirectory $staff, ApprovalRules $approvals): View
+    public function render(Branches $branches, Balances $balances, PaymentRoutes $routes, FinanceRules $rules, StaffDirectory $staff, ApprovalRules $approvals, Closings $closings, Settings $settings): View
     {
         $names = $branches->names();
         $accounts = Account::query()->regular()
@@ -374,7 +394,20 @@ final class FinanceSettings extends Component
             ? $accounts->first(fn (Account $a): bool => $a->public_id === $this->editing)
             : null;
 
+        $closed = $closings->closed();
+        $thisMonth = CarbonImmutable::now((string) $settings->get('organization.timezone'))->startOfMonth();
+        $closable = [];
+        for ($i = 1; $i <= 3; $i++) {
+            $m = $thisMonth->subMonths($i);
+            if (! in_array($m->toDateString(), array_column($closed, 'month'), true)) {
+                $closable[] = $m;
+            }
+        }
+
         return view('finance::livewire.settings', [
+            'closed' => $closed,
+            'closable' => $closable,
+            'closers' => $staff->names(array_values(array_filter(array_column($closed, 'closed_by'), fn ($id): bool => is_int($id)))),
             'accounts' => $accounts,
             'sums' => $sums,
             'openings' => $openings,

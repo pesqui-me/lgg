@@ -14,7 +14,7 @@
         <div class="grid content-start gap-1.5">
             <label for="count-amount" class="text-[13px] font-semibold">{{ $t('count.found') }}</label>
             <div class="flex items-center gap-2">
-                <input id="count-amount" type="text" wire:model.live.debounce.400ms="countAmount" inputmode="numeric" autocomplete="off" placeholder="0" class="{{ $field }} text-right tabular-nums" @error('countAmount') aria-invalid="true" @enderror>
+                <input id="count-amount" type="text" wire:model.live.debounce.400ms="countAmount" inputmode="numeric" autocomplete="off" placeholder="0" class="{{ $field }} min-w-0 text-right tabular-nums" @error('countAmount') aria-invalid="true" @enderror>
                 <span class="shrink-0 text-[14px] font-semibold text-ink-muted">{{ $current['balance']->currency->code === 'XOF' ? 'F' : $current['balance']->currency->code }}</span>
             </div>
             @error('countAmount')<p role="alert" class="text-[13px] font-semibold text-danger">{{ $message }}</p>@enderror

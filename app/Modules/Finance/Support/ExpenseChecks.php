@@ -12,6 +12,7 @@ use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Models\Category;
 use App\Modules\Finance\Models\Recurring;
 use App\Modules\Finance\Queries\Bills;
+use App\Modules\Finance\Queries\Closings;
 use App\Modules\Finance\Queries\FinanceRules;
 use App\Modules\Organization\Contracts\Branches;
 use Carbon\CarbonImmutable;
@@ -23,7 +24,7 @@ use Throwable;
  */
 final readonly class ExpenseChecks
 {
-    public function __construct(private Branches $branches, private Bills $bills) {}
+    public function __construct(private Branches $branches, private Bills $bills, private Closings $closings) {}
 
     public function account(ExpenseInput $input): Account
     {
@@ -74,8 +75,11 @@ final readonly class ExpenseChecks
         if ($day->greaterThan($today)) {
             throw FinanceRefused::because('date_future', 'date');
         }
-        if (! $input->direction && $day->lessThan($today->subDays(FinanceRules::BACKDATE_DAYS))) {
+        if (! $input->direction && ! $input->correcting && $day->lessThan($today->subDays(FinanceRules::BACKDATE_DAYS))) {
             throw FinanceRefused::because('date_too_old', 'date', ['days' => FinanceRules::BACKDATE_DAYS]);
+        }
+        if ($this->closings->isClosed($day)) {
+            throw FinanceRefused::because('month_closed', 'date');
         }
 
         return $day;

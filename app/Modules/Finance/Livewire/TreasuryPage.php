@@ -7,7 +7,9 @@ namespace App\Modules\Finance\Livewire;
 use App\Modules\Finance\Actions\CancelTransfer;
 use App\Modules\Finance\Actions\ConfirmTransfer;
 use App\Modules\Finance\Actions\CountSafe;
+use App\Modules\Finance\Actions\ReadStatement;
 use App\Modules\Finance\Actions\SortEntry;
+use App\Modules\Finance\Actions\ToggleEntryCheck;
 use App\Modules\Finance\Actions\TransferMoney;
 use App\Modules\Finance\Data\TransferInput;
 use App\Modules\Finance\Enums\AccountKind;
@@ -15,6 +17,7 @@ use App\Modules\Finance\Exceptions\FinanceRefused;
 use App\Modules\Finance\Models\Account;
 use App\Modules\Finance\Models\LedgerEntry;
 use App\Modules\Finance\Models\SafeCount;
+use App\Modules\Finance\Models\Statement;
 use App\Modules\Finance\Models\Transfer;
 use App\Modules\Finance\Queries\AccountBoard;
 use App\Modules\Finance\Queries\AccountJournal;
@@ -72,6 +75,10 @@ final class TreasuryPage extends Component
 
     public string $countNote = '';
 
+    public string $statementAmount = '';
+
+    public string $statementNote = '';
+
     public string $error = '';
 
     public function mount(): void
@@ -101,9 +108,55 @@ final class TreasuryPage extends Component
         $this->panel = 'count';
     }
 
+    public function openStatement(): void
+    {
+        abort_unless(Gate::allows('finance.move'), 403);
+        $this->closePanel();
+        $this->panel = 'statement';
+    }
+
+    /** Note le relevé ; $settle : '' (laisser l'écart), 'fee' (le noter en frais), 'adjust' (l'inscrire). */
+    public function saveStatement(string $settle, ReadStatement $read): void
+    {
+        abort_unless(Gate::allows('finance.move'), 403);
+        abort_if($settle === 'adjust' && ! Gate::allows('finance.configure'), 403);
+        $this->resetErrorBag();
+        try {
+            $done = $read->handle($this->account, $this->statementAmount, $settle, $this->statementNote, $this->actorId(), Gate::allows('finance.configure'));
+        } catch (FinanceRefused $e) {
+            $this->addError('statementAmount', $e->getMessage());
+
+            return;
+        }
+        $gap = $done->balance_minor - $done->expected_minor;
+        $this->notice = match (true) {
+            $gap === 0 => Translate::text('finance::finance.statement.done_ok'),
+            $settle === 'fee' => Translate::text('finance::finance.statement.done_fee', ['amount' => Money::of(-$gap, $done->currency)->format(app()->getLocale())]),
+            $settle === 'adjust' => Translate::text('finance::finance.statement.done_adjust'),
+            default => Translate::text('finance::finance.statement.done_gap'),
+        };
+        $this->closePanel();
+    }
+
+    public function toggleCheck(int $entryId, ToggleEntryCheck $toggle, AccountBoard $board, BranchContext $context): void
+    {
+        abort_unless(Gate::allows('finance.move'), 403);
+        $visible = [];
+        foreach ($board->groups($context->id(), Gate::allows('finance.configure')) as $group) {
+            foreach ($group['accounts'] as $row) {
+                $visible[] = $row['account']->id;
+            }
+        }
+        try {
+            $toggle->handle($entryId, $visible, $this->actorId());
+        } catch (FinanceRefused $e) {
+            $this->error = $e->getMessage();
+        }
+    }
+
     public function closePanel(): void
     {
-        $this->reset('panel', 'moveTo', 'moveAmount', 'moveFee', 'moveTransit', 'moveNote', 'countAmount', 'countNote', 'error');
+        $this->reset('panel', 'moveTo', 'moveAmount', 'moveFee', 'moveTransit', 'moveNote', 'countAmount', 'countNote', 'statementAmount', 'statementNote', 'error');
         $this->resetErrorBag();
     }
 
@@ -268,6 +321,18 @@ final class TreasuryPage extends Component
         $mayMove = $canMove && $acc !== null && ! $acc->unsorted && ! $acc->isArchived()
             && ($acc->kind !== AccountKind::Hand || $direction || $acc->holder_id === $me);
         $mayCount = $canMove && $acc !== null && $acc->kind === AccountKind::Safe && ! $acc->isArchived();
+        $mayRead = $canMove && $acc !== null && ! $acc->unsorted && ! $acc->isArchived() && ! in_array($acc->kind, [AccountKind::Safe, AccountKind::Hand], true);
+        $mayTick = $canMove && $acc !== null && ! $acc->unsorted && $acc->kind !== AccountKind::Hand;
+        $lastStatement = $acc !== null && ! in_array($acc->kind, [AccountKind::Safe, AccountKind::Hand], true)
+            ? Statement::query()->where('account_id', $acc->id)->latest('id')->first() : null;
+        $statementGap = null;
+        if ($this->panel === 'statement' && $mayRead && $current !== null && trim($this->statementAmount) !== '') {
+            try {
+                $statementGap = Amounts::parse($this->statementAmount, $acc->currency, 'statement', negative: true)->minus($current['balance']);
+            } catch (FinanceRefused) {
+                $statementGap = null;
+            }
+        }
 
         $destinations = new Collection;
         $moveWarning = null;
@@ -306,6 +371,7 @@ final class TreasuryPage extends Component
         $people = $staff->names(array_values(array_unique(array_filter([
             ...$transit->pluck('created_by')->all(),
             $lastCount?->created_by,
+            $lastStatement?->created_by,
         ], fn ($id): bool => is_int($id)))));
 
         // Chaque ligne s'affiche à l'heure de la salle d'où elle vient.
@@ -315,10 +381,16 @@ final class TreasuryPage extends Component
             $zones[$id] = $branches->timezone($id) ?? $tz;
         }
 
+        $journalData = $current !== null ? $journal->of($current['account']) : null;
+        $checked = $journalData !== null && $mayTick
+            ? $journal->checked(array_map(fn (array $r): int => $r['entry']->id, $journalData['rows']))
+            : [];
+
         return view('finance::livewire.treasury', [
             'groups' => $groups,
             'current' => $current,
-            'journal' => $current !== null ? $journal->of($current['account']) : null,
+            'journal' => $journalData,
+            'checked' => $checked,
             'total' => $total,
             'locale' => app()->getLocale(),
             'direction' => $direction,
@@ -331,6 +403,10 @@ final class TreasuryPage extends Component
             'branchNames' => $branches->names(),
             'mayMove' => $mayMove,
             'mayCount' => $mayCount,
+            'mayRead' => $mayRead,
+            'mayTick' => $mayTick,
+            'lastStatement' => $lastStatement,
+            'statementGap' => $statementGap,
             'destinations' => $destinations,
             'moveWarning' => $moveWarning,
             'batches' => $batches,

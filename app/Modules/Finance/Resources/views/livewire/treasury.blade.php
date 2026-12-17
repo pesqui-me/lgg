@@ -118,7 +118,7 @@
                         </p>
                     @endif
 
-                    @if (($mayMove || $mayCount) && $panel === '')
+                    @if (($mayMove || $mayCount || $mayRead) && $panel === '')
                         <div class="flex flex-wrap gap-2">
                             @if ($mayMove)
                                 <x-ui.button wire:click="openMove" :variant="$acc->kind === \App\Modules\Finance\Enums\AccountKind::Hand ? 'primary' : 'secondary'"><x-ui.icon name="arrow-right-left" :size="18" />{{ $acc->kind === \App\Modules\Finance\Enums\AccountKind::Hand ? $t('move.deposit_open') : $t('move.open') }}</x-ui.button>
@@ -126,12 +126,17 @@
                             @if ($mayCount)
                                 <x-ui.button variant="secondary" wire:click="openCount"><x-ui.icon name="calculator" :size="18" />{{ $t('count.open') }}</x-ui.button>
                             @endif
+                            @if ($mayRead)
+                                <x-ui.button variant="secondary" wire:click="openStatement"><x-ui.icon name="clipboard-check" :size="18" />{{ $t('statement.open') }}</x-ui.button>
+                            @endif
                         </div>
                     @endif
                     @if ($panel === 'move' && $mayMove)
                         @include('finance::partials.move-panel')
                     @elseif ($panel === 'count' && $mayCount)
                         @include('finance::partials.count-panel')
+                    @elseif ($panel === 'statement' && $mayRead)
+                        @include('finance::partials.statement-panel')
                     @endif
 
                     @if ($acc->kind === \App\Modules\Finance\Enums\AccountKind::Hand && $batches !== [])
@@ -173,7 +178,22 @@
                         </p>
                     @endif
 
-                    <h3 class="text-[15px] font-extrabold">{{ $t('journal.title') }} <span class="font-semibold text-ink-muted">· {{ trans_choice('finance::finance.journal.count', $journal['count'], ['count' => $journal['count']]) }}</span></h3>
+                    @if ($mayRead || $lastStatement !== null)
+                        <p class="flex items-center gap-2 text-[14px] text-ink-muted">
+                            <x-ui.icon name="clipboard-check" :size="16" class="shrink-0" />
+                            @if ($lastStatement === null)
+                                {{ $t('statement.never') }}
+                            @else
+                                @php $ls = $lastStatement->created_at->setTimezone($zones[$acc->branch_id] ?? $tz); $sg = $lastStatement->balance_minor - $lastStatement->expected_minor; @endphp
+                                {{ $t($sg === 0 ? 'statement.last_ok' : 'statement.last_gap', ['when' => $ls->isoFormat('D MMM, HH:mm'), 'by' => $people[$lastStatement->created_by] ?? '', 'gap' => ($sg > 0 ? '+' : "\u{2212}").\App\Support\Money\Money::of(abs($sg), $lastStatement->currency)->format($locale)]) }}
+                            @endif
+                        </p>
+                    @endif
+
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <h3 class="text-[15px] font-extrabold">{{ $t('journal.title') }} <span class="font-semibold text-ink-muted">· {{ trans_choice('finance::finance.journal.count', $journal['count'], ['count' => $journal['count']]) }}</span></h3>
+                        @if ($mayTick)<p class="text-[13px] text-ink-muted">{{ $t('statement.tick_hint') }}</p>@endif
+                    </div>
                     @if ($journal['rows'] === [])
                         <p class="rounded-sm bg-surface-sunken px-4 py-6 text-center text-ink-muted">{{ $t('journal.empty') }}</p>
                     @else
@@ -182,6 +202,13 @@
                                 @php $e = $row['entry']; $when = $e->occurred_at->setTimezone($zones[$e->branch_id] ?? $tz); @endphp
                                 <li wire:key="e-{{ $e->id }}" class="grid gap-2 py-3">
                                     <div class="flex items-start gap-3">
+                                        @if ($mayTick)
+                                            @php $ticked = in_array($e->id, $checked, true); @endphp
+                                            <button type="button" wire:click="toggleCheck({{ $e->id }})" role="checkbox" aria-checked="{{ $ticked ? 'true' : 'false' }}" aria-label="{{ $t('statement.tick') }}"
+                                                    @class(['ng-press -m-1 flex size-8 shrink-0 items-center justify-center rounded-sm', 'text-success' => $ticked, 'text-ink-muted' => ! $ticked])>
+                                                <span @class(['flex size-5 items-center justify-center rounded-[4px] border-2', 'border-success bg-success text-ink-inverse' => $ticked, 'border-line-control bg-surface' => ! $ticked])>@if ($ticked)<x-ui.icon name="check" :size="14" :stroke="3" />@endif</span>
+                                            </button>
+                                        @endif
                                         <div class="w-16 shrink-0 text-[13px] leading-tight text-ink-muted">
                                             <span class="block font-bold text-ink">{{ $when->isoFormat('D MMM') }}</span>{{ $when->isoFormat('HH:mm') }}
                                         </div>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Finance\Data;
 
+use App\Modules\Finance\Enums\ApprovalLevel;
 use App\Modules\Finance\Enums\ExpenseKind;
 
 /** Ce qu'on saisit dans Trésorerie › Dépenses. */
@@ -39,5 +40,11 @@ final readonly class ExpenseInput
         /** L'échéance d'une dépense qui revient que l'on paie : la dépense qui revient, et le mois (AAAA-MM). */
         public ?string $recurringId = null,
         public string $recurringMonth = '',
+        /** Une correction : la date d'origine reste permise, même au-delà de 31 jours. */
+        public bool $correcting = false,
+        /** Une correction : le montant de la dépense corrigée. Pas plus cher : le circuit d'accord ne repart pas. */
+        public ?int $correctsMinor = null,
+        /** Une correction : le niveau qui devait encore valider la dépense corrigée, qu'elle transmet. */
+        public ?ApprovalLevel $correctsLevel = null,
     ) {}
 }

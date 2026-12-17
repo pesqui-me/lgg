@@ -104,6 +104,26 @@ final class Expense extends Model
     }
 
     /**
+     * La correction qui l'a remplacée, s'il y en a une.
+     *
+     * @return HasOne<ExpenseCorrection, $this>
+     */
+    public function correction(): HasOne
+    {
+        return $this->hasOne(ExpenseCorrection::class, 'expense_id');
+    }
+
+    /**
+     * La correction dont elle est la bonne version, s'il y en a une.
+     *
+     * @return HasOne<ExpenseCorrection, $this>
+     */
+    public function corrects(): HasOne
+    {
+        return $this->hasOne(ExpenseCorrection::class, 'replacement_id');
+    }
+
+    /**
      * @return HasOne<Approval, $this>
      */
     public function approval(): HasOne

@@ -172,6 +172,10 @@ final readonly class RecordExpense
         if ($request !== null || $input->kind !== ExpenseKind::Expense) {
             return null;
         }
+        if ($input->correctsMinor !== null && $amount->amountMinor <= $input->correctsMinor) {
+            // Une correction qui ne coûte pas plus : l'accord déjà donné (ou encore attendu) suit.
+            return $input->correctsLevel;
+        }
         $decision = $this->approvals->decide($input->branchId, $category, $amount);
         $by = $input->by;
         $manager = $by !== null && $this->staff->allows($by, $input->branchId, ApprovalLevel::Manager->ability());

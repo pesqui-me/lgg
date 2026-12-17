@@ -400,6 +400,39 @@
         <p class="text-[13px] text-ink-muted">{{ $t('rules.footer') }}</p>
     </section>
 
+    <section aria-labelledby="closing-title" class="grid min-w-0 gap-4 rounded-md border border-line bg-surface p-4 sm:p-5">
+        <div class="grid gap-1">
+            <h2 id="closing-title" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="lock" :size="19" />{{ __('finance::finance.closing.title') }}</h2>
+            <p class="max-w-[70ch] text-[14px] text-ink-muted">{{ __('finance::finance.closing.hint') }}</p>
+        </div>
+        @if ($errorField === 'closing' && $error !== '')
+            <p role="alert" class="flex items-center gap-2 text-[14px] font-semibold text-danger"><x-ui.icon name="circle-alert" :size="16" />{{ $error }}</p>
+        @endif
+        @if ($closed !== [])
+            <ul class="grid divide-y divide-line border-y border-line">
+                @foreach ($closed as $c)
+                    @php $m = \Carbon\CarbonImmutable::parse($c['month']); @endphp
+                    <li wire:key="closed-{{ $c['month'] }}" class="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                        <div>
+                            <p class="font-bold first-letter:uppercase">{{ $m->locale($locale)->isoFormat('MMMM YYYY') }}</p>
+                            <p class="text-[13px] text-ink-muted">{{ __('finance::finance.closing.closed_by', ['name' => $closers[$c['closed_by']] ?? '', 'when' => \Carbon\CarbonImmutable::parse($c['closed_at'])->locale($locale)->isoFormat('D MMM')]) }}</p>
+                        </div>
+                        <button type="button" wire:click="closeMonth('{{ $m->format('Y-m') }}', false)" wire:confirm="{{ __('finance::finance.closing.reopen_confirm') }}" class="h-10 rounded-sm px-3 text-[14px] font-bold text-ink-muted hover:bg-surface-sunken hover:text-ink">{{ __('finance::finance.closing.reopen') }}</button>
+                    </li>
+                @endforeach
+            </ul>
+        @else
+            <p class="text-[14px] text-ink-muted">{{ __('finance::finance.closing.none') }}</p>
+        @endif
+        @if ($closable !== [])
+            <div class="flex flex-wrap gap-2">
+                @foreach ($closable as $m)
+                    <x-ui.button variant="secondary" wire:click="closeMonth('{{ $m->format('Y-m') }}', true)" wire:confirm="{{ __('finance::finance.closing.close_confirm', ['month' => $m->locale($locale)->isoFormat('MMMM YYYY')]) }}" class="h-11"><x-ui.icon name="lock" :size="16" />{{ __('finance::finance.closing.close', ['month' => $m->locale($locale)->isoFormat('MMMM')]) }}</x-ui.button>
+                @endforeach
+            </div>
+        @endif
+    </section>
+
     @if ($editing !== '')
         @include('finance::partials.account-drawer')
     @endif
