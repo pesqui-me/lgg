@@ -383,6 +383,7 @@ return [
             'entered' => 'Entrada en :branch',
             'scan' => 'Tarjeta escaneada',
             'desk' => 'Botón «Entrada» de la ficha',
+            'kiosk' => 'Terminal de la entrada',
             'undone' => 'Entrada de las :time anulada',
             'undone_session' => 'Sesión de las :time devuelta',
         ],
@@ -413,6 +414,7 @@ return [
         'source' => [
             'scan' => 'tarjeta escaneada',
             'desk' => 'botón Entrada',
+            'kiosk' => 'terminal',
         ],
         'undo_now' => 'Anular',
         'give_back' => 'Devolver la sesión',

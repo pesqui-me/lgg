@@ -383,6 +383,7 @@ return [
             'entered' => 'Entry at :branch',
             'scan' => 'Card scanned',
             'desk' => '“Entry” button on the client page',
+            'kiosk' => 'Entrance kiosk',
             'undone' => 'Entry at :time cancelled',
             'undone_session' => 'Session at :time given back',
         ],
@@ -413,6 +414,7 @@ return [
         'source' => [
             'scan' => 'card scanned',
             'desk' => 'Entry button',
+            'kiosk' => 'kiosk',
         ],
         'undo_now' => 'Cancel',
         'give_back' => 'Give the session back',

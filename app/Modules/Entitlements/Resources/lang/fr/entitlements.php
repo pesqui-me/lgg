@@ -383,6 +383,7 @@ return [
             'entered' => 'Entrée à :branch',
             'scan' => 'Carte scannée',
             'desk' => 'Bouton « Entrée » de la fiche',
+            'kiosk' => 'Borne de l\'entrée',
             'undone' => 'Entrée de :time annulée',
             'undone_session' => 'Séance de :time rendue',
         ],
@@ -413,6 +414,7 @@ return [
         'source' => [
             'scan' => 'carte scannée',
             'desk' => 'bouton Entrée',
+            'kiosk' => 'borne',
         ],
         'undo_now' => 'Annuler',
         'give_back' => 'Rendre la séance',

@@ -30,6 +30,12 @@ interface Clients
     public function cardPass(string $scanned): CardPass;
 
     /**
+     * La photo du client en JPEG, pour un écran sans session (borne de l'entrée) ; null sans photo.
+     * Ne l'envoyer qu'au client lui-même, devant l'écran.
+     */
+    public function photoJpeg(int $personId): ?string;
+
+    /**
      * Le client d'un lien de carte sur téléphone (/carte/{jeton}) ; une fiche fusionnée renvoie la
      * fiche gardée, une fiche archivée ou un jeton remplacé ne renvoie rien.
      */

@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $created_by
  * @property CarbonImmutable $happened_at
  * @property int|null $lent_from_id
+ * @property int|null $point_id
  * @property CarbonImmutable|null $cancelled_at
  * @property int|null $cancelled_by
  * @property-read Passage|null $entrance
@@ -52,7 +53,7 @@ final class Passage extends Model
 
     protected $table = 'access_passages';
 
-    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at', 'verdict', 'motive', 'note', 'approved_by', 'off_hours', 'lent_from_id'];
+    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at', 'verdict', 'motive', 'note', 'approved_by', 'off_hours', 'lent_from_id', 'point_id'];
 
     /**
      * @return list<string>
@@ -80,6 +81,16 @@ final class Passage extends Model
     public function lentFrom(): BelongsTo
     {
         return $this->belongsTo(self::class, 'lent_from_id')->withoutGlobalScope('branch');
+    }
+
+    /**
+     * Le point d'accès du passage (borne, tourniquet) ; aucun : le poste d'accueil.
+     *
+     * @return BelongsTo<AccessPoint, $this>
+     */
+    public function point(): BelongsTo
+    {
+        return $this->belongsTo(AccessPoint::class, 'point_id')->withoutGlobalScope('branch');
     }
 
     /**

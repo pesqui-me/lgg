@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Queries;
 
+use App\Modules\Clients\Actions\ChangeClientPhoto;
 use App\Modules\Clients\Actions\IssueCardToken;
 use App\Modules\Clients\Actions\RegisterClient;
 use App\Modules\Clients\Contracts\Clients;
@@ -25,6 +26,7 @@ use App\Modules\Organization\Contracts\Settings;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 final class ClientDirectory implements Clients
 {
@@ -115,6 +117,14 @@ final class ClientDirectory implements Clients
         }
 
         return app(LiveCardCodes::class)->pass($m[1], $m[2] ?? null);
+    }
+
+    public function photoJpeg(int $personId): ?string
+    {
+        $path = Person::query()->whereKey($personId)->value('photo_path');
+        $disk = Storage::disk(ChangeClientPhoto::DISK);
+
+        return is_string($path) && $disk->exists($path) ? $disk->get($path) : null;
     }
 
     public function byCardToken(string $token): ?ClientCard

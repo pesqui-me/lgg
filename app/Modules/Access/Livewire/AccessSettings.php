@@ -4,9 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Access\Livewire;
 
+use App\Modules\Access\Actions\RenewPairing;
+use App\Modules\Access\Actions\SaveAccessPoint;
 use App\Modules\Access\Actions\SetOpeningHours;
+use App\Modules\Access\Actions\SwitchAccessPoint;
 use App\Modules\Access\Actions\UpdateAccessRules;
+use App\Modules\Access\Enums\PointDirection;
+use App\Modules\Access\Enums\PointKind;
 use App\Modules\Access\Exceptions\AccessRefused;
+use App\Modules\Access\Models\AccessPoint;
+use App\Modules\Access\Queries\AccessPoints;
 use App\Modules\Access\Queries\AccessRules;
 use App\Modules\Access\Queries\OpeningHours;
 use App\Modules\Catalog\Contracts\Offers;
@@ -25,7 +32,8 @@ use Livewire\Component;
  * Réglages › Accès (direction) : pour chaque salle, ses horaires d'ouverture, si le 2e passage de
  * la carte note la sortie, après combien de temps un client sans sortie notée quitte « En salle »
  * et « laisser entrer quand même » ; pour chaque formule, ses heures d'accès et ses visites dans
- * une autre salle. Les interrupteurs s'enregistrent aussitôt, horaires et formules au bouton.
+ * une autre salle ; les points d'accès (bornes, tourniquets). Les interrupteurs s'enregistrent
+ * aussitôt, horaires et formules au bouton.
  */
 #[Layout('layouts::admin')]
 final class AccessSettings extends Component
@@ -50,6 +58,13 @@ final class AccessSettings extends Component
     public int $visits = 0;
 
     public int $guests = 0;
+
+    /** Nouveau point d'accès : nom, sorte (kiosk, turnstile) et sens (in, out, both). */
+    public string $pointName = '';
+
+    public string $pointKind = 'kiosk';
+
+    public string $pointDirection = 'both';
 
     public function mount(Branches $branches, BranchContext $context): void
     {
@@ -190,6 +205,34 @@ final class AccessSettings extends Component
         $this->save($branch, fn () => $update->handle($branch->id, by: self::actor(), lentMinutes: $minutes));
     }
 
+    public function addPoint(SaveAccessPoint $save, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $kind = PointKind::tryFrom($this->pointKind) ?? PointKind::Kiosk;
+        $direction = PointDirection::tryFrom($this->pointDirection) ?? PointDirection::Both;
+        $this->save($branch, function () use ($save, $branch, $kind, $direction): void {
+            $save->handle($branch->id, $this->pointName, $kind, $direction, self::actor());
+            $this->reset('pointName', 'pointKind', 'pointDirection');
+        });
+    }
+
+    public function renewPoint(string $publicId, RenewPairing $renew, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $point = $this->point($publicId, $branch->id);
+        $this->save($branch, fn () => $renew->handle($point));
+    }
+
+    public function switchPoint(string $publicId, SwitchAccessPoint $switch, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $point = $this->point($publicId, $branch->id);
+        $this->save($branch, fn () => $switch->handle($point, ! $point->isActive()));
+    }
+
     public function render(AccessRules $rules, Branches $branches, BranchContext $context, Offers $offers): View
     {
         $list = $this->branches($branches, $context);
@@ -208,8 +251,18 @@ final class AccessSettings extends Component
             'lent' => $branch instanceof BranchCard ? $rules->lentMinutes($branch->id) : AccessRules::DEFAULT_LENT,
             'lentChoices' => AccessRules::LENT_CHOICES,
             'offers' => $offers->accessList(),
+            'points' => $branch instanceof BranchCard ? app(AccessPoints::class)->forBranch($branch->id) : [],
+            'timezone' => $branch instanceof BranchCard ? $branch->timezone : (string) config('app.timezone'),
             'multi' => count($branches->directory()) > 1,
         ])->title(Translate::text('access::access.settings.title'));
+    }
+
+    private function point(string $publicId, int $branchId): AccessPoint
+    {
+        $point = app(AccessPoints::class)->find($publicId, $branchId);
+        abort_if($point === null, 404);
+
+        return $point;
     }
 
     private function loadWeek(OpeningHours $hours): void

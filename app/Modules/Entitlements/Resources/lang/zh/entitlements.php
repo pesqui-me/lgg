@@ -383,6 +383,7 @@ return [
             'entered' => '在:branch入场',
             'scan' => '扫卡',
             'desk' => '客户资料中的“入场”按钮',
+            'kiosk' => '入口自助终端',
             'undone' => ':time 的入场已撤销',
             'undone_session' => '已退回 :time 的扣次',
         ],
@@ -413,6 +414,7 @@ return [
         'source' => [
             'scan' => '扫卡',
             'desk' => '“入场”按钮',
+            'kiosk' => '自助终端',
         ],
         'undo_now' => '撤销',
         'give_back' => '退回这次',
