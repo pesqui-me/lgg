@@ -149,6 +149,69 @@
         @endforeach
     </div>
 @endif
+@if (($letIn ?? null) !== null)
+    {{-- « Laisser entrer quand même » : le motif, et le code du gérant quand la salle le demande. --}}
+    @php
+        $l = fn (string $key, array $replace = []): string => __('shell::shell.scan.let_in.'.$key, $replace);
+        $rule = $letIn['rule'];
+    @endphp
+    <form wire:submit="confirmLetIn" class="mx-4 mb-4 grid gap-3 rounded-sm border-2 border-ink p-3.5 sm:mx-6 sm:mb-6 sm:p-4">
+        <p class="text-[17px] font-extrabold">{{ $l('title', ['name' => $letIn['first']]) }}</p>
+        <div class="grid gap-1.5">
+            <p class="text-[14px] font-bold" id="let-why">{{ $l('why') }}</p>
+            <div class="flex flex-wrap gap-1.5" role="group" aria-labelledby="let-why">
+                @foreach (['renews', 'pays_on_exit', 'guest', 'other'] as $m)
+                    <button type="button" wire:click="pickMotive('{{ $m }}')" aria-pressed="{{ $motive === $m ? 'true' : 'false' }}"
+                            @class(['ng-press inline-flex min-h-10 items-center rounded-sm border px-3 text-sm font-bold', 'border-ink bg-ink text-ink-inverse' => $motive === $m, 'border-line-control bg-surface hover:border-ink' => $motive !== $m])>{{ $l('motives.'.$m) }}</button>
+                @endforeach
+            </div>
+            @if ($motive === 'other')
+                <label class="sr-only" for="f-let-note">{{ $l('note') }}</label>
+                <input id="f-let-note" type="text" maxlength="200" wire:model="letNote" placeholder="{{ $l('note') }}"
+                       class="h-11 w-full rounded-sm border border-line-control bg-surface px-3 text-[15px] focus:border-ink focus:outline-none">
+            @endif
+        </div>
+        @if ($rule->needsCode)
+            <div class="grid gap-2 rounded-sm bg-surface-sunken p-3">
+                <p class="flex items-center gap-2 text-[14px] font-extrabold"><x-ui.icon name="key-round" :size="16" />{{ $rule->blocked ? $l('code_blocked') : $l('code_again', ['count' => $rule->usedThisMonth]) }}</p>
+                @if ($letIn['approvers'] === [])
+                    <p class="text-[13px] text-ink-muted">{{ $l('no_manager') }}</p>
+                @else
+                    <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+                        <label class="sr-only" for="f-let-approver">{{ $l('manager') }}</label>
+                        <select id="f-let-approver" wire:model="approverId" class="h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[15px] focus:border-ink focus:outline-none">
+                            <option value="">{{ $l('manager') }}</option>
+                            @foreach ($letIn['approvers'] as $id => $name)
+                                <option value="{{ $id }}">{{ $name }}</option>
+                            @endforeach
+                        </select>
+                        <label class="sr-only" for="f-let-pin">{{ $l('pin') }}</label>
+                        <input id="f-let-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" wire:model="approverPin" placeholder="{{ $l('pin') }}"
+                               class="h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-center text-[17px] tracking-[0.3em] placeholder:text-[14px] placeholder:tracking-normal focus:border-ink focus:outline-none">
+                    </div>
+                @endif
+            </div>
+        @endif
+        <p class="text-[13px] text-ink-muted">
+            @if ($rule->usedThisMonth === 0)
+                {{ $l('first_time', ['month' => $letIn['month']]) }}
+            @else
+                {{ trans_choice('shell::shell.scan.let_in.already', $rule->usedThisMonth, ['count' => $rule->usedThisMonth, 'date' => $letIn['last']]) }}
+            @endif
+            {{ $rule->free === 0 ? $l('rule_always_code') : trans_choice('shell::shell.scan.let_in.rule', $rule->free, ['count' => $rule->free]) }}
+        </p>
+        @if ($letError !== '')
+            <p role="alert" class="text-[13px] font-bold text-danger">{{ $letError }}</p>
+        @endif
+        <div class="flex flex-wrap gap-2">
+            <x-ui.button type="submit" variant="dark" wire:loading.attr="disabled" wire:target="confirmLetIn" :disabled="$motive === '' || ($rule->needsCode && $letIn['approvers'] === [])">
+                <x-ui.icon name="user-check" :size="18" />{{ $l('confirm') }}
+            </x-ui.button>
+            <x-ui.button type="button" variant="secondary" wire:click="closeLetIn">{{ $l('cancel') }}</x-ui.button>
+        </div>
+        <p class="text-[13px] text-ink-muted">{{ $l('after') }}</p>
+    </form>
+@endif
 @if ($card->foot !== null)
     <p @class(['px-4 pb-4 text-[13px] text-ink-muted sm:px-6 sm:pb-5', '-mt-1 sm:-mt-2' => $card->actions !== [], 'pt-4' => $card->actions === []])>{{ $card->foot }}</p>
 @endif

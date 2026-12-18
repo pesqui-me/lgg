@@ -69,6 +69,34 @@
                 </div>
             </section>
 
+            <section aria-labelledby="access-let" class="{{ $section }}">
+                <h2 id="access-let" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="user-check" :size="18" />{{ $t('let_in') }}</h2>
+                <div class="flex items-start gap-3.5">
+                    <div class="min-w-0 flex-1">
+                        <p id="access-let-on" class="text-[15px] font-bold">{{ $t('let_in_title') }}</p>
+                        <p class="text-[13px] text-ink-muted">{{ $t('let_in_hint') }}</p>
+                    </div>
+                    <button type="button" role="switch" aria-checked="{{ $letIn ? 'true' : 'false' }}" aria-labelledby="access-let-on"
+                            wire:click="flipLetIn" wire:loading.attr="disabled" wire:target="flipLetIn" class="{{ $switch }}">
+                        <span class="{{ $knob }}"></span>
+                    </button>
+                </div>
+                @if ($letIn)
+                    <div class="grid gap-2.5 border-t border-line pt-4">
+                        <div>
+                            <p id="access-free" class="text-[15px] font-bold">{{ $t('free_title') }}</p>
+                            <p class="text-[13px] text-ink-muted">{{ $t('free_hint') }}</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5" role="group" aria-labelledby="access-free">
+                            @foreach ($freeChoices as $n)
+                                <button type="button" wire:click="letInFree({{ $n }})" aria-pressed="{{ $letInFree === $n ? 'true' : 'false' }}"
+                                        @class(['ng-press inline-flex min-h-10 items-center rounded-sm border px-3.5 text-sm font-bold', 'border-ink bg-ink text-ink-inverse' => $letInFree === $n, 'border-line-control bg-surface hover:border-ink' => $letInFree !== $n])>{{ trans_choice('access::access.settings.free_choice', $n, ['count' => $n]) }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </section>
+
             <section aria-labelledby="access-journal" class="{{ $section }}">
                 <h2 id="access-journal" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="history" :size="18" />{{ $t('journal') }}</h2>
                 <p class="text-[14px]">{{ $t('journal_hint') }}</p>

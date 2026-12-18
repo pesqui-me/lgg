@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Access;
 
+use App\Modules\Access\Events\ClientLetIn;
 use App\Modules\Access\Listeners\CancelPassageOnUndo;
 use App\Modules\Access\Listeners\MovePassagesOnMerge;
 use App\Modules\Access\Listeners\RecordPassageOnEntry;
@@ -12,6 +13,7 @@ use App\Modules\Access\Livewire\HomeInside;
 use App\Modules\Access\Livewire\RoomPage;
 use App\Modules\Access\Queries\AccessRules;
 use App\Modules\Access\Support\AccessPassages;
+use App\Modules\Access\Support\AccessTodos;
 use App\Modules\Clients\Events\ClientsMerged;
 use App\Modules\Entitlements\Events\ClientEntered;
 use App\Modules\Entitlements\Events\EntryUndone;
@@ -27,6 +29,12 @@ use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Navigation\NavSection;
+use App\Support\Notifications\Channel;
+use App\Support\Notifications\EventDefinition;
+use App\Support\Notifications\Importance;
+use App\Support\Notifications\NotificationCatalog;
+use App\Support\Notifications\Recipient;
+use App\Support\Notifications\Rule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -42,7 +50,7 @@ final class AccessServiceProvider extends ServiceProvider
         $this->app->bind(Passages::class, AccessPassages::class);
     }
 
-    public function boot(Navigation $navigation, SettingsRegistry $registry, HomeRegistry $home): void
+    public function boot(Navigation $navigation, SettingsRegistry $registry, HomeRegistry $home, NotificationCatalog $catalog): void
     {
         $home->panel(new HomePanel('access.inside', 'access.home-inside', [HomeKind::Desk, HomeKind::Manager], HomeColumn::Side, 15, ['access.view']));
         // Gérant et direction (menu de 7 entrées) : « En salle » est sur leur accueil, avec le lien.
@@ -62,7 +70,17 @@ final class AccessServiceProvider extends ServiceProvider
             // Le 2e passage de la carte note la sortie : allumé par défaut (réponse du 18 déc.).
             new SettingDefinition(AccessRules::EXIT_ON_RESCAN, SettingType::Boolean, true, SettingScope::Branch),
             new SettingDefinition(AccessRules::STAY_MINUTES, SettingType::Integer, AccessRules::DEFAULT_STAY, SettingScope::Branch, AccessRules::STAY_MIN, AccessRules::STAY_MAX),
+            // Laisser entrer quand même : permis, une fois par client et par mois sans le code du gérant.
+            new SettingDefinition(AccessRules::LET_IN, SettingType::Boolean, true, SettingScope::Branch),
+            new SettingDefinition(AccessRules::LET_IN_FREE, SettingType::Integer, AccessRules::DEFAULT_LET_IN_FREE, SettingScope::Branch, 0, AccessRules::LET_IN_FREE_MAX),
         );
+
+        $catalog->declare(
+            new EventDefinition(ClientLetIn::KEY, ClientLetIn::class, 'access', ['branch', 'client', 'why', 'motive', 'by'], defaultRules: [
+                new Rule(ClientLetIn::KEY.'.manager', ClientLetIn::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Info),
+            ]),
+        );
+        $home->todos(AccessTodos::class);
 
         Event::listen(ClientEntered::class, RecordPassageOnEntry::class);
         Event::listen(EntryUndone::class, CancelPassageOnUndo::class);

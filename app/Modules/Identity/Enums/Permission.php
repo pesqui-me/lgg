@@ -101,6 +101,8 @@ enum Permission: string
     case AccessView = 'access.view';
     /** Régler l'accès de chaque salle (sortie au 2e passage, durée « en salle ») : direction seule. */
     case AccessConfigure = 'access.configure';
+    /** Laisser entrer un client refusé sans limite, et le confirmer avec son code à l'accueil : gérant et direction. */
+    case AccessLetIn = 'access.let_in';
 
     /**
      * Ce qu'un poste d'accueil partagé permet, quel que soit le rôle de la personne qui l'ouvre

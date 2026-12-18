@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Access\Models;
 
 use App\Modules\Access\Enums\PassageKind;
+use App\Support\Access\LetInMotive;
 use App\Support\Branches\BelongsToBranch;
 use App\Support\Clients\EntrySource;
 use Carbon\CarbonImmutable;
@@ -24,6 +25,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property PassageKind $kind
  * @property string|null $code
  * @property string|null $reason
+ * @property string|null $verdict
+ * @property LetInMotive|null $motive
+ * @property string|null $note
+ * @property int|null $approved_by
  * @property string|null $entry_id
  * @property int|null $in_id
  * @property EntrySource $source
@@ -38,11 +43,14 @@ final class Passage extends Model
     use BelongsToBranch;
     use HasUlids;
 
+    /** reason d'une entrée accordée sans droit. */
+    public const string LET_IN = 'let_in';
+
     public $timestamps = false;
 
     protected $table = 'access_passages';
 
-    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at'];
+    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at', 'verdict', 'motive', 'note', 'approved_by'];
 
     /**
      * @return list<string>
@@ -72,6 +80,12 @@ final class Passage extends Model
         return $this->hasMany(self::class, 'in_id')->withoutGlobalScope('branch');
     }
 
+    /** Une entrée accordée sans droit d'accès (« Laisser entrer quand même »). */
+    public function isLetIn(): bool
+    {
+        return $this->kind === PassageKind::In && $this->reason === self::LET_IN;
+    }
+
     public function isCancelled(): bool
     {
         return $this->cancelled_at !== null;
@@ -86,6 +100,8 @@ final class Passage extends Model
             'in_id' => 'integer',
             'source' => EntrySource::class,
             'created_by' => 'integer',
+            'motive' => LetInMotive::class,
+            'approved_by' => 'integer',
             'happened_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'cancelled_by' => 'integer',

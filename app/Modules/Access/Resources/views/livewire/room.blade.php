@@ -7,6 +7,7 @@
         : $t('duration.hours', ['h' => intdiv($minutes, 60), 'm' => str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT)]);
     $badge = fn (string $kind): string => match ($kind) {
         'in' => 'bg-success-soft text-success',
+        'let_in' => 'bg-warning-soft text-warning',
         'out' => 'bg-surface-sunken text-ink',
         default => 'bg-danger-soft text-danger',
     };
@@ -101,7 +102,7 @@
                     @else
                         <ul class="grid grid-cols-1 gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
                             @foreach ($inside as $p)
-                                <li wire:key="in-{{ $p['id'] }}" class="flex items-center gap-3 rounded-sm border border-line bg-surface p-2.5">
+                                <li wire:key="in-{{ $p['id'] }}" @class(['flex items-center gap-3 rounded-sm border p-2.5', 'border-line bg-surface' => $p['kind'] !== 'let_in', 'border-warning/40 bg-warning-soft' => $p['kind'] === 'let_in'])>
                                     @if ($p['photo'] !== null)
                                         <img src="{{ $p['photo'] }}" alt="" class="size-11 shrink-0 rounded-xs object-cover">
                                     @else
@@ -114,6 +115,9 @@
                                             <p class="truncate text-[15px] font-bold">{{ $p['name'] }}</p>
                                         @endif
                                         <p class="truncate text-[13px] text-ink-muted ng-tabular">{{ $t('room.since', ['time' => $p['time'], 'duration' => $p['duration']]) }}</p>
+                                        @if ($p['kind'] === 'let_in')
+                                            <p class="mt-0.5 truncate text-[12px] font-bold text-warning">{{ $t('kinds.let_in') }} · {{ $p['detail'] }}</p>
+                                        @endif
                                     </div>
                                     @if ($canExit)
                                         <button type="button" wire:click="leave('{{ $p['id'] }}')" wire:loading.attr="disabled" wire:target="leave('{{ $p['id'] }}')"
@@ -129,18 +133,26 @@
                     <p class="px-1 text-[13px] text-ink-muted">{{ $t('room.stay_hint', ['duration' => $hours($stay)]) }}</p>
                 @else
                     <div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ $t('room.tabs.log') }}">
-                        @foreach (['all', 'in', 'out', 'refused'] as $f)
+                        @foreach (['all', 'in', 'out', 'refused', 'let_in'] as $f)
                             <button type="button" wire:click="narrow('{{ $f }}')" aria-pressed="{{ $filter === $f ? 'true' : 'false' }}"
-                                    @class([$chip, 'border-ink bg-ink text-ink-inverse' => $filter === $f, 'border-line-control bg-surface hover:border-ink' => $filter !== $f])>{{ $t('log.filters.'.$f) }}</button>
+                                    @class([$chip, 'border-ink bg-ink text-ink-inverse' => $filter === $f, 'border-line-control bg-surface hover:border-ink' => $filter !== $f])>
+                                {{ $t('log.filters.'.$f) }}
+                                @if ($f === 'let_in' && $pending > 0)
+                                    <span @class(['rounded-full px-1.5 text-[12px] leading-5 ng-tabular', 'bg-warning text-ink-inverse' => $filter !== $f, 'bg-surface text-ink' => $filter === $f])>{{ $pending }}</span>
+                                @endif
+                            </button>
                         @endforeach
                     </div>
+                    @if ($filter === 'let_in')
+                        <p class="px-1 text-[13px] text-ink-muted">{{ $t('log.let_in_hint') }}</p>
+                    @endif
                     @if ($log === [])
-                        <p class="px-2 py-8 text-center text-ink-muted">{{ trim($search) === '' ? $t('log.empty') : $t('room.no_match') }}</p>
+                        <p class="px-2 py-8 text-center text-ink-muted">{{ trim($search) !== '' ? $t('room.no_match') : ($filter === 'let_in' ? $t('log.let_in_empty') : $t('log.empty')) }}</p>
                     @else
                         <ul class="grid grid-cols-1 divide-y divide-line">
                             @foreach ($log as $l)
                                 <li wire:key="log-{{ $l['id'] }}" @class(['flex items-center gap-3 px-1 py-2.5', 'opacity-60' => $l['cancelled']])>
-                                    <span class="w-12 shrink-0 text-[14px] font-bold ng-tabular">{{ $l['time'] }}</span>
+                                    <span @class(['shrink-0 text-[14px] font-bold ng-tabular', 'w-12' => $filter !== 'let_in', 'w-24' => $filter === 'let_in'])>{{ $filter === 'let_in' ? $l['day'].' '.$l['time'] : $l['time'] }}</span>
                                     <span class="flex size-9 shrink-0 items-center justify-center rounded-xs bg-surface-sunken text-[13px] font-black ng-condensed" aria-hidden="true">{{ $l['initials'] }}</span>
                                     <div class="min-w-0 flex-1">
                                         <p @class(['truncate text-[15px] font-bold', 'line-through' => $l['cancelled']])>{{ $l['name'] }}</p>
