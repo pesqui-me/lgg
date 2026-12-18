@@ -7,6 +7,7 @@ namespace App\Modules\Shell\Queries;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Clients\Data\PreRegistrationCard;
+use App\Modules\Clients\Enums\CardPass;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Shell\Data\ScanAction;
 use App\Modules\Shell\Data\ScanCard;
@@ -16,6 +17,7 @@ use App\Support\Access\GuestRule;
 use App\Support\Access\LetInRule;
 use App\Support\Access\PassageExit;
 use App\Support\Access\PassageGuest;
+use App\Support\Access\PassageLent;
 use App\Support\Access\PassageLetIn;
 use App\Support\Access\Passages;
 use App\Support\Branches\BranchContext;
@@ -41,6 +43,9 @@ final readonly class ScanLookup
 {
     /** Assez pour le lien d'une carte sur téléphone (QR code), même sous un long nom de domaine. */
     public const int MAX_LENGTH = 160;
+
+    /** Le verdict noté au journal pour un QR de téléphone périmé (capture d'écran). */
+    public const string QR_EXPIRED = 'qr_expired';
 
     /** Jours restants à partir desquels le chiffre passe en orange. */
     private const int SOON = 2;
@@ -74,6 +79,10 @@ final readonly class ScanLookup
         $check = $this->check($client->id);
         if ($entry !== null && $entry->personId === $client->id) {
             return $this->entered($code, $client, $check, $entry);
+        }
+        // QR de carte sur téléphone périmé : une capture d'écran, peut-être envoyée à un ami.
+        if ($this->expiredQr($code)) {
+            return $this->expired($code, $client, $check);
         }
 
         $refused = $check->verdict !== AccessVerdict::Allowed;
@@ -120,6 +129,52 @@ final readonly class ScanLookup
             },
             $check->verdict->value,
         );
+    }
+
+    /** Le code lu est-il le QR périmé d'une carte sur téléphone, dans une salle qui le refuse ? */
+    private function expiredQr(string $code): bool
+    {
+        $branchId = $this->context->id();
+
+        return $branchId !== null && app()->bound(Passages::class)
+            && $this->clients->cardPass($code) === CardPass::Expired
+            && app(Passages::class)->liveQr($branchId);
+    }
+
+    /**
+     * La fiche d'un QR périmé : le client et sa photo pour comparer, refusé. Sa carte plastique, ou
+     * sa carte ouverte sur son téléphone, passe tout de suite ; le refus est noté au journal.
+     */
+    private function expired(string $code, ClientCard $client, AccessCheck $check): ScanCard
+    {
+        $t = fn (string $key, array $replace = []): string => Translate::text('shell::shell.scan.entry.'.$key, $replace);
+
+        return new ScanCard(
+            $code,
+            ScanResult::Refused,
+            $t('qr_expired'),
+            $client->name,
+            Initials::of($client->name),
+            implode(' · ', array_filter([$client->code, $check->offerName])),
+            $this->facts($check, $client),
+            array_values(array_filter($this->actions($check, $client), fn (ScanAction $a): bool => $a->call === null)),
+            $client->photoUrl,
+            $client->convention?->name,
+            $client->convention?->color,
+            $this->clients->toKnow($client->id),
+            [],
+            $client->id,
+            info: $t('info.qr_expired'),
+            infoTone: 'danger',
+            verdict: self::QR_EXPIRED,
+        );
+    }
+
+    private function lentCard(int $personId): ?PassageLent
+    {
+        $branchId = $this->context->id();
+
+        return $branchId === null || ! app()->bound(Passages::class) ? null : app(Passages::class)->lentCard($personId, $branchId);
     }
 
     /**
@@ -324,6 +379,13 @@ final readonly class ScanLookup
             $check = new AccessCheck(AccessVerdict::Allowed, $check->offerName, $check->endsOn, elsewhere: $check->elsewhere, guests: $check->guests);
             $ending = false;
         }
+        $tone = $info === null ? 'neutral' : 'warning';
+        // La même carte vient de passer dans une autre salle : carte prêtée ? Le gérant est prévenu.
+        $lent = $entry->repeat ? null : $this->lentCard($client->id);
+        if ($lent !== null) {
+            $info = $t('info.lent', ['branch' => $lent->branchName, 'time' => $time($lent->at), 'minutes' => $lent->minutes]);
+            $tone = 'danger';
+        }
         $undo = $entry->undoable() && $this->canEnter();
         $actions = $this->actions($check, $client, renewFirst: ($entry->counted && $left <= 2) || $ending);
         if ($undo) {
@@ -351,7 +413,7 @@ final readonly class ScanLookup
             $client->id,
             $dots,
             $info,
-            $info === null ? 'neutral' : 'warning',
+            $tone,
             match (true) {
                 $entry->counted && $undo => $t('foot.undo', ['time' => $time($entry->undoUntil)]),
                 $ending && $check->endsOn !== null => $t('foot.renew', ['date' => self::day($check->endsOn->addDay())]),

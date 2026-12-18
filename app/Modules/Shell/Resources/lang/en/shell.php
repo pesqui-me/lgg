@@ -226,6 +226,7 @@ return [
         ],
         'entry' => [
             'with_guest' => 'Bring a guest in',
+            'qr_expired' => 'Expired QR code: a screenshot?',
             'let_in' => 'Let in',
             'counted' => 'Entry · 1 session used',
             'entered' => 'Access granted · entry recorded',
@@ -247,6 +248,8 @@ return [
                 'ending' => '{0} Ends tonight and nothing is paid for afterwards.|{1} Ends tomorrow and nothing is paid for afterwards.|[2,*] Ends in :count days and nothing is paid for afterwards.',
                 'given_back' => '{0} The session is given back: the pass is empty.|{1} The session is given back: 1 session left.|[2,*] The session is given back: :count sessions left.',
                 'manager_alerted' => 'The manager has been alerted in NOGYM. Stay with the client meanwhile.',
+                'qr_expired' => 'The phone card\'s QR code changes every 30 seconds. Ask the client to open their card on their phone, or scan their plastic card. Check the photo.',
+                'lent' => 'Card used at :branch at :time, :minutes min ago: lent card? Check the photo. The manager has been told.',
             ],
             'foot' => [
                 'undo' => 'Scanned twice by mistake? You can cancel for 15 minutes, until :time. After that, the manager can give a session back from the client page.',

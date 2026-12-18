@@ -226,6 +226,7 @@ return [
         ],
         'entry' => [
             'with_guest' => 'Mit Gast eintreten',
+            'qr_expired' => 'Abgelaufener QR-Code: ein Screenshot?',
             'let_in' => 'Trotzdem einlassen',
             'counted' => 'Eintritt · 1 Einheit abgebucht',
             'entered' => 'Zutritt erlaubt · Eintritt erfasst',
@@ -247,6 +248,8 @@ return [
                 'ending' => '{0} Endet heute Abend, danach ist nichts bezahlt.|{1} Endet morgen, danach ist nichts bezahlt.|[2,*] Endet in :count Tagen, danach ist nichts bezahlt.',
                 'given_back' => '{0} Die Einheit ist zurückgegeben: Die Karte ist leer.|{1} Die Einheit ist zurückgegeben: noch 1 Einheit.|[2,*] Die Einheit ist zurückgegeben: noch :count Einheiten.',
                 'manager_alerted' => 'Die Leitung ist in NOGYM benachrichtigt. Bleiben Sie solange beim Kunden.',
+                'qr_expired' => 'Der QR-Code der Handykarte ändert sich alle 30 Sekunden. Bitten Sie den Kunden, seine Karte auf dem Handy zu öffnen, oder scannen Sie die Plastikkarte. Foto prüfen.',
+                'lent' => 'Karte um :time in :branch benutzt, vor :minutes Min.: verliehene Karte? Foto prüfen. Der Leiter ist informiert.',
             ],
             'foot' => [
                 'undo' => 'Versehentlich zweimal gescannt? Stornieren geht 15 Minuten lang, bis :time. Danach kann die Leitung die Einheit in der Kundenakte zurückgeben.',

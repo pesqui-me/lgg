@@ -15,18 +15,23 @@ use App\Modules\Access\Enums\PassageKind;
 use App\Modules\Access\Exceptions\AccessRefused;
 use App\Modules\Access\Models\Guest;
 use App\Modules\Access\Models\Passage;
+use App\Modules\Access\Queries\AccessRules;
 use App\Modules\Access\Queries\Guests;
 use App\Modules\Access\Queries\LetIns;
+use App\Modules\Access\Queries\Room;
 use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Organization\Contracts\Branches;
 use App\Support\Access\GuestRule;
 use App\Support\Access\LetInMotive;
 use App\Support\Access\LetInRule;
 use App\Support\Access\PassageExit;
 use App\Support\Access\PassageGuest;
+use App\Support\Access\PassageLent;
 use App\Support\Access\PassageLetIn;
 use App\Support\Access\Passages;
 use App\Support\Clients\ClientAccess;
 use App\Support\Clients\EntrySource;
+use Carbon\CarbonImmutable;
 
 /**
  * Le journal des passages pour l'accueil (scan), sans exposer ses tables.
@@ -45,7 +50,38 @@ final readonly class AccessPassages implements Passages
         private CancelGuest $cancelGuest,
         private ClientAccess $access,
         private Clients $clients,
+        private AccessRules $rules,
+        private Room $room,
+        private Branches $branches,
     ) {}
+
+    public function liveQr(int $branchId): bool
+    {
+        return $this->rules->liveQr($branchId);
+    }
+
+    public function lentCard(int $personId, int $branchId): ?PassageLent
+    {
+        $now = CarbonImmutable::now();
+        $in = Passage::query()->withoutGlobalScope('branch')->with('lentFrom')
+            ->where('person_id', $personId)
+            ->where('branch_id', $branchId)
+            ->where('kind', PassageKind::In->value)
+            ->whereNull('cancelled_at')
+            ->where('happened_at', '>=', $now->subMinutes(AccessRules::REPEAT_MINUTES))
+            ->orderByDesc('happened_at')->orderByDesc('id')
+            ->first();
+        $other = $in?->lentFrom;
+        if ($in === null || $other === null) {
+            return null;
+        }
+
+        return new PassageLent(
+            $this->branches->names([$other->branch_id])[$other->branch_id] ?? '',
+            $other->happened_at->setTimezone($this->room->timezone($other->branch_id)),
+            max(1, (int) $other->happened_at->diffInMinutes($in->happened_at)),
+        );
+    }
 
     public function guestRule(int $memberId, int $branchId, int $allowed): GuestRule
     {

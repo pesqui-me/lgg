@@ -39,7 +39,7 @@ final class RoomPage extends Component
 {
     public const array TABS = ['room', 'log'];
 
-    public const array FILTERS = ['all', 'in', 'out', 'refused', 'let_in'];
+    public const array FILTERS = ['all', 'in', 'out', 'refused', 'let_in', 'lent'];
 
     #[Url(except: 'room')]
     public string $tab = 'room';
@@ -142,11 +142,14 @@ final class RoomPage extends Component
             // « À régulariser » : les clients laissés entrer, sur 31 jours, toujours sans droit valable.
             $pending = $letIns->pending($branchId, $now);
             $log = $this->filter === 'let_in' ? $pending : $room->journal($branchId, $now, match ($this->filter) {
-                'in' => [PassageKind::In],
+                'in', 'lent' => [PassageKind::In],
                 'out' => [PassageKind::Out],
                 'refused' => [PassageKind::Refused, PassageKind::Unknown],
                 default => [],
             });
+            if ($this->filter === 'lent') {
+                $log = array_values(array_filter($log, fn (Passage $p): bool => $p->lent_from_id !== null));
+            }
             $data['pending'] = count($pending);
             $last = $room->last($branchId);
             $ids = array_values(array_unique(array_filter(array_map(
@@ -180,7 +183,7 @@ final class RoomPage extends Component
      * Une ligne lisible : nom, code, heure, durée, verdict et détail.
      *
      * @param  array<int, ClientCard>  $cards
-     * @return array{id: string, kind: string, day: string, name: string, code: string, initials: string, photo: string|null, time: string, duration: string, detail: string, source: string, cancelled: bool, off_hours: bool, url: string|null}
+     * @return array{id: string, kind: string, day: string, name: string, code: string, initials: string, photo: string|null, time: string, duration: string, detail: string, source: string, cancelled: bool, off_hours: bool, lent: bool, url: string|null}
      */
     private function line(Passage $p, array $cards, string $timezone, CarbonImmutable $now): array
     {
@@ -195,6 +198,11 @@ final class RoomPage extends Component
                 $p->isCancelled() => $t('log.in_cancelled'),
                 $p->reason === AdmitGuest::REASON => $t('log.guest'),
                 $letIn => $t('log.let_in_detail', ['why' => $t('reasons.'.($p->verdict ?? 'none')), 'motive' => $p->note ?? $t('let_in.motives.'.($p->motive->value ?? 'other'))]),
+                $p->lentFrom !== null => $t('log.lent_detail', [
+                    'branch' => $this->branchName($p->lentFrom->branch_id),
+                    'time' => $p->lentFrom->happened_at->setTimezone($timezone)->format('H:i'),
+                    'minutes' => max(1, (int) $p->lentFrom->happened_at->diffInMinutes($p->happened_at)),
+                ]),
                 default => '',
             },
             PassageKind::Out => $t('log.stayed', ['duration' => self::duration($since, $until)]),
@@ -216,8 +224,14 @@ final class RoomPage extends Component
             'source' => $t('sources.'.$p->source->value),
             'cancelled' => $p->isCancelled(),
             'off_hours' => $p->off_hours,
+            'lent' => $p->lent_from_id !== null,
             'url' => $card !== null && Route::has('clients.show') ? route('clients.show', $card->publicId) : null,
         ];
+    }
+
+    private function branchName(int $branchId): string
+    {
+        return app(Branches::class)->names([$branchId])[$branchId] ?? '';
     }
 
     private static function duration(CarbonImmutable $from, CarbonImmutable $to): string

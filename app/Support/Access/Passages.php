@@ -74,4 +74,13 @@ interface Passages
      * @throws DomainException
      */
     public function cancelGuest(string $guestId, ?int $by = null): PassageGuest;
+
+    /** La salle refuse-t-elle un QR de carte sur téléphone périmé (capture d'écran) ? */
+    public function liveQr(int $branchId): bool;
+
+    /**
+     * L'entrée que ce client vient de faire ici a-t-elle été signalée « carte prêtée ? » (la même
+     * carte venait de passer dans une autre salle) ; null sinon.
+     */
+    public function lentCard(int $personId, int $branchId): ?PassageLent;
 }

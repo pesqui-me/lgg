@@ -13,13 +13,14 @@ use Illuminate\Support\Facades\DB;
 /**
  * Réglages › Accès (direction) : la sortie au 2e passage, la durée après laquelle un client
  * sans sortie notée quitte « En salle », et « laisser entrer quand même » (permis, combien de
- * fois par mois sans le code du gérant), pour une salle.
+ * fois par mois sans le code du gérant), le QR vivant de la carte sur téléphone et l'alerte
+ * « carte prêtée », pour une salle.
  */
 final readonly class UpdateAccessRules
 {
     public function __construct(private UpdateSetting $settings) {}
 
-    public function handle(int $branchId, ?bool $exitOnRescan = null, ?int $stayMinutes = null, ?int $by = null, ?bool $letIn = null, ?int $letInFree = null): void
+    public function handle(int $branchId, ?bool $exitOnRescan = null, ?int $stayMinutes = null, ?int $by = null, ?bool $letIn = null, ?int $letInFree = null, ?bool $liveQr = null, ?int $lentMinutes = null): void
     {
         if ($stayMinutes !== null && ($stayMinutes < AccessRules::STAY_MIN || $stayMinutes > AccessRules::STAY_MAX)) {
             throw AccessRefused::because('stay_range', ['min' => AccessRules::STAY_MIN, 'max' => AccessRules::STAY_MAX]);
@@ -29,7 +30,17 @@ final readonly class UpdateAccessRules
             throw AccessRefused::because('let_in_free_range', ['max' => AccessRules::LET_IN_FREE_MAX]);
         }
 
-        DB::transaction(function () use ($branchId, $exitOnRescan, $stayMinutes, $by, $letIn, $letInFree): void {
+        if ($lentMinutes !== null && ($lentMinutes < 0 || $lentMinutes > AccessRules::LENT_MAX)) {
+            throw AccessRefused::because('lent_range', ['max' => AccessRules::LENT_MAX]);
+        }
+
+        DB::transaction(function () use ($branchId, $exitOnRescan, $stayMinutes, $by, $letIn, $letInFree, $liveQr, $lentMinutes): void {
+            if ($liveQr !== null) {
+                $this->settings->handle(AccessRules::LIVE_QR, $liveQr, SettingScope::Branch, $branchId, $by);
+            }
+            if ($lentMinutes !== null) {
+                $this->settings->handle(AccessRules::LENT_MINUTES, $lentMinutes, SettingScope::Branch, $branchId, $by);
+            }
             if ($letIn !== null) {
                 $this->settings->handle(AccessRules::LET_IN, $letIn, SettingScope::Branch, $branchId, $by);
             }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Clients\Http\Controllers;
 
 use App\Modules\Clients\Models\Person;
+use App\Modules\Clients\Queries\LiveCardCodes;
 use App\Modules\Clients\Queries\MemberCards;
 use App\Modules\Clients\Support\MemberPagePanels;
 use App\Modules\Organization\Contracts\Branches;
@@ -15,11 +16,12 @@ use Symfony\Component\HttpFoundation\Response;
  * La page du client sur son téléphone, ouverte par le lien envoyé sur WhatsApp ou par le QR code
  * du verso de sa carte. Sans compte : le jeton ne se devine pas, et l'accueil peut le remplacer.
  * En haut, ce que les modules y mettent (« Mon abonnement »…), puis la carte (sans la photo, qui
- * ne sort jamais de NOGYM sans connexion), puis le reste (« Mes venues »…).
+ * ne sort jamais de NOGYM sans connexion), puis le reste (« Mes venues »…). Le QR de la carte change
+ * toutes les 30 secondes : la page reçoit les codes des prochaines heures (LiveCardCodes).
  */
 final class MemberCardPhoneController
 {
-    public function __invoke(string $token, MemberCards $cards, Branding $branding, Branches $branches, MemberPagePanels $panels): Response
+    public function __invoke(string $token, MemberCards $cards, Branding $branding, Branches $branches, MemberPagePanels $panels, LiveCardCodes $codes): Response
     {
         $person = Person::withTrashed()->with('convention')->where('card_token', strtolower($token))->first();
         // Une fiche fusionnée : la carte reste valable et montre la fiche gardée.
@@ -32,10 +34,13 @@ final class MemberCardPhoneController
             return response()->view('clients::cards.phone', ['card' => null, 'brand' => $brand, 'url' => null], 404)->withHeaders($headers);
         }
 
+        $url = route('clients.card.phone', strtolower($token));
+
         return response()->view('clients::cards.phone', [
             'card' => $cards->one($person),
             'brand' => $brand,
-            'url' => route('clients.card.phone', strtolower($token)),
+            'url' => $url,
+            'live' => ['url' => $url] + $codes->schedule(strtolower($token)),
             'token' => strtolower($token),
             'branch' => $person->home_branch_id === null ? null : ($branches->names([$person->home_branch_id])[$person->home_branch_id] ?? null),
             'top' => $panels->in(MemberPagePanels::TOP),

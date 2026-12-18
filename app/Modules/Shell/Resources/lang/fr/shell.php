@@ -226,6 +226,7 @@ return [
         ],
         'entry' => [
             'with_guest' => 'Entrer avec un invité',
+            'qr_expired' => 'QR périmé : capture d\'écran ?',
             'let_in' => 'Laisser entrer',
             'counted' => 'Entrée · 1 séance comptée',
             'entered' => 'Accès autorisé · entrée notée',
@@ -247,6 +248,8 @@ return [
                 'ending' => '{0} Finit ce soir et rien n\'est payé pour la suite.|{1} Finit demain et rien n\'est payé pour la suite.|[2,*] Finit dans :count jours et rien n\'est payé pour la suite.',
                 'given_back' => '{0} La séance est rendue : le carnet est vide.|{1} La séance est rendue : il reste 1 séance.|[2,*] La séance est rendue : il reste :count séances.',
                 'manager_alerted' => 'Le gérant est prévenu dans NOGYM. Restez avec le client en attendant.',
+                'qr_expired' => 'Le QR de la carte sur téléphone change toutes les 30 secondes. Demandez au client d\'ouvrir sa carte sur son téléphone, ou passez sa carte plastique. Regardez la photo.',
+                'lent' => 'Carte passée à :branch à :time, il y a :minutes min : carte prêtée ? Regardez la photo. Le gérant est prévenu.',
             ],
             'foot' => [
                 'undo' => 'Scannée deux fois par erreur ? L\'annulation reste possible 15 minutes, jusqu\'à :time. Après, le gérant peut rendre une séance depuis la fiche.',

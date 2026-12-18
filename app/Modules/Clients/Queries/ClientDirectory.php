@@ -13,6 +13,7 @@ use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Data\ClientMatch;
 use App\Modules\Clients\Data\ConventionBadge;
 use App\Modules\Clients\Data\PreRegistrationCard;
+use App\Modules\Clients\Enums\CardPass;
 use App\Modules\Clients\Enums\DocumentKind;
 use App\Modules\Clients\Models\ClientDocument;
 use App\Modules\Clients\Models\Person;
@@ -27,6 +28,9 @@ use Illuminate\Support\Facades\Gate;
 
 final class ClientDirectory implements Clients
 {
+    /** Le lien d'une carte sur téléphone, avec le code vivant du QR du téléphone (?q=…). */
+    private const string CARD_LINK = '#/carte/([a-z2-9]{26})/?(?:\\?q=([0-9a-z.]{1,40}))?$#i';
+
     public function __construct(
         private readonly DuplicateFinder $duplicates,
         private readonly RegisterClient $registerClient,
@@ -92,7 +96,7 @@ final class ClientDirectory implements Clients
     {
         $value = trim($codeOrPublicId);
         // Le QR code d'une carte (verso ou téléphone) contient le lien de la carte sur téléphone.
-        if (preg_match('#/carte/([a-z2-9]{26})/?$#i', $value, $m) === 1) {
+        if (preg_match(self::CARD_LINK, $value, $m) === 1) {
             return $this->follow(Person::withTrashed()->where('card_token', strtolower($m[1]))->first());
         }
         // Code NOGYM, identifiant public, ou ancien code repris d'un autre logiciel (cartes nogymv2).
@@ -102,6 +106,15 @@ final class ClientDirectory implements Clients
             ->first();
 
         return $this->follow($person);
+    }
+
+    public function cardPass(string $scanned): CardPass
+    {
+        if (preg_match(self::CARD_LINK, trim($scanned), $m) !== 1) {
+            return CardPass::Fixed;
+        }
+
+        return app(LiveCardCodes::class)->pass($m[1], $m[2] ?? null);
     }
 
     public function byCardToken(string $token): ?ClientCard

@@ -2,7 +2,9 @@
     La page du client sur son téléphone (lien WhatsApp ou QR code du verso de sa carte), sans compte.
     En haut : ce que les modules y mettent (« Mon abonnement »). Puis la carte, en petit ; un toucher
     l'agrandit pour le scan de l'accueil. En bas : le reste (« Mes venues »). Le QR code mène à cette
-    même page : le scan de l'accueil le reconnaît. Script : resources/js/card.js.
+    même page : le scan de l'accueil le reconnaît. Il change toutes les 30 secondes (codes des
+    prochaines heures dans #ng-live) : une capture d'écran ne passe pas. Pas de code-barres ici : il
+    serait fixe. Script : resources/js/card.js.
 --}}
 @php
     $c = fn (string $key, array $replace = []): string => __('clients::clients.cards.'.$key, $replace);
@@ -19,6 +21,7 @@
     @vite(['resources/css/app.css', 'resources/js/card.js'])
     @if ($card !== null)
         @livewireStyles
+        <script type="application/json" id="ng-live">{!! json_encode($live, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) !!}</script>
     @endif
 </head>
 <body class="min-h-dvh bg-ground font-sans text-ink antialiased" @if ($card !== null) x-data="{ big: false }" x-on:keydown.escape.window="big = false" @endif>
@@ -56,6 +59,7 @@
                 <span class="block text-[17px] font-extrabold">{{ $c('phone_card') }}</span>
                 <span class="mt-0.5 block text-[14px] leading-snug text-ink-muted">{{ $c('phone_card_hint') }}</span>
                 <span class="mt-1 block text-[15px] font-bold tracking-[0.06em]">{{ $card->code }}</span>
+                <span data-ng-live-left="{{ $c('phone_live_left') }}" data-ng-live-reload="{{ $c('phone_live_reload') }}" class="mt-0.5 block text-[13px] text-ink-muted tabular-nums"></span>
             </span>
             <x-ui.icon name="chevron-right" :size="20" class="shrink-0 text-ink-muted" />
         </button>
@@ -99,9 +103,7 @@
                 </div>
                 <div class="grid justify-items-center gap-4 border-t border-dashed border-[#d6d2c9] px-5 pt-5 pb-6">
                     <div data-ng-qr="{{ $url }}" role="img" aria-label="{{ $c('qr') }}" class="aspect-square w-full max-w-[260px] [&>svg]:size-full"></div>
-                    <svg viewBox="0 0 {{ $card->barcodeModules }} 1" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="{{ $c('barcode', ['code' => $card->code]) }}" class="h-16 w-full max-w-[320px]">
-                        <path d="{{ $card->barcodePath }}" fill="#000"></path>
-                    </svg>
+                    <p data-ng-live-left="{{ $c('phone_live_left') }}" data-ng-live-reload="{{ $c('phone_live_reload') }}" aria-live="off" class="-mt-2 text-sm text-[#5d5a53] tabular-nums"></p>
                 </div>
             </section>
             <ul class="grid gap-2 text-[15px]">

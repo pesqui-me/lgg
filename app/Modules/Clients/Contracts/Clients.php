@@ -9,6 +9,7 @@ use App\Modules\Clients\Data\ClientHint;
 use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Data\ClientMatch;
 use App\Modules\Clients\Data\PreRegistrationCard;
+use App\Modules\Clients\Enums\CardPass;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use Carbon\CarbonImmutable;
 
@@ -21,6 +22,12 @@ interface Clients
     public function find(string $codeOrPublicId): ?ClientCard;
 
     public function findById(int $id): ?ClientCard;
+
+    /**
+     * Ce que montre un code lu au scan : code fixe, QR vivant de la carte sur téléphone, ou QR de
+     * téléphone périmé (capture d'écran). Un code qui n'est pas un lien de carte est « fixe ».
+     */
+    public function cardPass(string $scanned): CardPass;
 
     /**
      * Le client d'un lien de carte sur téléphone (/carte/{jeton}) ; une fiche fusionnée renvoie la
