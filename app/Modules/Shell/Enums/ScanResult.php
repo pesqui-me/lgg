@@ -16,4 +16,6 @@ enum ScanResult: string
     case Pending = 'pending';
     /** L'entrée vient d'être annulée : la séance du carnet est rendue. */
     case Undone = 'undone';
+    /** Le client était en salle et repasse sa carte : sa sortie est notée. */
+    case Exited = 'exited';
 }

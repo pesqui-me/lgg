@@ -1,0 +1,186 @@
+{{-- Accès › En salle : les compteurs du jour, qui est en salle (avec « Sortie »), et le journal des
+     passages, refus compris. Se redessine seule toutes les 30 secondes et après chaque scan. --}}
+@php
+    $t = fn (string $key, array $replace = []): string => __('access::access.'.$key, $replace);
+    $hours = fn (int $minutes): string => $minutes % 60 === 0
+        ? $t('duration.whole_hours', ['h' => intdiv($minutes, 60)])
+        : $t('duration.hours', ['h' => intdiv($minutes, 60), 'm' => str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT)]);
+    $badge = fn (string $kind): string => match ($kind) {
+        'in' => 'bg-success-soft text-success',
+        'out' => 'bg-surface-sunken text-ink',
+        default => 'bg-danger-soft text-danger',
+    };
+    $chip = 'ng-press inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-sm border px-3 py-1.5 text-sm font-bold';
+@endphp
+<div class="grid grid-cols-1 gap-5" wire:poll.30s>
+    <header class="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div class="min-w-0">
+            <h1 class="text-[34px] font-extrabold leading-none tracking-tight ng-condensed">{{ $t('room.title') }}</h1>
+            @if ($counts !== null)
+                <p class="mt-1 text-[13px] text-ink-muted">{{ $exitOnRescan ? $t('room.rule_on') : $t('room.rule_off') }} {{ $t('room.auto') }}</p>
+            @endif
+        </div>
+        @if (count($branches) > 1)
+            <div role="group" aria-label="{{ $t('room.branch') }}" class="flex flex-wrap gap-1 rounded-sm bg-surface-sunken p-1">
+                @foreach ($branches as $id => $name)
+                    <button type="button" wire:key="branch-{{ $id }}" wire:click="showBranch({{ $id }})" aria-pressed="{{ $branchId === $id ? 'true' : 'false' }}"
+                            @class(['ng-press h-9 rounded-xs px-3 text-sm font-bold', 'bg-surface shadow-sm' => $branchId === $id, 'text-ink-muted hover:text-ink' => $branchId !== $id])>{{ $name }}</button>
+                @endforeach
+            </div>
+        @endif
+        @if ($canConfigure)
+            <a href="{{ route('settings.access') }}" wire:navigate class="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-sm px-2 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken">
+                <x-ui.icon name="sliders-horizontal" :size="16" />{{ $t('room.settings') }}
+            </a>
+        @endif
+    </header>
+
+    @if ($notice !== '')
+        <p role="status" wire:key="notice-{{ md5($notice) }}" class="flex items-center gap-2 rounded-sm border border-success/30 bg-success-soft px-4 py-3 text-[15px] font-semibold text-success">
+            <x-ui.icon name="circle-check" :size="18" />{{ $notice }}
+        </p>
+    @endif
+    @if ($error !== '')
+        <p role="alert" class="flex items-center gap-2 rounded-sm border border-danger/40 bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger">
+            <x-ui.icon name="circle-alert" :size="18" />{{ $error }}
+        </p>
+    @endif
+
+    @if ($counts === null)
+        <p class="rounded-md border border-line bg-surface p-6 text-ink-muted">{{ $t('room.no_branch') }}</p>
+    @else
+        <section aria-label="{{ $t('room.inside') }}" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="rounded-md border border-ink bg-ink p-4 text-ink-inverse sm:p-5">
+                <p class="text-[13px] font-bold uppercase tracking-wide opacity-80">{{ $t('room.inside') }}</p>
+                <p class="mt-1 text-[44px] font-extrabold leading-none ng-condensed ng-tabular">{{ $counts['inside'] }}</p>
+            </div>
+            <div class="rounded-md border border-line bg-surface p-4 sm:p-5">
+                <p class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ $t('room.entries_today') }}</p>
+                <p class="mt-1 text-[44px] font-extrabold leading-none ng-condensed ng-tabular">{{ $counts['in'] }}</p>
+                <p class="mt-1 text-[13px] text-ink-muted">{{ $t('room.exits_today', ['count' => $counts['out']]) }}</p>
+            </div>
+            <div class="rounded-md border border-line bg-surface p-4 sm:p-5">
+                <p class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ $t('room.refused_today') }}</p>
+                <p @class(['mt-1 text-[44px] font-extrabold leading-none ng-condensed ng-tabular', 'text-danger' => $counts['refused'] + $counts['unknown'] > 0])>{{ $counts['refused'] + $counts['unknown'] }}</p>
+                <p class="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-ink-muted">
+                    @if ($counts['unknown'] > 0)
+                        <span>{{ $t('room.unknown_today', ['count' => $counts['unknown']]) }}</span>
+                    @endif
+                    @if ($counts['refused'] + $counts['unknown'] > 0)
+                        <button type="button" wire:click="narrow('refused')" class="font-bold text-brand-ink hover:underline">{{ $t('room.see_refused') }}</button>
+                    @endif
+                </p>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
+            <section class="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-3 sm:p-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div role="tablist" aria-label="{{ $t('room.title') }}" class="flex gap-1 rounded-sm bg-surface-sunken p-1">
+                        @foreach (['room' => count($inside), 'log' => null] as $key => $n)
+                            <button type="button" role="tab" wire:click="show('{{ $key }}')" aria-selected="{{ $tab === $key ? 'true' : 'false' }}"
+                                    @class(['ng-press inline-flex h-9 items-center gap-2 rounded-xs px-3 text-sm font-bold', 'bg-surface shadow-sm' => $tab === $key, 'text-ink-muted hover:text-ink' => $tab !== $key])>
+                                {{ $t('room.tabs.'.$key) }}
+                                @if ($n !== null)
+                                    <span class="rounded-full bg-ink px-2 text-[12px] leading-5 text-ink-inverse ng-tabular">{{ $counts['inside'] }}</span>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+                    <label class="relative ml-auto min-w-[14rem] flex-1 sm:max-w-xs">
+                        <span class="sr-only">{{ $t('room.search') }}</span>
+                        <x-ui.icon name="search" :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
+                        <input type="search" wire:model.live.debounce.250ms="search" placeholder="{{ $t('room.search') }}"
+                               class="h-10 w-full rounded-sm border border-line-control bg-surface pl-9 pr-3 text-[15px] focus:border-ink focus:outline-none">
+                    </label>
+                </div>
+
+                @if ($tab === 'room')
+                    @if ($inside === [])
+                        <p class="px-2 py-8 text-center text-ink-muted">{{ trim($search) === '' ? $t('room.empty') : $t('room.no_match') }}</p>
+                    @else
+                        <ul class="grid grid-cols-1 gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
+                            @foreach ($inside as $p)
+                                <li wire:key="in-{{ $p['id'] }}" class="flex items-center gap-3 rounded-sm border border-line bg-surface p-2.5">
+                                    @if ($p['photo'] !== null)
+                                        <img src="{{ $p['photo'] }}" alt="" class="size-11 shrink-0 rounded-xs object-cover">
+                                    @else
+                                        <span class="flex size-11 shrink-0 items-center justify-center rounded-xs bg-surface-sunken text-[15px] font-black ng-condensed" aria-hidden="true">{{ $p['initials'] }}</span>
+                                    @endif
+                                    <div class="min-w-0 flex-1">
+                                        @if ($p['url'] !== null)
+                                            <a href="{{ $p['url'] }}" wire:navigate class="block truncate text-[15px] font-bold hover:underline">{{ $p['name'] }}</a>
+                                        @else
+                                            <p class="truncate text-[15px] font-bold">{{ $p['name'] }}</p>
+                                        @endif
+                                        <p class="truncate text-[13px] text-ink-muted ng-tabular">{{ $t('room.since', ['time' => $p['time'], 'duration' => $p['duration']]) }}</p>
+                                    </div>
+                                    @if ($canExit)
+                                        <button type="button" wire:click="leave('{{ $p['id'] }}')" wire:loading.attr="disabled" wire:target="leave('{{ $p['id'] }}')"
+                                                aria-label="{{ $t('room.leave_label', ['name' => $p['name']]) }}"
+                                                class="ng-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-sm border border-line-control px-3 text-sm font-bold hover:border-ink disabled:opacity-60">
+                                            <x-ui.icon name="log-out" :size="16" />{{ $t('room.leave') }}
+                                        </button>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    <p class="px-1 text-[13px] text-ink-muted">{{ $t('room.stay_hint', ['duration' => $hours($stay)]) }}</p>
+                @else
+                    <div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ $t('room.tabs.log') }}">
+                        @foreach (['all', 'in', 'out', 'refused'] as $f)
+                            <button type="button" wire:click="narrow('{{ $f }}')" aria-pressed="{{ $filter === $f ? 'true' : 'false' }}"
+                                    @class([$chip, 'border-ink bg-ink text-ink-inverse' => $filter === $f, 'border-line-control bg-surface hover:border-ink' => $filter !== $f])>{{ $t('log.filters.'.$f) }}</button>
+                        @endforeach
+                    </div>
+                    @if ($log === [])
+                        <p class="px-2 py-8 text-center text-ink-muted">{{ trim($search) === '' ? $t('log.empty') : $t('room.no_match') }}</p>
+                    @else
+                        <ul class="grid grid-cols-1 divide-y divide-line">
+                            @foreach ($log as $l)
+                                <li wire:key="log-{{ $l['id'] }}" @class(['flex items-center gap-3 px-1 py-2.5', 'opacity-60' => $l['cancelled']])>
+                                    <span class="w-12 shrink-0 text-[14px] font-bold ng-tabular">{{ $l['time'] }}</span>
+                                    <span class="flex size-9 shrink-0 items-center justify-center rounded-xs bg-surface-sunken text-[13px] font-black ng-condensed" aria-hidden="true">{{ $l['initials'] }}</span>
+                                    <div class="min-w-0 flex-1">
+                                        <p @class(['truncate text-[15px] font-bold', 'line-through' => $l['cancelled']])>{{ $l['name'] }}</p>
+                                        @if ($l['detail'] !== '')
+                                            <p class="truncate text-[13px] text-ink-muted">{{ $l['detail'] }}</p>
+                                        @endif
+                                    </div>
+                                    <span @class(['inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[12px] font-bold', $badge($l['kind'])])>{{ $l['cancelled'] ? $t('log.cancelled') : $t('kinds.'.$l['kind']) }}</span>
+                                    <span class="hidden w-20 shrink-0 text-right text-[12px] text-ink-muted sm:block">{{ $l['source'] }}</span>
+                                    @if ($canExit && $l['kind'] === 'out' && ! $l['cancelled'])
+                                        <button type="button" wire:click="undoExit('{{ $l['id'] }}')" class="shrink-0 rounded-sm px-2 py-1 text-[13px] font-bold text-brand-ink hover:bg-surface-sunken">{{ $t('log.undo_exit') }}</button>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                @endif
+            </section>
+
+            <aside class="grid grid-cols-1 gap-3">
+                <div class="rounded-md border border-line bg-surface p-4">
+                    <p class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ $t('room.last') }}</p>
+                    @if ($last === null)
+                        <p class="mt-2 text-[14px] text-ink-muted">{{ $t('room.none_yet') }}</p>
+                    @else
+                        <div class="mt-2 flex items-center gap-3">
+                            @if ($last['photo'] !== null)
+                                <img src="{{ $last['photo'] }}" alt="" class="size-14 shrink-0 rounded-sm object-cover">
+                            @else
+                                <span class="flex size-14 shrink-0 items-center justify-center rounded-sm bg-surface-sunken text-xl font-black ng-condensed" aria-hidden="true">{{ $last['initials'] }}</span>
+                            @endif
+                            <div class="min-w-0">
+                                <p class="truncate text-[15px] font-bold">{{ $last['name'] }}</p>
+                                <p class="text-[13px] text-ink-muted ng-tabular">{{ $last['time'] }} · {{ $last['source'] }}</p>
+                                <span @class(['mt-1 inline-flex h-6 items-center rounded-full px-2 text-[12px] font-bold', $badge($last['kind'])])>{{ $t('kinds.'.$last['kind']) }}</span>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            </aside>
+        </div>
+    @endif
+</div>

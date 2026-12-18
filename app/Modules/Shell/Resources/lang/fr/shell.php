@@ -160,6 +160,16 @@ return [
             'manual' => 'Ou tapez le code',
             'submit' => 'Valider',
         ],
+        'exit' => [
+            'headline' => 'Sortie notée · :duration en salle',
+            'cancelled' => 'Sortie annulée · toujours en salle',
+            'minutes' => ':m min',
+            'hours' => ':h h :m',
+            'entered_at' => 'Entré à',
+            'left_at' => 'Sorti à',
+            'undo' => 'Annuler la sortie',
+            'foot' => 'Le 2e passage de la carte note la sortie : le client quitte la liste « En salle ».',
+        ],
         'entry' => [
             'counted' => 'Entrée · 1 séance comptée',
             'entered' => 'Accès autorisé · entrée notée',

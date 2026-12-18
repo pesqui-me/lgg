@@ -1,0 +1,238 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Access\Livewire;
+
+use App\Modules\Access\Actions\CancelExit;
+use App\Modules\Access\Actions\RecordExit;
+use App\Modules\Access\Enums\PassageKind;
+use App\Modules\Access\Exceptions\AccessRefused;
+use App\Modules\Access\Models\Passage;
+use App\Modules\Access\Queries\AccessRules;
+use App\Modules\Access\Queries\Room;
+use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Clients\Data\ClientCard;
+use App\Modules\Organization\Contracts\Branches;
+use App\Support\Branches\BranchContext;
+use App\Support\Clients\EntrySource;
+use App\Support\I18n\Translate;
+use App\Support\Ui\Initials;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+
+/**
+ * Accès › En salle : qui est dans la salle en ce moment (avec « Sortie »), les compteurs du jour et
+ * le journal des passages, refus et cartes inconnues compris. La page se met à jour seule.
+ */
+#[Layout('layouts::admin')]
+final class RoomPage extends Component
+{
+    public const array TABS = ['room', 'log'];
+
+    public const array FILTERS = ['all', 'in', 'out', 'refused'];
+
+    #[Url(except: 'room')]
+    public string $tab = 'room';
+
+    #[Url(except: 'all')]
+    public string $filter = 'all';
+
+    public string $search = '';
+
+    /** La salle affichée : celle du poste, ou celle choisie en vue consolidée (direction). */
+    #[Locked]
+    public ?int $branch = null;
+
+    public string $notice = '';
+
+    public string $error = '';
+
+    public function mount(BranchContext $context, Branches $branches): void
+    {
+        abort_unless(Gate::allows('access.view'), 403);
+        if (! in_array($this->tab, self::TABS, true)) {
+            $this->tab = 'room';
+        }
+        if (! in_array($this->filter, self::FILTERS, true)) {
+            $this->filter = 'all';
+        }
+        $this->branch = $context->id() ?? ($branches->activeIds()[0] ?? null);
+    }
+
+    public function show(string $tab): void
+    {
+        $this->tab = in_array($tab, self::TABS, true) ? $tab : 'room';
+    }
+
+    public function narrow(string $filter): void
+    {
+        $this->filter = in_array($filter, self::FILTERS, true) ? $filter : 'all';
+        $this->tab = 'log';
+    }
+
+    public function showBranch(int $branchId, BranchContext $context, Branches $branches): void
+    {
+        if ($context->id() === null && in_array($branchId, $branches->activeIds(), true)) {
+            $this->branch = $branchId;
+            $this->reset('notice', 'error');
+        }
+    }
+
+    /** « Sortie » sur une ligne de la liste : le client quitte la salle maintenant. */
+    public function leave(string $passageId, RecordExit $exit, Clients $clients): void
+    {
+        abort_unless(Gate::allows('access.view') && Gate::allows('entitlements.enter'), 403);
+        $entrance = $this->passage($passageId, PassageKind::In);
+        $this->reset('notice', 'error');
+        try {
+            $exit->handle((int) $entrance->person_id, $entrance->branch_id, EntrySource::Desk, self::actor());
+        } catch (AccessRefused $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+        $name = $clients->findById((int) $entrance->person_id)->name ?? '';
+        $this->notice = Translate::text('access::access.room.left', ['name' => $name]);
+    }
+
+    /** Une sortie notée par erreur : le client revient dans la liste. */
+    public function undoExit(string $passageId, CancelExit $cancel, Clients $clients): void
+    {
+        abort_unless(Gate::allows('access.view') && Gate::allows('entitlements.enter'), 403);
+        $exit = $this->passage($passageId, PassageKind::Out);
+        $this->reset('notice', 'error');
+        try {
+            $cancel->handle($exit, self::actor());
+        } catch (AccessRefused $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+        $name = $clients->findById((int) $exit->person_id)->name ?? '';
+        $this->notice = Translate::text('access::access.room.exit_cancelled', ['name' => $name]);
+    }
+
+    /** Une entrée ou une sortie au scan, ailleurs sur l'écran : la liste se redessine. */
+    #[On('entry-changed')]
+    public function refreshRoom(): void {}
+
+    public function render(Room $room, AccessRules $rules, Clients $clients, Branches $branches, BranchContext $context): View
+    {
+        // Dans une salle, on ne voit que sa salle, quoi que dise la page.
+        $branchId = $context->id() ?? $this->branch;
+        $data = ['branchId' => $branchId, 'branches' => [], 'inside' => [], 'log' => [], 'counts' => null, 'last' => null, 'stay' => AccessRules::DEFAULT_STAY, 'exitOnRescan' => true];
+        if ($context->id() === null) {
+            $data['branches'] = $branches->names($branches->activeIds());
+        }
+
+        if ($branchId !== null) {
+            $now = CarbonImmutable::now();
+            $timezone = $room->timezone($branchId);
+            $inside = $room->inside($branchId, $now);
+            $log = $room->journal($branchId, $now, match ($this->filter) {
+                'in' => [PassageKind::In],
+                'out' => [PassageKind::Out],
+                'refused' => [PassageKind::Refused, PassageKind::Unknown],
+                default => [],
+            });
+            $last = $room->last($branchId);
+            $ids = array_values(array_unique(array_filter(array_map(
+                fn (Passage $p): ?int => $p->person_id,
+                [...$inside, ...$log, ...($last === null ? [] : [$last])],
+            ))));
+            $cards = $clients->findMany($ids);
+            $term = mb_strtolower(trim($this->search));
+
+            $data['inside'] = array_values(array_filter(
+                array_map(fn (Passage $p): array => $this->line($p, $cards, $timezone, $now), $inside),
+                fn (array $line): bool => $term === '' || str_contains(mb_strtolower($line['name'].' '.$line['code']), $term),
+            ));
+            $data['log'] = array_values(array_filter(
+                array_map(fn (Passage $p): array => $this->line($p, $cards, $timezone, $now), $log),
+                fn (array $line): bool => $term === '' || str_contains(mb_strtolower($line['name'].' '.$line['code']), $term),
+            ));
+            $data['counts'] = $room->counts($branchId, $now) + ['inside' => count($inside)];
+            $data['last'] = $last === null ? null : $this->line($last, $cards, $timezone, $now);
+            $data['stay'] = $rules->stayMinutes($branchId);
+            $data['exitOnRescan'] = $rules->exitOnRescan($branchId);
+        }
+
+        return view('access::livewire.room', $data + [
+            'canExit' => Gate::allows('entitlements.enter'),
+            'canConfigure' => Gate::allows('access.configure'),
+        ])->title(Translate::text('access::access.room.title'));
+    }
+
+    /**
+     * Une ligne lisible : nom, code, heure, durée, verdict et détail.
+     *
+     * @param  array<int, ClientCard>  $cards
+     * @return array{id: string, kind: string, name: string, code: string, initials: string, photo: string|null, time: string, duration: string, detail: string, source: string, cancelled: bool, url: string|null}
+     */
+    private function line(Passage $p, array $cards, string $timezone, CarbonImmutable $now): array
+    {
+        $card = $p->person_id === null ? null : ($cards[$p->person_id] ?? null);
+        $t = fn (string $key, array $replace = []): string => Translate::text('access::access.'.$key, $replace);
+        $name = $card === null ? ($p->person_id === null ? $t('log.unknown_card') : $t('log.removed_client')) : $card->name;
+        $since = $p->kind === PassageKind::Out && $p->entrance !== null ? $p->entrance->happened_at : $p->happened_at;
+        $until = $p->kind === PassageKind::Out ? $p->happened_at : $now;
+        $detail = match ($p->kind) {
+            PassageKind::In => $p->isCancelled() ? $t('log.in_cancelled') : '',
+            PassageKind::Out => $t('log.stayed', ['duration' => self::duration($since, $until)]),
+            PassageKind::Refused => $t('reasons.'.($p->reason ?? 'none')),
+            PassageKind::Unknown => $t('log.unknown_code', ['code' => (string) $p->code]),
+        };
+
+        return [
+            'id' => $p->public_id,
+            'kind' => $p->kind->value,
+            'name' => $name,
+            'code' => $card === null ? (string) $p->code : $card->code,
+            'initials' => $card === null ? '?' : Initials::of($card->name),
+            'photo' => $card?->photoUrl,
+            'time' => $p->happened_at->setTimezone($timezone)->format('H:i'),
+            'duration' => self::duration($p->happened_at, $now),
+            'detail' => $detail,
+            'source' => $t('sources.'.$p->source->value),
+            'cancelled' => $p->isCancelled(),
+            'url' => $card !== null && Route::has('clients.show') ? route('clients.show', $card->publicId) : null,
+        ];
+    }
+
+    private static function duration(CarbonImmutable $from, CarbonImmutable $to): string
+    {
+        $minutes = max(0, intdiv($to->getTimestamp() - $from->getTimestamp(), 60));
+        if ($minutes < 60) {
+            return Translate::text('access::access.duration.minutes', ['m' => $minutes]);
+        }
+
+        return Translate::text('access::access.duration.hours', ['h' => intdiv($minutes, 60), 'm' => str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT)]);
+    }
+
+    private function passage(string $publicId, PassageKind $kind): Passage
+    {
+        $passage = Passage::query()->withoutGlobalScope('branch')
+            ->where('public_id', $publicId)
+            ->where('kind', $kind->value)
+            ->where('branch_id', app(BranchContext::class)->id() ?? $this->branch)
+            ->first();
+        abort_if($passage === null, 404);
+
+        return $passage;
+    }
+
+    private static function actor(): ?int
+    {
+        $id = auth()->id();
+
+        return is_int($id) ? $id : null;
+    }
+}

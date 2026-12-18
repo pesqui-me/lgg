@@ -317,7 +317,8 @@ describe('scan', function (): void {
         entryNow();
         entryAt('10:20:00');
         entryNow();
-        entryAt('10:40:00');
+        // Plus de 2 h après : le client n'est plus « en salle », sa carte n'est pas une sortie.
+        entryAt('12:40:00');
 
         Livewire::actingAs($this->reception)->test(Scan::class)
             ->call('scan', $this->person->code)

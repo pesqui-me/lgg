@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Entitlements\Actions;
 
+use App\Modules\Entitlements\Events\EntryUndone;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Models\EntitlementEntry;
 use Carbon\CarbonImmutable;
@@ -32,6 +33,7 @@ final readonly class UndoEntry
             'undone_by' => $by,
             'undo_reason' => $reason === '' ? null : mb_substr($reason, 0, 300),
         ])->save();
+        event(new EntryUndone($entry->public_id, $entry->person_id, $entry->branch_id, $by));
 
         return $entry;
     }

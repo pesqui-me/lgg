@@ -160,6 +160,16 @@ return [
             'manual' => 'Or type the code',
             'submit' => 'Confirm',
         ],
+        'exit' => [
+            'headline' => 'Exit recorded · :duration inside',
+            'cancelled' => 'Exit cancelled · still inside',
+            'minutes' => ':m min',
+            'hours' => ':h h :m',
+            'entered_at' => 'Came in at',
+            'left_at' => 'Left at',
+            'undo' => 'Cancel exit',
+            'foot' => 'Scanning the card a second time records the exit: the client leaves the “In the gym” list.',
+        ],
         'entry' => [
             'counted' => 'Entry · 1 session used',
             'entered' => 'Access granted · entry recorded',

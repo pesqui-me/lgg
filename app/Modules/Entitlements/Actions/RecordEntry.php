@@ -6,6 +6,7 @@ namespace App\Modules\Entitlements\Actions;
 
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
+use App\Modules\Entitlements\Events\ClientEntered;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Models\AccessBlock;
 use App\Modules\Entitlements\Models\Entitlement;
@@ -25,7 +26,8 @@ use Illuminate\Support\Facades\DB;
  *   l'entrée déjà notée (wasRecentlyCreated = false).
  * - Un accès bloqué par le gérant n'entre pas, quels que soient ses droits.
  *
- * Le module Accès branchera les tourniquets sur cette même action.
+ * Le module Accès branchera les tourniquets sur cette même action ; il tient le journal des
+ * passages à partir de l'événement ClientEntered.
  */
 final readonly class RecordEntry
 {
@@ -96,7 +98,7 @@ final readonly class RecordEntry
 
     private function create(Entitlement $right, int $personId, int $branchId, EntrySource $source, ?int $by, CarbonImmutable $now, bool $counted): EntitlementEntry
     {
-        return EntitlementEntry::query()->create([
+        $entry = EntitlementEntry::query()->create([
             'person_id' => $personId,
             'branch_id' => $branchId,
             'entitlement_id' => $right->id,
@@ -105,5 +107,9 @@ final readonly class RecordEntry
             'entered_at' => $now,
             'created_by' => $by,
         ]);
+        // Le journal des passages (module Accès) note l'entrée une fois la transaction validée.
+        event(new ClientEntered($entry->public_id, $personId, $branchId, $source->value, $now, $by));
+
+        return $entry;
     }
 }
