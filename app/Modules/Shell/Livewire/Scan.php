@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Shell\Livewire;
 
+use App\Modules\Identity\Contracts\StaffApprovals;
+use App\Modules\Identity\Exceptions\StationRefused;
+use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Shell\Data\ScanCard;
 use App\Modules\Shell\Enums\ScanResult;
 use App\Modules\Shell\Queries\ScanLookup;
+use App\Support\Access\LetInMotive;
 use App\Support\Access\PassageExit;
 use App\Support\Access\Passages;
 use App\Support\Branches\BranchContext;
@@ -15,6 +19,7 @@ use App\Support\Clients\ClientEntries;
 use App\Support\Clients\ClientEntry;
 use App\Support\Clients\EntrySource;
 use App\Support\I18n\Translate;
+use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
@@ -45,6 +50,19 @@ final class Scan extends Component
     /** Le gérant a été prévenu pour cette fiche (client bloqué à l'accueil). */
     public string $alerted = '';
 
+    /** « Laisser entrer » ouvert pour cette fiche ('' = fermé) : motif, mot libre, code du gérant. */
+    public string $letting = '';
+
+    public string $motive = '';
+
+    public string $letNote = '';
+
+    public string $approverId = '';
+
+    public string $approverPin = '';
+
+    public string $letError = '';
+
     public function mount(): void
     {
         $last = self::history()[0] ?? null;
@@ -67,6 +85,7 @@ final class Scan extends Component
         }
 
         $this->alerted = '';
+        $this->resetLetIn();
         // Un client déjà en salle qui repasse sa carte : c'est sa sortie (si la salle le veut).
         $exit = $card->personId === null ? null : $this->exitIfInside($card->personId);
         if ($exit !== null) {
@@ -133,6 +152,102 @@ final class Scan extends Component
         $this->dispatch('entry-changed');
     }
 
+    /** « Laisser entrer » sur la fiche d'un client refusé : le choix du motif s'ouvre. */
+    public function openLetIn(): void
+    {
+        abort_unless(Gate::allows('access.view') && Gate::allows('entitlements.enter'), 403);
+        $this->resetLetIn();
+        $this->letting = $this->code;
+    }
+
+    public function closeLetIn(): void
+    {
+        $this->resetLetIn();
+    }
+
+    public function pickMotive(string $motive): void
+    {
+        $this->motive = LetInMotive::tryFrom($motive) === null ? '' : $motive;
+        $this->letError = '';
+    }
+
+    /** Laisse entrer : motif obligatoire, code du gérant quand la salle le demande. */
+    public function confirmLetIn(ScanLookup $lookup, StaffApprovals $approvals): void
+    {
+        abort_unless(Gate::allows('access.view') && Gate::allows('entitlements.enter') && app()->bound(Passages::class), 403);
+        $branchId = app(BranchContext::class)->id();
+        $card = $this->letting === '' || $this->letting !== $this->code ? null : $lookup->lookup($this->code);
+        if ($branchId === null || $card === null || $card->personId === null || $card->result !== ScanResult::Refused) {
+            $this->resetLetIn();
+
+            return;
+        }
+        $this->letError = '';
+        $motive = LetInMotive::tryFrom($this->motive);
+        if ($motive === null) {
+            $this->letError = Translate::text('shell::shell.scan.let_in.pick_motive');
+
+            return;
+        }
+        $rule = $lookup->letInRule($card->personId, (string) $card->verdict);
+        if ($rule === null) {
+            $this->resetLetIn();
+
+            return;
+        }
+        $approvedBy = null;
+        if ($rule->needsCode) {
+            $approvedBy = (int) $this->approverId;
+            if (! array_key_exists($approvedBy, $approvals->approvers($branchId, 'access.let_in'))) {
+                $this->letError = Translate::text('shell::shell.scan.let_in.pick_manager');
+
+                return;
+            }
+            try {
+                $approvals->approve($approvedBy, $this->approverPin, $branchId, 'access.let_in');
+            } catch (StationRefused $e) {
+                $this->letError = $e->getMessage();
+                $this->approverPin = '';
+
+                return;
+            }
+        }
+
+        try {
+            $let = app(Passages::class)->letIn($card->personId, $branchId, (string) $card->verdict, $motive, $this->letNote, EntrySource::Scan, self::actor(), $approvedBy);
+        } catch (DomainException $e) {
+            $this->letError = $e->getMessage();
+
+            return;
+        }
+        $this->resetLetIn();
+        $this->remember($lookup->letIn($card, $let), null, replace: true, let: $let->id);
+        $this->dispatch('entry-changed');
+    }
+
+    /** Laissé entrer par erreur : annulé pendant 15 minutes par l'accueil. */
+    public function undoLetIn(ScanLookup $lookup): void
+    {
+        abort_unless(Gate::allows('entitlements.enter') && app()->bound(Passages::class), 403);
+        $history = self::history();
+        $letId = $history[0]['let'] ?? null;
+        if ($letId === null || ($history[0]['code'] ?? null) !== $this->code) {
+            return;
+        }
+        $current = app(Passages::class)->findLetIn($letId);
+        if ($current === null || ! $current->undoable()) {
+            return;
+        }
+
+        try {
+            $let = app(Passages::class)->cancelLetIn($letId, self::actor());
+        } catch (DomainException) {
+            return;
+        }
+        $this->remember($lookup->letIn($lookup->lookup($this->code), $let), null, replace: true, let: $let->id);
+        $this->dispatch('entry-changed');
+    }
+
     /** Client en pause qui revient plus tôt : la pause s'arrête aujourd'hui et il entre. */
     public function resumeAndEnter(ScanLookup $lookup): void
     {
@@ -178,9 +293,30 @@ final class Scan extends Component
         $exitId = $current ? ($history[0]['exit'] ?? null) : null;
         $exit = $exitId !== null && app()->bound(Passages::class) ? app(Passages::class)->findExit($exitId) : null;
 
+        $letId = $current ? ($history[0]['let'] ?? null) : null;
+        $let = $letId !== null && app()->bound(Passages::class) ? app(Passages::class)->findLetIn($letId) : null;
+
         $card = $this->code === '' ? null : $lookup->lookup($this->code, $entry);
         if ($card !== null && $exit !== null) {
             $card = $lookup->exited($card, $exit);
+        }
+        if ($card !== null && $let !== null) {
+            $card = $lookup->letIn($card, $let);
+        }
+        // Le formulaire « Laisser entrer » : le motif, et le code du gérant quand il le faut.
+        $letIn = null;
+        if ($card !== null && $this->letting === $this->code && $card->result === ScanResult::Refused && $card->personId !== null) {
+            $rule = $lookup->letInRule($card->personId, (string) $card->verdict);
+            $branchId = app(BranchContext::class)->id();
+            if ($rule !== null && $branchId !== null) {
+                $letIn = [
+                    'rule' => $rule,
+                    'first' => explode(' ', (string) $card->name)[0],
+                    'approvers' => $rule->needsCode ? app(StaffApprovals::class)->approvers($branchId, 'access.let_in') : [],
+                    'month' => CarbonImmutable::now()->settings(['locale' => app()->getLocale()])->isoFormat('MMMM'),
+                    'last' => $rule->lastOn?->setTimezone(app(Branches::class)->timezone($branchId) ?? (string) config('app.timezone'))->format('d/m') ?? '',
+                ];
+            }
         }
         if ($card !== null && $this->alerted === $this->code && $card->result === ScanResult::Refused) {
             $card = $card->alerted(Translate::text('shell::shell.scan.entry.info.manager_alerted'));
@@ -191,6 +327,7 @@ final class Scan extends Component
             'at' => $current ? $history[0]['at'] : null,
             // Les lignes au-dessus de la fiche : les scans d'avant celui qui est affiché.
             'earlier' => $this->inline && $current ? array_slice($history, 1, 2) : [],
+            'letIn' => $letIn,
         ]);
     }
 
@@ -240,7 +377,12 @@ final class Scan extends Component
         app(Passages::class)->refused($card->result === ScanResult::Refused ? $card->personId : null, $card->code, $branchId, $reason, EntrySource::Scan, self::actor());
     }
 
-    private function remember(ScanCard $card, ?ClientEntry $entry, bool $replace = false, ?string $exit = null): void
+    private function resetLetIn(): void
+    {
+        $this->reset('letting', 'motive', 'letNote', 'approverId', 'approverPin', 'letError');
+    }
+
+    private function remember(ScanCard $card, ?ClientEntry $entry, bool $replace = false, ?string $exit = null, ?string $let = null): void
     {
         $history = self::history();
         // Repris après une pause : la ligne du refus est remplacée par celle de l'entrée.
@@ -256,6 +398,7 @@ final class Scan extends Component
             'entry' => $entry?->id,
             'repeat' => $entry !== null && $entry->repeat,
             'exit' => $exit,
+            'let' => $let,
         ]);
         session()->put(self::SESSION, array_slice($history, 0, self::KEEP));
         $this->code = $card->code;
@@ -269,7 +412,7 @@ final class Scan extends Component
     }
 
     /**
-     * @return list<array{code: string, name: string|null, headline: string, result: string, at: int, entry: string|null, repeat: bool, exit: string|null}>
+     * @return list<array{code: string, name: string|null, headline: string, result: string, at: int, entry: string|null, repeat: bool, exit: string|null, let: string|null}>
      */
     private static function history(): array
     {
@@ -287,6 +430,7 @@ final class Scan extends Component
                     'entry' => is_string($entry['entry'] ?? null) ? $entry['entry'] : null,
                     'repeat' => ($entry['repeat'] ?? false) === true,
                     'exit' => is_string($entry['exit'] ?? null) ? $entry['exit'] : null,
+                    'let' => is_string($entry['let'] ?? null) ? $entry['let'] : null,
                 ];
             }
         }

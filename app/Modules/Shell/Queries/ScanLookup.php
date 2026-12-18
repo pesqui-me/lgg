@@ -12,7 +12,10 @@ use App\Modules\Shell\Data\ScanAction;
 use App\Modules\Shell\Data\ScanCard;
 use App\Modules\Shell\Data\ScanFact;
 use App\Modules\Shell\Enums\ScanResult;
+use App\Support\Access\LetInRule;
 use App\Support\Access\PassageExit;
+use App\Support\Access\PassageLetIn;
+use App\Support\Access\Passages;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\AccessAlerts;
 use App\Support\Clients\AccessCheck;
@@ -75,6 +78,11 @@ final readonly class ScanLookup
         $paused = $check->verdict === AccessVerdict::Paused && $this->canEnter() && Gate::allows('entitlements.pause');
         $subtitle = implode(' · ', array_filter([$client->code, $check->offerName]));
         $t = fn (string $key, array $replace = []): string => Translate::text('shell::shell.scan.entry.'.$key, $replace);
+        $actions = $this->actions($check, $client, resume: $paused);
+        // Refusé : « Laisser entrer » quand la salle le permet (motif, et au-delà le code du gérant).
+        if ($refused && $this->letInRule($client->id, $check->verdict->value) !== null) {
+            $actions[] = new ScanAction($t('let_in'), 'user-check', null, call: 'openLetIn');
+        }
 
         return new ScanCard(
             $code,
@@ -84,7 +92,7 @@ final readonly class ScanLookup
             Initials::of($client->name),
             $subtitle,
             $this->facts($check, $client),
-            $this->actions($check, $client, resume: $paused),
+            $actions,
             $client->photoUrl,
             $client->convention?->name,
             $client->convention?->color,
@@ -104,6 +112,59 @@ final readonly class ScanLookup
                 default => null,
             },
             $check->verdict->value,
+        );
+    }
+
+    /**
+     * Peut-on laisser entrer ce client refusé, et à quelles conditions (null : non).
+     */
+    public function letInRule(int $personId, string $verdict): ?LetInRule
+    {
+        $branchId = $this->context->id();
+        if ($branchId === null || ! $this->canEnter() || ! Gate::allows('access.view') || ! app()->bound(Passages::class)) {
+            return null;
+        }
+        $by = auth()->id();
+
+        return app(Passages::class)->letInRule($personId, $branchId, $verdict, is_int($by) ? $by : null);
+    }
+
+    /**
+     * La fiche d'un client laissé entrer : le motif, le gérant prévenu, « à régulariser », et
+     * « Annuler » pendant 15 minutes.
+     */
+    public function letIn(ScanCard $card, PassageLetIn $let): ScanCard
+    {
+        $t = fn (string $key, array $replace = []): string => Translate::text('shell::shell.scan.let_in.'.$key, $replace);
+        $timezone = $this->context->id() === null ? (string) config('app.timezone') : ($this->branches->timezone((int) $this->context->id()) ?? (string) config('app.timezone'));
+        $cancelled = $let->cancelledAt !== null;
+        $motive = $let->note ?? Translate::text('shell::shell.scan.let_in.motives.'.$let->motive->value);
+
+        $actions = array_values(array_filter($card->actions, fn (ScanAction $a): bool => $a->call === null));
+        if ($let->undoable() && $this->canEnter()) {
+            array_unshift($actions, new ScanAction($t('undo'), 'undo-2', null, call: 'undoLetIn'));
+        }
+
+        return new ScanCard(
+            $card->code,
+            $cancelled ? ScanResult::Undone : ScanResult::Allowed,
+            $cancelled ? $t('cancelled') : $t('headline', ['motive' => $motive]),
+            $card->name,
+            $card->initials,
+            $card->subtitle,
+            $card->facts,
+            $actions,
+            $card->photoUrl,
+            $card->partner,
+            $card->partnerColor,
+            $card->notes,
+            $card->warnings,
+            $card->personId,
+            $card->sessions,
+            $cancelled ? null : $t('info'),
+            'warning',
+            $cancelled ? null : ($let->undoable() ? $t('foot_undo', ['time' => $let->undoUntil()->setTimezone($timezone)->format('H:i')]) : $t('foot')),
+            $card->verdict,
         );
     }
 

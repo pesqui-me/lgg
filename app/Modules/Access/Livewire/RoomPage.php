@@ -10,6 +10,7 @@ use App\Modules\Access\Enums\PassageKind;
 use App\Modules\Access\Exceptions\AccessRefused;
 use App\Modules\Access\Models\Passage;
 use App\Modules\Access\Queries\AccessRules;
+use App\Modules\Access\Queries\LetIns;
 use App\Modules\Access\Queries\Room;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
@@ -37,7 +38,7 @@ final class RoomPage extends Component
 {
     public const array TABS = ['room', 'log'];
 
-    public const array FILTERS = ['all', 'in', 'out', 'refused'];
+    public const array FILTERS = ['all', 'in', 'out', 'refused', 'let_in'];
 
     #[Url(except: 'room')]
     public string $tab = 'room';
@@ -124,11 +125,11 @@ final class RoomPage extends Component
     #[On('entry-changed')]
     public function refreshRoom(): void {}
 
-    public function render(Room $room, AccessRules $rules, Clients $clients, Branches $branches, BranchContext $context): View
+    public function render(Room $room, AccessRules $rules, LetIns $letIns, Clients $clients, Branches $branches, BranchContext $context): View
     {
         // Dans une salle, on ne voit que sa salle, quoi que dise la page.
         $branchId = $context->id() ?? $this->branch;
-        $data = ['branchId' => $branchId, 'branches' => [], 'inside' => [], 'log' => [], 'counts' => null, 'last' => null, 'stay' => AccessRules::DEFAULT_STAY, 'exitOnRescan' => true];
+        $data = ['branchId' => $branchId, 'branches' => [], 'inside' => [], 'log' => [], 'counts' => null, 'last' => null, 'stay' => AccessRules::DEFAULT_STAY, 'exitOnRescan' => true, 'pending' => 0];
         if ($context->id() === null) {
             $data['branches'] = $branches->names($branches->activeIds());
         }
@@ -137,12 +138,15 @@ final class RoomPage extends Component
             $now = CarbonImmutable::now();
             $timezone = $room->timezone($branchId);
             $inside = $room->inside($branchId, $now);
-            $log = $room->journal($branchId, $now, match ($this->filter) {
+            // « À régulariser » : les clients laissés entrer, sur 31 jours, toujours sans droit valable.
+            $pending = $letIns->pending($branchId, $now);
+            $log = $this->filter === 'let_in' ? $pending : $room->journal($branchId, $now, match ($this->filter) {
                 'in' => [PassageKind::In],
                 'out' => [PassageKind::Out],
                 'refused' => [PassageKind::Refused, PassageKind::Unknown],
                 default => [],
             });
+            $data['pending'] = count($pending);
             $last = $room->last($branchId);
             $ids = array_values(array_unique(array_filter(array_map(
                 fn (Passage $p): ?int => $p->person_id,
@@ -175,7 +179,7 @@ final class RoomPage extends Component
      * Une ligne lisible : nom, code, heure, durée, verdict et détail.
      *
      * @param  array<int, ClientCard>  $cards
-     * @return array{id: string, kind: string, name: string, code: string, initials: string, photo: string|null, time: string, duration: string, detail: string, source: string, cancelled: bool, url: string|null}
+     * @return array{id: string, kind: string, day: string, name: string, code: string, initials: string, photo: string|null, time: string, duration: string, detail: string, source: string, cancelled: bool, url: string|null}
      */
     private function line(Passage $p, array $cards, string $timezone, CarbonImmutable $now): array
     {
@@ -184,8 +188,13 @@ final class RoomPage extends Component
         $name = $card === null ? ($p->person_id === null ? $t('log.unknown_card') : $t('log.removed_client')) : $card->name;
         $since = $p->kind === PassageKind::Out && $p->entrance !== null ? $p->entrance->happened_at : $p->happened_at;
         $until = $p->kind === PassageKind::Out ? $p->happened_at : $now;
+        $letIn = $p->isLetIn();
         $detail = match ($p->kind) {
-            PassageKind::In => $p->isCancelled() ? $t('log.in_cancelled') : '',
+            PassageKind::In => match (true) {
+                $p->isCancelled() => $t('log.in_cancelled'),
+                $letIn => $t('log.let_in_detail', ['why' => $t('reasons.'.($p->verdict ?? 'none')), 'motive' => $p->note ?? $t('let_in.motives.'.($p->motive->value ?? 'other'))]),
+                default => '',
+            },
             PassageKind::Out => $t('log.stayed', ['duration' => self::duration($since, $until)]),
             PassageKind::Refused => $t('reasons.'.($p->reason ?? 'none')),
             PassageKind::Unknown => $t('log.unknown_code', ['code' => (string) $p->code]),
@@ -193,7 +202,8 @@ final class RoomPage extends Component
 
         return [
             'id' => $p->public_id,
-            'kind' => $p->kind->value,
+            'kind' => $letIn ? 'let_in' : $p->kind->value,
+            'day' => $p->happened_at->setTimezone($timezone)->settings(['locale' => app()->getLocale()])->isoFormat('D MMMM'),
             'name' => $name,
             'code' => $card === null ? (string) $p->code : $card->code,
             'initials' => $card === null ? '?' : Initials::of($card->name),

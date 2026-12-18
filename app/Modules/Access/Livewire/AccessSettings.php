@@ -59,6 +59,20 @@ final class AccessSettings extends Component
         $this->save($branch, fn () => $update->handle($branch->id, stayMinutes: $minutes, by: self::actor()));
     }
 
+    public function flipLetIn(AccessRules $rules, UpdateAccessRules $update, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $this->save($branch, fn () => $update->handle($branch->id, by: self::actor(), letIn: ! $rules->letIn($branch->id)));
+    }
+
+    public function letInFree(int $times, UpdateAccessRules $update, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $this->save($branch, fn () => $update->handle($branch->id, by: self::actor(), letInFree: $times));
+    }
+
     public function render(AccessRules $rules, Branches $branches, BranchContext $context): View
     {
         $list = $this->branches($branches, $context);
@@ -70,6 +84,9 @@ final class AccessSettings extends Component
             'exitOnRescan' => $branch instanceof BranchCard && $rules->exitOnRescan($branch->id),
             'stay' => $branch instanceof BranchCard ? $rules->stayMinutes($branch->id) : AccessRules::DEFAULT_STAY,
             'choices' => AccessRules::STAY_CHOICES,
+            'letIn' => $branch instanceof BranchCard && $rules->letIn($branch->id),
+            'letInFree' => $branch instanceof BranchCard ? $rules->letInFree($branch->id) : AccessRules::DEFAULT_LET_IN_FREE,
+            'freeChoices' => AccessRules::LET_IN_FREE_CHOICES,
         ])->title(Translate::text('access::access.settings.title'));
     }
 

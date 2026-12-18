@@ -32,7 +32,32 @@ final readonly class AccessRules
      */
     public const int REPEAT_MINUTES = 15;
 
+    /** L'accueil peut « laisser entrer quand même » un client refusé (motif obligatoire). */
+    public const string LET_IN = 'access.let_in';
+
+    /** Fois par client et par mois où l'accueil laisse entrer sans le code du gérant (0 : toujours le code). */
+    public const string LET_IN_FREE = 'access.let_in_free';
+
+    public const int DEFAULT_LET_IN_FREE = 1;
+
+    public const array LET_IN_FREE_CHOICES = [0, 1, 2, 3];
+
+    public const int LET_IN_FREE_MAX = 10;
+
+    /** Les refus qu'on peut passer outre ; un accès bloqué demande toujours le code du gérant. */
+    public const array LET_IN_VERDICTS = ['expired', 'none', 'exhausted', 'paused', 'elsewhere', 'scheduled', 'blocked'];
+
     public function __construct(private Settings $settings) {}
+
+    public function letIn(int $branchId): bool
+    {
+        return (bool) $this->settings->get(self::LET_IN, $branchId);
+    }
+
+    public function letInFree(int $branchId): int
+    {
+        return max(0, min(self::LET_IN_FREE_MAX, (int) $this->settings->get(self::LET_IN_FREE, $branchId)));
+    }
 
     public function exitOnRescan(int $branchId): bool
     {

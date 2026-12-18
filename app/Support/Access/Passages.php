@@ -33,4 +33,25 @@ interface Passages
      * @throws DomainException
      */
     public function cancelExit(string $exitId, ?int $by = null): PassageExit;
+
+    /**
+     * Peut-on laisser entrer ce client refusé (motif d'accès $verdict) et faut-il le code du
+     * gérant ? Null : la salle ne le permet pas, ou ce refus ne se passe pas outre.
+     */
+    public function letInRule(int $personId, int $branchId, string $verdict, ?int $by = null): ?LetInRule;
+
+    /**
+     * Laisse entrer quand même : le passage est noté avec le motif, le gérant est prévenu et le
+     * client est « à régulariser ». $approvedBy : le gérant dont le code vient d'être vérifié.
+     *
+     * @throws DomainException
+     */
+    public function letIn(int $personId, int $branchId, string $verdict, LetInMotive $motive, ?string $note, EntrySource $source, ?int $by = null, ?int $approvedBy = null): PassageLetIn;
+
+    public function findLetIn(string $passageId): ?PassageLetIn;
+
+    /**
+     * @throws DomainException
+     */
+    public function cancelLetIn(string $passageId, ?int $by = null): PassageLetIn;
 }

@@ -11,20 +11,31 @@ use App\Modules\Organization\Enums\SettingScope;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Réglages › Accès (direction) : la sortie au 2e passage et la durée après laquelle un client
- * sans sortie notée quitte « En salle », pour une salle.
+ * Réglages › Accès (direction) : la sortie au 2e passage, la durée après laquelle un client
+ * sans sortie notée quitte « En salle », et « laisser entrer quand même » (permis, combien de
+ * fois par mois sans le code du gérant), pour une salle.
  */
 final readonly class UpdateAccessRules
 {
     public function __construct(private UpdateSetting $settings) {}
 
-    public function handle(int $branchId, ?bool $exitOnRescan = null, ?int $stayMinutes = null, ?int $by = null): void
+    public function handle(int $branchId, ?bool $exitOnRescan = null, ?int $stayMinutes = null, ?int $by = null, ?bool $letIn = null, ?int $letInFree = null): void
     {
         if ($stayMinutes !== null && ($stayMinutes < AccessRules::STAY_MIN || $stayMinutes > AccessRules::STAY_MAX)) {
             throw AccessRefused::because('stay_range', ['min' => AccessRules::STAY_MIN, 'max' => AccessRules::STAY_MAX]);
         }
 
-        DB::transaction(function () use ($branchId, $exitOnRescan, $stayMinutes, $by): void {
+        if ($letInFree !== null && ($letInFree < 0 || $letInFree > AccessRules::LET_IN_FREE_MAX)) {
+            throw AccessRefused::because('let_in_free_range', ['max' => AccessRules::LET_IN_FREE_MAX]);
+        }
+
+        DB::transaction(function () use ($branchId, $exitOnRescan, $stayMinutes, $by, $letIn, $letInFree): void {
+            if ($letIn !== null) {
+                $this->settings->handle(AccessRules::LET_IN, $letIn, SettingScope::Branch, $branchId, $by);
+            }
+            if ($letInFree !== null) {
+                $this->settings->handle(AccessRules::LET_IN_FREE, $letInFree, SettingScope::Branch, $branchId, $by);
+            }
             if ($exitOnRescan !== null) {
                 $this->settings->handle(AccessRules::EXIT_ON_RESCAN, $exitOnRescan, SettingScope::Branch, $branchId, $by);
             }
