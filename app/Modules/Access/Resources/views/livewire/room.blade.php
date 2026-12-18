@@ -133,7 +133,7 @@
                     <p class="px-1 text-[13px] text-ink-muted">{{ $t('room.stay_hint', ['duration' => $hours($stay)]) }}</p>
                 @else
                     <div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ $t('room.tabs.log') }}">
-                        @foreach (['all', 'in', 'out', 'refused', 'let_in'] as $f)
+                        @foreach (['all', 'in', 'out', 'refused', 'let_in', 'lent'] as $f)
                             <button type="button" wire:click="narrow('{{ $f }}')" aria-pressed="{{ $filter === $f ? 'true' : 'false' }}"
                                     @class([$chip, 'border-ink bg-ink text-ink-inverse' => $filter === $f, 'border-line-control bg-surface hover:border-ink' => $filter !== $f])>
                                 {{ $t('log.filters.'.$f) }}
@@ -147,7 +147,7 @@
                         <p class="px-1 text-[13px] text-ink-muted">{{ $t('log.let_in_hint') }}</p>
                     @endif
                     @if ($log === [])
-                        <p class="px-2 py-8 text-center text-ink-muted">{{ trim($search) !== '' ? $t('room.no_match') : ($filter === 'let_in' ? $t('log.let_in_empty') : $t('log.empty')) }}</p>
+                        <p class="px-2 py-8 text-center text-ink-muted">{{ trim($search) !== '' ? $t('room.no_match') : ($filter === 'let_in' ? $t('log.let_in_empty') : ($filter === 'lent' ? $t('log.lent_empty') : $t('log.empty'))) }}</p>
                     @else
                         <ul class="grid grid-cols-1 divide-y divide-line">
                             @foreach ($log as $l)
@@ -155,7 +155,7 @@
                                     <span @class(['shrink-0 text-[14px] font-bold ng-tabular', 'w-12' => $filter !== 'let_in', 'w-24' => $filter === 'let_in'])>{{ $filter === 'let_in' ? $l['day'].' '.$l['time'] : $l['time'] }}</span>
                                     <span class="flex size-9 shrink-0 items-center justify-center rounded-xs bg-surface-sunken text-[13px] font-black ng-condensed" aria-hidden="true">{{ $l['initials'] }}</span>
                                     <div class="min-w-0 flex-1">
-                                        <p @class(['flex min-w-0 items-center gap-2 text-[15px] font-bold', 'line-through' => $l['cancelled']])><span class="truncate">{{ $l['name'] }}</span>@if ($l['off_hours'])<span class="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold text-warning no-underline">{{ $t('log.off_hours') }}</span>@endif</p>
+                                        <p @class(['flex min-w-0 items-center gap-2 text-[15px] font-bold', 'line-through' => $l['cancelled']])><span class="truncate">{{ $l['name'] }}</span>@if ($l['off_hours'])<span class="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold text-warning no-underline">{{ $t('log.off_hours') }}</span>@endif @if ($l['lent'])<span class="shrink-0 rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger no-underline">{{ $t('log.lent') }}</span>@endif</p>
                                         @if ($l['detail'] !== '')
                                             <p class="truncate text-[13px] text-ink-muted">{{ $l['detail'] }}</p>
                                         @endif

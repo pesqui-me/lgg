@@ -99,7 +99,8 @@ final class Scan extends Component
         $this->resetLetIn();
         $this->resetGuest();
         // Un client déjà en salle qui repasse sa carte : c'est sa sortie (si la salle le veut).
-        $exit = $card->personId === null ? null : $this->exitIfInside($card->personId);
+        // Un QR périmé (capture d'écran) ne note pas non plus de sortie.
+        $exit = $card->personId === null || $card->verdict === ScanLookup::QR_EXPIRED ? null : $this->exitIfInside($card->personId);
         if ($exit !== null) {
             $card = $lookup->exited($card, $exit);
             $this->remember($card, null, exit: $exit->id);

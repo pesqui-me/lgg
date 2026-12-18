@@ -93,7 +93,7 @@ final readonly class Room
         [$from, $to] = $this->day($branchId, $day);
 
         return array_values(Passage::query()->withoutGlobalScope('branch')
-            ->with('entrance')
+            ->with(['entrance', 'lentFrom'])
             ->where('branch_id', $branchId)
             ->whereBetween('happened_at', [$from, $to])
             ->when($kinds !== [], fn (Builder $q) => $q->whereIn('kind', array_map(fn (PassageKind $k): string => $k->value, $kinds)))
@@ -107,7 +107,7 @@ final readonly class Room
     public function last(int $branchId): ?Passage
     {
         return Passage::query()->withoutGlobalScope('branch')
-            ->with('entrance')
+            ->with(['entrance', 'lentFrom'])
             ->where('branch_id', $branchId)
             ->whereNull('cancelled_at')
             ->orderByDesc('happened_at')->orderByDesc('id')
@@ -137,6 +137,7 @@ final readonly class Room
     private static function entrances(int $branchId): Builder
     {
         return Passage::query()->withoutGlobalScope('branch')
+            ->with('lentFrom')
             ->where('branch_id', $branchId)
             ->where('kind', PassageKind::In->value)
             ->whereNull('cancelled_at')

@@ -12,11 +12,12 @@ use Carbon\CarbonImmutable;
 
 /**
  * Une entrée notée par les droits d'accès (scan, bouton « Entrée ») rejoint le journal des
- * passages. Une même entrée n'y est jamais notée deux fois.
+ * passages. Une même entrée n'y est jamais notée deux fois ; une carte qui vient de passer
+ * dans une autre salle y est signalée (FlagLentCard).
  */
 final readonly class RecordEntrance
 {
-    public function __construct(private OpeningHours $hours) {}
+    public function __construct(private OpeningHours $hours, private FlagLentCard $lent) {}
 
     public function handle(string $entryId, int $personId, int $branchId, EntrySource $source, CarbonImmutable $at, ?int $by = null): Passage
     {
@@ -25,7 +26,7 @@ final readonly class RecordEntrance
             return $existing;
         }
 
-        return Passage::query()->withoutGlobalScope('branch')->create([
+        $passage = Passage::query()->withoutGlobalScope('branch')->create([
             'branch_id' => $branchId,
             'person_id' => $personId,
             'kind' => PassageKind::In,
@@ -35,5 +36,9 @@ final readonly class RecordEntrance
             'happened_at' => $at,
             'off_hours' => ! $this->hours->isOpen($branchId, $at),
         ]);
+        // La même carte vient de passer dans une autre salle : signalée, jamais bloquée.
+        $this->lent->handle($passage);
+
+        return $passage;
     }
 }

@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property EntrySource $source
  * @property int|null $created_by
  * @property CarbonImmutable $happened_at
+ * @property int|null $lent_from_id
  * @property CarbonImmutable|null $cancelled_at
  * @property int|null $cancelled_by
  * @property-read Passage|null $entrance
@@ -51,7 +52,7 @@ final class Passage extends Model
 
     protected $table = 'access_passages';
 
-    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at', 'verdict', 'motive', 'note', 'approved_by', 'off_hours'];
+    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at', 'verdict', 'motive', 'note', 'approved_by', 'off_hours', 'lent_from_id'];
 
     /**
      * @return list<string>
@@ -69,6 +70,16 @@ final class Passage extends Model
     public function entrance(): BelongsTo
     {
         return $this->belongsTo(self::class, 'in_id')->withoutGlobalScope('branch');
+    }
+
+    /**
+     * L'entrée de la même carte dans une autre salle, juste avant (carte prêtée ?).
+     *
+     * @return BelongsTo<self, $this>
+     */
+    public function lentFrom(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'lent_from_id')->withoutGlobalScope('branch');
     }
 
     /**

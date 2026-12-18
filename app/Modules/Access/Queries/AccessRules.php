@@ -47,7 +47,29 @@ final readonly class AccessRules
     /** Les refus qu'on peut passer outre ; un accès bloqué demande toujours le code du gérant. */
     public const array LET_IN_VERDICTS = ['expired', 'none', 'exhausted', 'paused', 'elsewhere', 'off_hours', 'scheduled', 'blocked'];
 
+    /** Un QR de carte sur téléphone périmé (capture d'écran) est refusé au scan. */
+    public const string LIVE_QR = 'access.live_qr';
+
+    /** Minutes entre deux salles sous lesquelles une même carte est signalée « carte prêtée ? » (0 : jamais). */
+    public const string LENT_MINUTES = 'access.lent_minutes';
+
+    public const int DEFAULT_LENT = 30;
+
+    public const array LENT_CHOICES = [0, 15, 30, 60, 120];
+
+    public const int LENT_MAX = 240;
+
     public function __construct(private Settings $settings) {}
+
+    public function liveQr(int $branchId): bool
+    {
+        return (bool) $this->settings->get(self::LIVE_QR, $branchId);
+    }
+
+    public function lentMinutes(int $branchId): int
+    {
+        return max(0, min(self::LENT_MAX, (int) $this->settings->get(self::LENT_MINUTES, $branchId)));
+    }
 
     public function letIn(int $branchId): bool
     {

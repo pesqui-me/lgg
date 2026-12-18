@@ -126,6 +126,32 @@
                 @endif
             </section>
 
+            <section aria-labelledby="access-cards" class="{{ $section }}">
+                <h2 id="access-cards" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="smartphone" :size="18" />{{ $t('cards') }}</h2>
+                <div class="flex items-start gap-3.5">
+                    <div class="min-w-0 flex-1">
+                        <p id="access-live-on" class="text-[15px] font-bold">{{ $t('live_title') }}</p>
+                        <p class="text-[13px] text-ink-muted">{{ $t('live_hint') }}</p>
+                    </div>
+                    <button type="button" role="switch" aria-checked="{{ $liveQr ? 'true' : 'false' }}" aria-labelledby="access-live-on"
+                            wire:click="flipLiveQr" wire:loading.attr="disabled" wire:target="flipLiveQr" class="{{ $switch }}">
+                        <span class="{{ $knob }}"></span>
+                    </button>
+                </div>
+                <div class="grid gap-2.5 border-t border-line pt-4">
+                    <div>
+                        <p id="access-lent" class="text-[15px] font-bold">{{ $t('lent_title') }}</p>
+                        <p class="text-[13px] text-ink-muted">{{ $t('lent_hint') }}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5" role="group" aria-labelledby="access-lent">
+                        @foreach ($lentChoices as $n)
+                            <button type="button" wire:click="lentMinutes({{ $n }})" aria-pressed="{{ $lent === $n ? 'true' : 'false' }}"
+                                    @class(['ng-press inline-flex min-h-10 items-center rounded-sm border px-3.5 text-sm font-bold', 'border-ink bg-ink text-ink-inverse' => $lent === $n, 'border-line-control bg-surface hover:border-ink' => $lent !== $n])>{{ $n === 0 ? $t('lent_off') : $hours($n) }}</button>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
+
             <section aria-labelledby="access-offers" class="{{ $section }}">
                 <div>
                     <h2 id="access-offers" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="ticket" :size="18" />{{ $t('offers') }}</h2>

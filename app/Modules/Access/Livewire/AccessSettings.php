@@ -176,6 +176,20 @@ final class AccessSettings extends Component
         $this->save($branch, fn () => $update->handle($branch->id, by: self::actor(), letInFree: $times));
     }
 
+    public function flipLiveQr(AccessRules $rules, UpdateAccessRules $update, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $this->save($branch, fn () => $update->handle($branch->id, by: self::actor(), liveQr: ! $rules->liveQr($branch->id)));
+    }
+
+    public function lentMinutes(int $minutes, UpdateAccessRules $update, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $this->save($branch, fn () => $update->handle($branch->id, by: self::actor(), lentMinutes: $minutes));
+    }
+
     public function render(AccessRules $rules, Branches $branches, BranchContext $context, Offers $offers): View
     {
         $list = $this->branches($branches, $context);
@@ -190,6 +204,9 @@ final class AccessSettings extends Component
             'letIn' => $branch instanceof BranchCard && $rules->letIn($branch->id),
             'letInFree' => $branch instanceof BranchCard ? $rules->letInFree($branch->id) : AccessRules::DEFAULT_LET_IN_FREE,
             'freeChoices' => AccessRules::LET_IN_FREE_CHOICES,
+            'liveQr' => $branch instanceof BranchCard && $rules->liveQr($branch->id),
+            'lent' => $branch instanceof BranchCard ? $rules->lentMinutes($branch->id) : AccessRules::DEFAULT_LENT,
+            'lentChoices' => AccessRules::LENT_CHOICES,
             'offers' => $offers->accessList(),
             'multi' => count($branches->directory()) > 1,
         ])->title(Translate::text('access::access.settings.title'));

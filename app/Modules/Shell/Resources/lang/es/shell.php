@@ -226,6 +226,7 @@ return [
         ],
         'entry' => [
             'with_guest' => 'Entrar con un invitado',
+            'qr_expired' => 'Código QR caducado: ¿una captura?',
             'let_in' => 'Dejar entrar',
             'counted' => 'Entrada · 1 sesión descontada',
             'entered' => 'Acceso autorizado · entrada registrada',
@@ -247,6 +248,8 @@ return [
                 'ending' => '{0} Termina esta noche y no hay nada pagado después.|{1} Termina mañana y no hay nada pagado después.|[2,*] Termina en :count días y no hay nada pagado después.',
                 'given_back' => '{0} La sesión se devolvió: el bono está vacío.|{1} La sesión se devolvió: queda 1 sesión.|[2,*] La sesión se devolvió: quedan :count sesiones.',
                 'manager_alerted' => 'El gerente fue avisado en NOGYM. Quédese con el cliente mientras tanto.',
+                'qr_expired' => 'El código QR de la tarjeta en el teléfono cambia cada 30 segundos. Pida al cliente que abra su tarjeta en el teléfono o pase su tarjeta de plástico. Mire la foto.',
+                'lent' => 'Tarjeta usada en :branch a las :time, hace :minutes min: ¿tarjeta prestada? Mire la foto. El gerente está avisado.',
             ],
             'foot' => [
                 'undo' => '¿Escaneada dos veces por error? Puede anular durante 15 minutos, hasta las :time. Después, el gerente puede devolver la sesión desde la ficha.',
