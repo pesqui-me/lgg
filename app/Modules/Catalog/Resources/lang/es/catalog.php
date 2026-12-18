@@ -269,6 +269,7 @@ return [
         'showcase_archived' => 'Esta oferta está archivada: su escaparate ya no se modifica.',
         'access_archived' => 'Este plan ya no existe o está archivado.',
         'access_visits' => 'Elija entre 0 y :max visitas al mes.',
+        'access_guests' => 'Elija entre 0 y :max invitados al mes.',
         'access_slots' => 'Como máximo :max franjas por plan.',
         'access_days' => 'Elija al menos un día para cada franja.',
         'access_hours' => 'Horas como 06:00, con el fin después del inicio (24:00 para medianoche).',
@@ -414,7 +415,7 @@ return [
         'promotion_left' => 'Retirada de la promoción «:name».',
         'promotion_stopped' => 'Promoción «:name» detenida.',
         'showcase_changed' => 'Escaparate modificado: :langs.',
-        'access_changed' => 'Acceso: :hours; visitas a otra sede: :visits al mes.',
+        'access_changed' => 'Acceso: :hours; visitas a otra sede: :visits al mes; invitados: :guests al mes.',
     ],
     'rates' => [
         'title' => 'Tarifas reservadas',

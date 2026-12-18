@@ -269,6 +269,7 @@ return [
         'showcase_archived' => '该套餐已归档：展示内容不能再修改。',
         'access_archived' => '该方案已不存在或已归档。',
         'access_visits' => '请选择每月 0 到 :max 次。',
+        'access_guests' => '请选择每月 0 到 :max 位访客。',
         'access_slots' => '每个方案最多 :max 个时段。',
         'access_days' => '每个时段至少选择一天。',
         'access_hours' => '时间格式为 06:00，结束须晚于开始（午夜填 24:00）。',
@@ -414,7 +415,7 @@ return [
         'promotion_left' => '已移出促销“:name”。',
         'promotion_stopped' => '已停止促销“:name”。',
         'showcase_changed' => '展示内容已修改：:langs。',
-        'access_changed' => '入场设置：:hours；其他门店到访：每月 :visits 次。',
+        'access_changed' => '入场设置：:hours；其他门店到访：每月 :visits 次；访客：每月 :guests 位。',
     ],
     'rates' => [
         'title' => '专享价',

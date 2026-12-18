@@ -139,11 +139,11 @@ interface Offers
     public function accessList(?string $locale = null): array;
 
     /**
-     * Règle les heures d'accès et les visites dans une autre salle d'une formule.
+     * Règle les heures d'accès, les visites dans une autre salle et les invités d'une formule.
      *
      * @param  list<array{days: list<int>, from: string, to: string}>  $slots
      *
      * @throws InvalidOffer
      */
-    public function setAccess(string $offerPublicId, array $slots, int $visits, ?int $by = null): OfferAccess;
+    public function setAccess(string $offerPublicId, array $slots, int $visits, ?int $by = null, int $guests = 0): OfferAccess;
 }

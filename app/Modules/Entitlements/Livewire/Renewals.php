@@ -24,6 +24,7 @@ use App\Modules\Entitlements\Queries\RecentVisits;
 use App\Modules\Entitlements\Queries\ReminderLog;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
+use App\Support\Access\GuestVisits;
 use App\Support\Branches\BranchContext;
 use App\Support\I18n\Translate;
 use App\Support\Ui\Initials;
@@ -49,7 +50,7 @@ use Livewire\Component;
 #[Layout('layouts::admin')]
 final class Renewals extends Component
 {
-    public const array TABS = ['fin', 'pauses', 'carnets', 'notees'];
+    public const array TABS = ['fin', 'pauses', 'carnets', 'invites', 'notees'];
 
     #[Url(as: 'liste', except: 'fin')]
     public string $tab = 'fin';
@@ -199,7 +200,7 @@ final class Renewals extends Component
     {
         $branchId = $context->id();
         $locale = app()->getLocale();
-        $data = ['tabs' => [], 'rows' => [], 'requests' => [], 'paused' => [], 'answered' => [], 'month' => null, 'auto' => null, 'callDays' => [], 'callMax' => ''];
+        $data = ['tabs' => [], 'rows' => [], 'requests' => [], 'paused' => [], 'answered' => [], 'guests' => [], 'month' => null, 'auto' => null, 'callDays' => [], 'callMax' => ''];
 
         if ($branchId !== null) {
             $today = $followUps->today($branchId);
@@ -212,8 +213,17 @@ final class Renewals extends Component
                 'fin' => ['count' => count($ending), 'alert' => true],
                 'pauses' => ['count' => count($requests), 'alert' => true],
                 'carnets' => ['count' => count($passes), 'alert' => true],
-                'notees' => ['count' => $answered->count(), 'alert' => false],
             ];
+            // Les invités venus avec un membre (module Accès) : à relancer tant qu'ils n'ont rien pris.
+            $guests = app()->bound(GuestVisits::class) ? $this->guestRows(app(GuestVisits::class)->recent($branchId), $clients, $branchId, $locale) : null;
+            if ($guests !== null) {
+                $data['tabs']['invites'] = ['count' => count($guests), 'alert' => true];
+                $data['guests'] = $guests;
+            }
+            $data['tabs']['notees'] = ['count' => $answered->count(), 'alert' => false];
+            if (! isset($data['tabs'][$this->tab])) {
+                $this->tab = 'fin';
+            }
 
             if ($this->tab === 'pauses') {
                 // Une demande traitée reste affichée, avec le lien WhatsApp pour prévenir le client.
@@ -240,6 +250,49 @@ final class Renewals extends Component
             'canReport' => Gate::allows('entitlements.report'),
             'answers' => RenewalAnswer::cases(),
         ])->title(Translate::text('entitlements::entitlements.renewals.title'));
+    }
+
+    /**
+     * Les invités récents sans abonnement ni carnet : qui, venu quand et avec qui.
+     *
+     * @param  list<array{guest: int, member: int, at: CarbonImmutable}>  $visits
+     * @return list<array{id: int, name: string, code: string, initials: string, photo: string|null, client: string, tel: string|null, phone: string|null, came: string, sell: string|null}>
+     */
+    private function guestRows(array $visits, Clients $clients, int $branchId, string $locale): array
+    {
+        if ($visits === []) {
+            return [];
+        }
+        $guestIds = array_values(array_unique(array_map(fn (array $v): int => $v['guest'], $visits)));
+        $taken = Entitlement::query()->withoutGlobalScope('branch')->whereIn('person_id', $guestIds)->whereNull('cancelled_at')
+            ->pluck('person_id')->map(fn (mixed $id): int => (int) $id)->all();
+        $cards = $clients->findMany(array_values(array_unique([...$guestIds, ...array_map(fn (array $v): int => $v['member'], $visits)])));
+        $timezone = app(Branches::class)->timezone($branchId) ?? (string) config('app.timezone');
+        $canSell = Gate::allows('sales.sell') && Route::has('sales.create');
+        $rows = [];
+        foreach ($visits as $v) {
+            $card = $cards[$v['guest']] ?? null;
+            if ($card === null || in_array($v['guest'], $taken, true)) {
+                continue;
+            }
+            $rows[] = [
+                'id' => $card->id,
+                'name' => $card->name,
+                'code' => $card->code,
+                'initials' => Initials::of($card->name),
+                'photo' => $card->photoUrl,
+                'client' => route('clients.show', $card->publicId),
+                'tel' => $card->phone === null ? null : 'tel:'.preg_replace('/[^\d+]/', '', $card->phone),
+                'phone' => $card->phone,
+                'came' => Translate::text('entitlements::entitlements.renewals.guest_came', [
+                    'date' => $v['at']->setTimezone($timezone)->settings(['locale' => $locale])->isoFormat('dddd D MMMM'),
+                    'member' => $cards[$v['member']]->name ?? '',
+                ]),
+                'sell' => $canSell ? route('sales.create', ['client' => $card->code]) : null,
+            ];
+        }
+
+        return $rows;
     }
 
     /**

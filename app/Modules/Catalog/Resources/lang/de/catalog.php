@@ -269,6 +269,7 @@ return [
         'showcase_archived' => 'Dieses Angebot ist archiviert: Sein Schaufenster lässt sich nicht mehr ändern.',
         'access_archived' => 'Dieser Tarif existiert nicht mehr oder ist archiviert.',
         'access_visits' => 'Wählen Sie 0 bis :max Besuche pro Monat.',
+        'access_guests' => 'Wählen Sie 0 bis :max Gäste pro Monat.',
         'access_slots' => 'Höchstens :max Zeitfenster pro Tarif.',
         'access_days' => 'Wählen Sie für jedes Zeitfenster mindestens einen Tag.',
         'access_hours' => 'Uhrzeiten wie 06:00, Ende nach Beginn (24:00 für Mitternacht).',
@@ -414,7 +415,7 @@ return [
         'promotion_left' => 'Aus der Aktion „:name“ genommen.',
         'promotion_stopped' => 'Aktion „:name“ gestoppt.',
         'showcase_changed' => 'Schaufenster geändert: :langs.',
-        'access_changed' => 'Zutritt: :hours; Besuche in einem anderen Studio: :visits pro Monat.',
+        'access_changed' => 'Zutritt: :hours; Besuche in einem anderen Studio: :visits pro Monat; Gäste: :guests pro Monat.',
     ],
     'rates' => [
         'title' => 'Reservierte Tarife',

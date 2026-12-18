@@ -12,8 +12,10 @@ use App\Modules\Shell\Data\ScanAction;
 use App\Modules\Shell\Data\ScanCard;
 use App\Modules\Shell\Data\ScanFact;
 use App\Modules\Shell\Enums\ScanResult;
+use App\Support\Access\GuestRule;
 use App\Support\Access\LetInRule;
 use App\Support\Access\PassageExit;
+use App\Support\Access\PassageGuest;
 use App\Support\Access\PassageLetIn;
 use App\Support\Access\Passages;
 use App\Support\Branches\BranchContext;
@@ -174,6 +176,61 @@ final readonly class ScanLookup
     }
 
     /**
+     * Les invités du membre ce mois-ci, quand sa formule en inclut et que l'accueil peut les faire
+     * entrer (null : pas d'invité possible ici).
+     */
+    public function guestRule(int $personId, ?AccessCheck $check = null): ?GuestRule
+    {
+        $branchId = $this->context->id();
+        if ($branchId === null || ! $this->canEnter() || ! Gate::allows('access.view') || ! app()->bound(Passages::class)) {
+            return null;
+        }
+        $check ??= $this->check($personId);
+        if (! $check->verdict->allowed() || $check->guests === 0) {
+            return null;
+        }
+
+        return app(Passages::class)->guestRule($personId, $branchId, $check->guests);
+    }
+
+    /**
+     * La fiche du membre après « Entrer avec un invité » : qui est entré avec lui, le combientième
+     * du mois, et l'annulation pendant 15 minutes.
+     */
+    public function guest(ScanCard $card, PassageGuest $guest): ScanCard
+    {
+        $t = fn (string $key, array $replace = []): string => Translate::text('shell::shell.scan.guest.'.$key, $replace);
+        $timezone = $this->context->id() === null ? (string) config('app.timezone') : ($this->branches->timezone((int) $this->context->id()) ?? (string) config('app.timezone'));
+        $cancelled = $guest->cancelledAt !== null;
+        $actions = array_values(array_filter($card->actions, fn (ScanAction $a): bool => $a->call === null));
+        if ($guest->undoable() && $this->canEnter()) {
+            array_unshift($actions, new ScanAction($t('undo'), 'undo-2', null, call: 'undoGuest'));
+        }
+
+        return new ScanCard(
+            $card->code,
+            $cancelled ? ScanResult::Undone : ScanResult::Allowed,
+            $cancelled ? $t('cancelled', ['name' => $guest->guestName]) : $t('headline', ['name' => $guest->guestName]),
+            $card->name,
+            $card->initials,
+            $card->subtitle,
+            $card->facts,
+            $actions,
+            $card->photoUrl,
+            $card->partner,
+            $card->partnerColor,
+            $card->notes,
+            $card->warnings,
+            $card->personId,
+            $card->sessions,
+            $cancelled ? null : $t('info', ['n' => $guest->number, 'allowed' => $guest->allowed]),
+            'success',
+            $cancelled ? null : ($guest->undoable() ? $t('foot_undo', ['time' => $guest->undoUntil()->setTimezone($timezone)->format('H:i')]) : null),
+            $card->verdict,
+        );
+    }
+
+    /**
      * La fiche après une sortie (carte repassée par un client en salle) : combien de temps il est
      * resté, et « Annuler la sortie » si c'était une erreur.
      */
@@ -264,13 +321,17 @@ final readonly class ScanLookup
                 new ScanFact($label('branch'), (string) $check->elsewhere),
                 ...($entry->counted ? $facts : [new ScanFact($label('ends'), self::day($check->endsOn))]),
             ];
-            $check = new AccessCheck(AccessVerdict::Allowed, $check->offerName, $check->endsOn, elsewhere: $check->elsewhere);
+            $check = new AccessCheck(AccessVerdict::Allowed, $check->offerName, $check->endsOn, elsewhere: $check->elsewhere, guests: $check->guests);
             $ending = false;
         }
         $undo = $entry->undoable() && $this->canEnter();
         $actions = $this->actions($check, $client, renewFirst: ($entry->counted && $left <= 2) || $ending);
         if ($undo) {
             array_unshift($actions, new ScanAction($entry->counted ? $t('undo_session') : $t('undo_entry'), 'undo-2', null, call: 'undoEntry'));
+        }
+        // Sa formule inclut des invités et il lui en reste ce mois-ci : « Entrer avec un invité ».
+        if (! $entry->repeat && ($this->guestRule($client->id, $check)?->left() ?? 0) > 0) {
+            $actions[] = new ScanAction($t('with_guest'), 'user-plus', null, call: 'openGuest');
         }
 
         return new ScanCard(

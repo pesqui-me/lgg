@@ -54,6 +54,8 @@ final readonly class AccessCheck
         /** Visites dans une autre salle : faites ce mois-ci et permises par mois (null = sans objet). */
         public ?int $visitsUsed = null,
         public ?int $visitsAllowed = null,
+        /** Invités inclus par mois dans la formule qui ouvre la porte (0 = aucun). */
+        public int $guests = 0,
     ) {}
 
     /**
@@ -84,6 +86,7 @@ final readonly class AccessCheck
             $this->visit,
             $this->visitsUsed,
             $this->visitsAllowed,
+            $this->guests,
         );
     }
 

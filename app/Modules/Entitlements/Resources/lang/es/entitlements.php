@@ -162,6 +162,10 @@ return [
         'renewals_open' => 'Ver y contactar',
     ],
     'renewals' => [
+        'guests_hint' => 'Vinieron con un socio en los últimos 30 días, sin abono ni bono: buen momento para ofrecerles un plan.',
+        'guests_none' => 'Ningún invitado que seguir. Un socio cuyo plan incluye invitados los hace entrar desde la tarjeta del escaneo.',
+        'guest_came' => 'Vino el :date con :member',
+        'guest_sell' => 'Vender un plan',
         'title' => 'Seguimiento',
         'intro' => 'A quién contactar hoy y qué respondió. Quienes ya pagaron lo siguiente no aparecen.',
         'none' => [
@@ -175,6 +179,7 @@ return [
         'call' => 'Llamar al :phone',
         'lists' => 'Listas',
         'tabs' => [
+            'invites' => 'Invitados',
             'fin' => 'Termina pronto',
             'pauses' => 'Pausas',
             'carnets' => 'Bonos casi agotados',

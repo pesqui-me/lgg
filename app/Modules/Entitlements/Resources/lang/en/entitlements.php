@@ -162,6 +162,10 @@ return [
         'renewals_open' => 'See and follow up',
     ],
     'renewals' => [
+        'guests_hint' => 'Came with a member in the last 30 days, with no membership or pass: a good time to offer them a plan.',
+        'guests_none' => 'No guests to follow up. A member whose plan includes guests brings them in from the scan card.',
+        'guest_came' => 'Came on :date with :member',
+        'guest_sell' => 'Sell a plan',
         'title' => 'Follow-ups',
         'intro' => 'Who to contact today, and what they answered. Clients who already paid for what comes next don\'t show up.',
         'none' => [
@@ -175,6 +179,7 @@ return [
         'call' => 'Call :phone',
         'lists' => 'Lists',
         'tabs' => [
+            'invites' => 'Guests',
             'fin' => 'Ending soon',
             'pauses' => 'Pauses',
             'carnets' => 'Passes almost used',

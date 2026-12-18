@@ -49,6 +49,8 @@ final class AccessSettings extends Component
 
     public int $visits = 0;
 
+    public int $guests = 0;
+
     public function mount(Branches $branches, BranchContext $context): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
@@ -93,11 +95,12 @@ final class AccessSettings extends Component
         $this->editing = $publicId;
         $this->ranges = $offer->slots;
         $this->visits = $offer->visitsElsewhere;
+        $this->guests = $offer->guestsPerMonth;
     }
 
     public function cancelOffer(): void
     {
-        $this->reset('editing', 'ranges', 'visits', 'error');
+        $this->reset('editing', 'ranges', 'visits', 'guests', 'error');
     }
 
     public function addSlot(): void
@@ -135,13 +138,13 @@ final class AccessSettings extends Component
             'to' => trim($slot['to']),
         ], $this->ranges);
         try {
-            $saved = $offers->setAccess($this->editing, $slots, $this->visits, self::actor());
+            $saved = $offers->setAccess($this->editing, $slots, $this->visits, self::actor(), $this->guests);
         } catch (InvalidOffer $e) {
             $this->error = $e->getMessage();
 
             return;
         }
-        $this->reset('editing', 'ranges', 'visits');
+        $this->reset('editing', 'ranges', 'visits', 'guests');
         $this->notice = Translate::text('access::access.settings.offer_saved', ['offer' => $saved->name]);
     }
 

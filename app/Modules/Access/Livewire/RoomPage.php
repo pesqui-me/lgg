@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Access\Livewire;
 
+use App\Modules\Access\Actions\AdmitGuest;
 use App\Modules\Access\Actions\CancelExit;
 use App\Modules\Access\Actions\RecordExit;
 use App\Modules\Access\Enums\PassageKind;
@@ -192,6 +193,7 @@ final class RoomPage extends Component
         $detail = match ($p->kind) {
             PassageKind::In => match (true) {
                 $p->isCancelled() => $t('log.in_cancelled'),
+                $p->reason === AdmitGuest::REASON => $t('log.guest'),
                 $letIn => $t('log.let_in_detail', ['why' => $t('reasons.'.($p->verdict ?? 'none')), 'motive' => $p->note ?? $t('let_in.motives.'.($p->motive->value ?? 'other'))]),
                 default => '',
             },

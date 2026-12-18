@@ -4,20 +4,28 @@ declare(strict_types=1);
 
 namespace App\Modules\Access\Support;
 
+use App\Modules\Access\Actions\AdmitGuest;
 use App\Modules\Access\Actions\CancelExit;
+use App\Modules\Access\Actions\CancelGuest;
 use App\Modules\Access\Actions\CancelLetIn;
 use App\Modules\Access\Actions\ExitOnRescan;
 use App\Modules\Access\Actions\LetIn;
 use App\Modules\Access\Actions\RecordRefusal;
 use App\Modules\Access\Enums\PassageKind;
 use App\Modules\Access\Exceptions\AccessRefused;
+use App\Modules\Access\Models\Guest;
 use App\Modules\Access\Models\Passage;
+use App\Modules\Access\Queries\Guests;
 use App\Modules\Access\Queries\LetIns;
+use App\Modules\Clients\Contracts\Clients;
+use App\Support\Access\GuestRule;
 use App\Support\Access\LetInMotive;
 use App\Support\Access\LetInRule;
 use App\Support\Access\PassageExit;
+use App\Support\Access\PassageGuest;
 use App\Support\Access\PassageLetIn;
 use App\Support\Access\Passages;
+use App\Support\Clients\ClientAccess;
 use App\Support\Clients\EntrySource;
 
 /**
@@ -32,7 +40,63 @@ final readonly class AccessPassages implements Passages
         private LetIns $letIns,
         private LetIn $letIn,
         private CancelLetIn $cancelLetIn,
+        private Guests $guests,
+        private AdmitGuest $admitGuest,
+        private CancelGuest $cancelGuest,
+        private ClientAccess $access,
+        private Clients $clients,
     ) {}
+
+    public function guestRule(int $memberId, int $branchId, int $allowed): GuestRule
+    {
+        return $this->guests->rule($memberId, $branchId, $allowed);
+    }
+
+    public function admitGuest(int $memberId, int $branchId, string $firstName, string $lastName, string $phone, EntrySource $source, ?int $by = null): PassageGuest
+    {
+        return $this->guestView($this->admitGuest->handle($memberId, $branchId, $firstName, $lastName, $phone, $source, $by));
+    }
+
+    public function findGuest(string $guestId): ?PassageGuest
+    {
+        $guest = Guest::query()->withoutGlobalScope('branch')->where('public_id', $guestId)->first();
+
+        return $guest === null ? null : $this->guestView($guest);
+    }
+
+    public function cancelGuest(string $guestId, ?int $by = null): PassageGuest
+    {
+        // Avec la portée de succursale : un invité d'une autre salle ne s'annule pas d'ici.
+        $guest = Guest::query()->where('public_id', $guestId)->first();
+        if ($guest === null) {
+            throw AccessRefused::because('not_a_guest');
+        }
+
+        return $this->guestView($this->cancelGuest->handle($guest, $by));
+    }
+
+    /** Le combientième invité du mois il était, au moment de sa venue. */
+    private function guestView(Guest $guest): PassageGuest
+    {
+        $allowed = $this->access->for([$guest->member_id], $guest->branch_id)[$guest->member_id]->guests ?? 0;
+        $number = Guest::query()->withoutGlobalScope('branch')
+            ->where('member_id', $guest->member_id)
+            ->whereNull('cancelled_at')
+            ->where('happened_at', '>=', $guest->happened_at->startOfMonth())
+            ->where('id', '<=', $guest->id)
+            ->count();
+
+        return new PassageGuest(
+            $guest->public_id,
+            $guest->member_id,
+            $guest->guest_id,
+            $this->clients->findById($guest->guest_id)->name ?? '',
+            max(1, $number),
+            max($allowed, $number),
+            $guest->happened_at,
+            $guest->cancelled_at,
+        );
+    }
 
     public function letInRule(int $personId, int $branchId, string $verdict, ?int $by = null): ?LetInRule
     {

@@ -508,6 +508,7 @@ final readonly class OfferSheet
                 OfferEventKind::AccessChanged => $h('access_changed', [
                     'hours' => (new OfferAccess('', '', OfferAccess::slotsFrom($data['slots'] ?? null), 0))->describe($locale),
                     'visits' => is_numeric($data['visits'] ?? null) ? (int) $data['visits'] : 0,
+                    'guests' => is_numeric($data['guests'] ?? null) ? (int) $data['guests'] : 0,
                 ]),
                 OfferEventKind::ShowcaseChanged => $h('showcase_changed', ['langs' => implode(', ', array_map(
                     fn (mixed $code): string => Translate::text('catalog::catalog.showcase.languages.'.(is_string($code) ? $code : ''), [], $locale),
