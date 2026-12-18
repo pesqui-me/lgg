@@ -23,6 +23,7 @@ use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Livewire\Component;
 
 /**
@@ -423,7 +424,25 @@ final class Scan extends Component
             'earlier' => $this->inline && $current ? array_slice($history, 1, 2) : [],
             'letIn' => $letIn,
             'guestForm' => $guestForm,
+            'offline' => $this->offlineDesk(),
         ]);
+    }
+
+    /**
+     * Le poste d'accueil qui continue sans internet (réglage de la salle) : où prendre la liste du
+     * jour et où envoyer les passages au retour du réseau ; null ailleurs.
+     *
+     * @return array{list: string, sync: string, branch: int, csrf: string|null, tz: string}|null
+     */
+    private function offlineDesk(): ?array
+    {
+        $branchId = app(BranchContext::class)->id();
+        if (! $this->inline || $branchId === null || ! app()->bound(Passages::class) || ! Route::has('access.desk.list')
+            || ! Gate::allows('entitlements.enter') || ! app(Passages::class)->offlineDesk($branchId)) {
+            return null;
+        }
+
+        return ['list' => route('access.desk.list'), 'sync' => route('access.desk.sync'), 'branch' => $branchId, 'csrf' => csrf_token(), 'tz' => app(Branches::class)->timezone($branchId) ?? (string) config('app.timezone')];
     }
 
     private function enter(int $personId, bool $resume): ?ClientEntry

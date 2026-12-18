@@ -37,6 +37,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $happened_at
  * @property int|null $lent_from_id
  * @property int|null $point_id
+ * @property string|null $offline_id identifiant donné par le poste hors ligne
+ * @property CarbonImmutable|null $synced_at arrivée au serveur d'un passage hors ligne
  * @property CarbonImmutable|null $cancelled_at
  * @property int|null $cancelled_by
  * @property-read Passage|null $entrance
@@ -49,11 +51,14 @@ final class Passage extends Model
     /** reason d'une entrée accordée sans droit. */
     public const string LET_IN = 'let_in';
 
+    /** reason d'une entrée vérifiée hors ligne que le serveur refuse au retour du réseau : à vérifier. */
+    public const string OFFLINE_CHECK = 'offline_check';
+
     public $timestamps = false;
 
     protected $table = 'access_passages';
 
-    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at', 'verdict', 'motive', 'note', 'approved_by', 'off_hours', 'lent_from_id', 'point_id'];
+    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at', 'verdict', 'motive', 'note', 'approved_by', 'off_hours', 'lent_from_id', 'point_id', 'offline_id', 'synced_at'];
 
     /**
      * @return list<string>
@@ -128,6 +133,7 @@ final class Passage extends Model
             'off_hours' => 'boolean',
             'happened_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
+            'synced_at' => 'immutable_datetime',
             'cancelled_by' => 'integer',
         ];
     }

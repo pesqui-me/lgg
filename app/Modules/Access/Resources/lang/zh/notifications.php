@@ -5,6 +5,11 @@ declare(strict_types=1);
 return [
     'module' => '门禁',
     'access' => [
+        'offline_check' => [
+            'label' => '待核查的离线通行',
+            'title' => ':branch 有 :count 条离线通行待核查',
+            'body' => '断网期间入场，网络恢复后被拒：:clients。',
+        ],
         'lent_card' => [
             'label' => '借卡？',
             'title' => '借卡？:client 在 :branch',

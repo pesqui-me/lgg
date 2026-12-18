@@ -18,4 +18,12 @@ interface ClientSegments
      * @return array<value-of<ClientSegment>, list<int>>
      */
     public function people(?int $branchId): array;
+
+    /**
+     * Tous les clients qui ont (ou ont eu) un abonnement ou un carnet, toutes salles : la base des
+     * groupes, sans les trier. Le poste hors ligne en tire sa liste du jour.
+     *
+     * @return list<int>
+     */
+    public function holders(): array;
 }

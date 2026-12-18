@@ -198,6 +198,13 @@ final class AccessSettings extends Component
         $this->save($branch, fn () => $update->handle($branch->id, by: self::actor(), liveQr: ! $rules->liveQr($branch->id)));
     }
 
+    public function flipOfflineDesk(AccessRules $rules, UpdateAccessRules $update, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $this->save($branch, fn () => $update->handle($branch->id, by: self::actor(), offlineDesk: ! $rules->offlineDesk($branch->id)));
+    }
+
     public function lentMinutes(int $minutes, UpdateAccessRules $update, Branches $branches, BranchContext $context): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
@@ -248,6 +255,7 @@ final class AccessSettings extends Component
             'letInFree' => $branch instanceof BranchCard ? $rules->letInFree($branch->id) : AccessRules::DEFAULT_LET_IN_FREE,
             'freeChoices' => AccessRules::LET_IN_FREE_CHOICES,
             'liveQr' => $branch instanceof BranchCard && $rules->liveQr($branch->id),
+            'offlineDesk' => $branch instanceof BranchCard && $rules->offlineDesk($branch->id),
             'lent' => $branch instanceof BranchCard ? $rules->lentMinutes($branch->id) : AccessRules::DEFAULT_LENT,
             'lentChoices' => AccessRules::LENT_CHOICES,
             'offers' => $offers->accessList(),

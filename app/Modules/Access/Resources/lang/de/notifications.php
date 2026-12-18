@@ -5,6 +5,11 @@ declare(strict_types=1);
 return [
     'module' => 'Zugang',
     'access' => [
+        'offline_check' => [
+            'label' => 'Offline-Durchgänge zu prüfen',
+            'title' => ':count Offline-Durchgang/Durchgänge zu prüfen in :branch',
+            'body' => 'Während des Ausfalls eingelassen, bei Rückkehr des Netzes abgelehnt: :clients.',
+        ],
         'lent_card' => [
             'label' => 'Verliehene Karte?',
             'title' => 'Verliehene Karte? :client in :branch',

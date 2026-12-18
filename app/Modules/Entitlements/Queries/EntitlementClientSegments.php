@@ -24,13 +24,7 @@ final readonly class EntitlementClientSegments implements ClientSegments
     {
         $segments = array_fill_keys(array_map(fn (ClientSegment $s): string => $s->value, ClientSegment::cases()), []);
 
-        $personIds = array_values(Entitlement::query()->withoutGlobalScope('branch')
-            ->where('kind', '!=', OfferKind::Single->value)
-            ->whereNull('cancelled_at')
-            ->distinct()
-            ->pluck('person_id')
-            ->map(fn (mixed $id): int => (int) $id)
-            ->all());
+        $personIds = $this->holders();
 
         $checks = $this->access->for($personIds, $branchId);
         $ending = [];
@@ -55,6 +49,17 @@ final readonly class EntitlementClientSegments implements ClientSegments
         $segments[ClientSegment::Lapsed->value] = array_keys($lapsed);
 
         return $segments;
+    }
+
+    public function holders(): array
+    {
+        return array_values(Entitlement::query()->withoutGlobalScope('branch')
+            ->where('kind', '!=', OfferKind::Single->value)
+            ->whereNull('cancelled_at')
+            ->distinct()
+            ->pluck('person_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all());
     }
 
     private static function endingSoon(AccessCheck $check): bool

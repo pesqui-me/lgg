@@ -9,6 +9,7 @@ use App\Modules\Clients\Data\ClientHint;
 use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Data\ClientMatch;
 use App\Modules\Clients\Data\PreRegistrationCard;
+use App\Modules\Clients\Data\RosterEntry;
 use App\Modules\Clients\Enums\CardPass;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use Carbon\CarbonImmutable;
@@ -34,6 +35,15 @@ interface Clients
      * Ne l'envoyer qu'au client lui-même, devant l'écran.
      */
     public function photoJpeg(int $personId): ?string;
+
+    /**
+     * Les cartes de ces clients, pour la liste du jour du poste hors ligne. Les fiches fusionnées
+     * ou archivées sont laissées de côté.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, RosterEntry>
+     */
+    public function roster(array $ids): array;
 
     /**
      * Le client d'un lien de carte sur téléphone (/carte/{jeton}) ; une fiche fusionnée renvoie la
