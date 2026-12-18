@@ -72,6 +72,8 @@ return [
         'hint' => 'Required. It stays in the client\'s history.',
     ],
     'errors' => [
+        'off_hours' => 'Outside their plan\'s access hours: sell a session or let them in with a reason.',
+        'visits_used' => 'This month\'s visits to another branch are used up: sell a session here.',
         'unknown_client' => 'This client does not exist.',
         'offer_not_sold' => 'This offer is not sold at this branch.',
         'pause_not_allowed' => 'This right cannot be paused.',
@@ -296,6 +298,7 @@ return [
         'weekly_keywords' => 'review, monday, week, report, renewed, lost, actions',
     ],
     'status_line' => [
+        'off_hours' => 'outside access hours (:hours)',
         'active' => '{0} active, last day|{1} active, 1 day left|[2,*] active, :count days',
         'active_open' => 'active',
         'paused' => 'paused',

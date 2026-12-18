@@ -64,6 +64,12 @@ final readonly class ListStatus
                     : ($check->daysLeft <= ClientSegment::ENDING_DAYS
                     ? new self($count('ending', $check->daysLeft), 'warning', $offer, renew: true, offerCode: $code, offerName: $offer, endsOn: $check->endsOn)
                     : new self($count('active', $check->daysLeft), 'success', $offer))))),
+            // Hors de ses heures d'accès en ce moment : son droit reste valable, la liste le dit.
+            AccessVerdict::OffHours => $check->sessionsLeft !== null
+                ? new self($count('sessions', $check->sessionsLeft), 'success', $offer, endsOn: $check->endsOn)
+                : ($check->daysLeft === null
+                ? new self($t('active_open'), 'success', $offer)
+                : new self($count('active', $check->daysLeft), 'success', $offer)),
             AccessVerdict::Exhausted => new self($t('exhausted'), 'danger', $offer, renew: true, remind: true, offerCode: $code, offerName: $offer, endsOn: $check->endsOn),
             AccessVerdict::Paused => new self(
                 $check->pausedUntil === null ? $t('paused') : $t('paused_until', ['date' => $date($check->pausedUntil)]),

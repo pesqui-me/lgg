@@ -103,9 +103,14 @@ final readonly class ScanLookup
             match (true) {
                 $check->block !== null => $check->block->advice,
                 $paused => $t('info.paused'),
+                $check->verdict === AccessVerdict::OffHours => $t('info.off_hours', ['hours' => (string) $check->hours]),
                 default => null,
             },
-            $check->block !== null ? 'danger' : 'neutral',
+            match (true) {
+                $check->block !== null => 'danger',
+                $check->verdict === AccessVerdict::OffHours => 'warning',
+                default => 'neutral',
+            },
             match ($check->verdict) {
                 AccessVerdict::Exhausted => $t('foot.exhausted'),
                 AccessVerdict::Blocked => $t('foot.blocked'),
@@ -250,6 +255,18 @@ final readonly class ScanLookup
             $ending => trans_choice('shell::shell.scan.entry.info.ending', (int) $check->daysLeft, ['count' => (int) $check->daysLeft]),
             default => null,
         };
+        // Visite d'une autre salle : le contrôle est refait après l'entrée, elle y est déjà comptée
+        // (et la dernière visite du mois y fait « autre salle »).
+        $visit = $check->visitsAllowed !== null && ($check->visit || $check->verdict === AccessVerdict::Elsewhere);
+        if ($visit) {
+            $facts = [
+                new ScanFact($label('visit'), Translate::text('shell::shell.scan.facts.visit_value', ['n' => (int) $check->visitsUsed, 'allowed' => (int) $check->visitsAllowed]), 'warning'),
+                new ScanFact($label('branch'), (string) $check->elsewhere),
+                ...($entry->counted ? $facts : [new ScanFact($label('ends'), self::day($check->endsOn))]),
+            ];
+            $check = new AccessCheck(AccessVerdict::Allowed, $check->offerName, $check->endsOn, elsewhere: $check->elsewhere);
+            $ending = false;
+        }
         $undo = $entry->undoable() && $this->canEnter();
         $actions = $this->actions($check, $client, renewFirst: ($entry->counted && $left <= 2) || $ending);
         if ($undo) {
@@ -259,7 +276,7 @@ final readonly class ScanLookup
         return new ScanCard(
             $code,
             ScanResult::Allowed,
-            $entry->repeat ? $t('repeat', ['time' => $time($entry->enteredAt)]) : ($entry->counted ? $t('counted') : $t('entered')),
+            $entry->repeat ? $t('repeat', ['time' => $time($entry->enteredAt)]) : ($visit ? $t('visit', ['branch' => (string) $check->elsewhere]) : ($entry->counted ? $t('counted') : $t('entered'))),
             $client->name,
             Initials::of($client->name),
             $subtitle,
@@ -360,10 +377,15 @@ final readonly class ScanLookup
 
         return match ($check->verdict) {
             AccessVerdict::Blocked => Translate::text($key.'blocked'),
-            AccessVerdict::Allowed => Translate::text('shell::shell.scan.allowed'),
+            AccessVerdict::Allowed => $check->visit
+                ? Translate::text('shell::shell.scan.visit', ['branch' => (string) $check->elsewhere])
+                : Translate::text('shell::shell.scan.allowed'),
+            AccessVerdict::OffHours => Translate::text($key.'off_hours', ['offer' => (string) $check->offerName]),
             AccessVerdict::Paused => Translate::text($key.'paused', ['date' => self::day($check->pausedUntil)]),
             AccessVerdict::Exhausted => Translate::text($key.'exhausted'),
-            AccessVerdict::Elsewhere => Translate::text($key.'elsewhere', ['branch' => (string) $check->elsewhere]),
+            AccessVerdict::Elsewhere => $check->visitsAllowed !== null
+                ? Translate::text($key.'visits_used', ['branch' => (string) $check->elsewhere])
+                : Translate::text($key.'elsewhere', ['branch' => (string) $check->elsewhere]),
             AccessVerdict::Scheduled => Translate::text($key.'scheduled', ['date' => self::day($check->startsOn)]),
             AccessVerdict::Expired => trans_choice($key.'expired', (int) $check->daysAgo, ['count' => (int) $check->daysAgo]),
             AccessVerdict::None => Translate::text($key.'none'),
@@ -391,6 +413,8 @@ final readonly class ScanLookup
                     new ScanFact($label('days_left'), (string) $check->daysLeft, $check->daysLeft <= self::SOON ? 'warning' : 'neutral'),
                     new ScanFact($label('ends'), self::day($check->endsOn)),
                 ]),
+            // Les heures de la formule vont dans la ligne d'information : elles sont longues.
+            AccessVerdict::OffHours => [new ScanFact($label('ends'), self::day($check->endsOn))],
             AccessVerdict::Exhausted => self::sessionFacts(0, (int) $check->sessionsTotal, $check->endsOn, 'danger'),
             AccessVerdict::Paused => [
                 new ScanFact($label('paused_until'), self::day($check->pausedUntil), 'warning'),
@@ -398,12 +422,21 @@ final readonly class ScanLookup
             ],
             AccessVerdict::Elsewhere => [
                 new ScanFact($label('branch'), (string) $check->elsewhere, 'warning'),
+                ...($check->visitsAllowed === null ? [] : [new ScanFact($label('visits'), Translate::text('shell::shell.scan.facts.visits_value', ['used' => (int) $check->visitsUsed, 'allowed' => $check->visitsAllowed]), 'danger')]),
                 new ScanFact($label('ends'), self::day($check->endsOn)),
             ],
             AccessVerdict::Scheduled => [new ScanFact($label('starts'), self::day($check->startsOn))],
             AccessVerdict::Expired => [new ScanFact($label('ended'), self::day($check->endsOn), 'danger')],
             AccessVerdict::None => [],
         };
+
+        // Visite d'une autre salle : laquelle de ses visites du mois, et sa salle.
+        if ($check->visit && $check->visitsAllowed !== null) {
+            array_unshift($facts,
+                new ScanFact($label('visit'), Translate::text('shell::shell.scan.facts.visit_value', ['n' => (int) $check->visitsUsed + 1, 'allowed' => $check->visitsAllowed]), 'warning'),
+                new ScanFact($label('branch'), (string) $check->elsewhere),
+            );
+        }
 
         // Bloqué : trois faits sur le blocage, l'ancienneté attendra.
         if ($client->since !== null && $check->verdict !== AccessVerdict::Blocked) {

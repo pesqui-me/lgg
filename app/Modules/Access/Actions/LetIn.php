@@ -9,6 +9,7 @@ use App\Modules\Access\Events\ClientLetIn;
 use App\Modules\Access\Exceptions\AccessRefused;
 use App\Modules\Access\Models\Passage;
 use App\Modules\Access\Queries\LetIns;
+use App\Modules\Access\Queries\OpeningHours;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Identity\Contracts\StaffApprovals;
 use App\Modules\Identity\Contracts\StaffDirectory;
@@ -34,6 +35,7 @@ final readonly class LetIn
         private Clients $clients,
         private Branches $branches,
         private StaffDirectory $staff,
+        private OpeningHours $hours,
     ) {}
 
     public function handle(int $personId, int $branchId, string $verdict, LetInMotive $motive, ?string $note, EntrySource $source, ?int $by = null, ?int $approvedBy = null): Passage
@@ -62,6 +64,7 @@ final readonly class LetIn
             'created_by' => $by,
             'approved_by' => $rule->needsCode ? $approvedBy : null,
             'happened_at' => CarbonImmutable::now(),
+            'off_hours' => ! $this->hours->isOpen($branchId, CarbonImmutable::now()),
         ]);
 
         $client = $this->clients->findById($personId);

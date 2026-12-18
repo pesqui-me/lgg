@@ -72,6 +72,8 @@ return [
         'hint' => '必填，将保留在客户记录中。',
     ],
     'errors' => [
+        'off_hours' => '不在其方案的入场时间内：请出售单次课或填写原因后放行。',
+        'visits_used' => '本月到其他门店的次数已用完：请在此出售单次课。',
         'unknown_client' => '该客户不存在。',
         'offer_not_sold' => '该门店不销售此套餐。',
         'pause_not_allowed' => '此权益不能暂停。',
@@ -296,6 +298,7 @@ return [
         'weekly_keywords' => '小结, 周一, 周, 报告, 续费, 流失, 操作',
     ],
     'status_line' => [
+        'off_hours' => '不在入场时间内（:hours）',
         'active' => '{0} 有效，最后一天|[1,*] 有效，剩 :count 天',
         'active_open' => '有效',
         'paused' => '暂停中',

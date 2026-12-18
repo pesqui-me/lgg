@@ -155,7 +155,7 @@
                                     <span @class(['shrink-0 text-[14px] font-bold ng-tabular', 'w-12' => $filter !== 'let_in', 'w-24' => $filter === 'let_in'])>{{ $filter === 'let_in' ? $l['day'].' '.$l['time'] : $l['time'] }}</span>
                                     <span class="flex size-9 shrink-0 items-center justify-center rounded-xs bg-surface-sunken text-[13px] font-black ng-condensed" aria-hidden="true">{{ $l['initials'] }}</span>
                                     <div class="min-w-0 flex-1">
-                                        <p @class(['truncate text-[15px] font-bold', 'line-through' => $l['cancelled']])>{{ $l['name'] }}</p>
+                                        <p @class(['flex min-w-0 items-center gap-2 text-[15px] font-bold', 'line-through' => $l['cancelled']])><span class="truncate">{{ $l['name'] }}</span>@if ($l['off_hours'])<span class="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold text-warning no-underline">{{ $t('log.off_hours') }}</span>@endif</p>
                                         @if ($l['detail'] !== '')
                                             <p class="truncate text-[13px] text-ink-muted">{{ $l['detail'] }}</p>
                                         @endif

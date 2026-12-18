@@ -72,6 +72,8 @@ return [
         'hint' => 'Obligatorio. Queda en el historial del cliente.',
     ],
     'errors' => [
+        'off_hours' => 'Fuera del horario de acceso de su plan: venda una sesión o déjelo entrar con un motivo.',
+        'visits_used' => 'Visitas del mes a otra sede agotadas: venda una sesión aquí.',
         'unknown_client' => 'Este cliente no existe.',
         'offer_not_sold' => 'Esta oferta no se vende en esta sede.',
         'pause_not_allowed' => 'Este derecho no se puede pausar.',
@@ -296,6 +298,7 @@ return [
         'weekly_keywords' => 'balance, lunes, semana, informe, renovados, perdidos, gestos',
     ],
     'status_line' => [
+        'off_hours' => 'fuera de su horario de acceso (:hours)',
         'active' => '{0} activo, último día|{1} activo, queda 1 día|[2,*] activo, :count días',
         'active_open' => 'activo',
         'paused' => 'en pausa',

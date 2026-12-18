@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Entitlements\Actions;
 
+use App\Modules\Catalog\Data\OfferAccess;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Entitlements\Enums\EntitlementStatus;
 use App\Modules\Entitlements\Events\ClientEntered;
@@ -11,6 +12,7 @@ use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Entitlements\Models\AccessBlock;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Modules\Entitlements\Models\EntitlementEntry;
+use App\Modules\Entitlements\Queries\DoorRules;
 use App\Support\Clients\EntrySource;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -25,13 +27,19 @@ use Illuminate\Support\Facades\DB;
  * - Une deuxième lecture de la carte dans les 15 minutes ne compte rien de plus : on rend
  *   l'entrée déjà notée (wasRecentlyCreated = false).
  * - Un accès bloqué par le gérant n'entre pas, quels que soient ses droits.
+ * - Hors des heures d'accès de sa formule, un droit n'ouvre pas (« off_hours »).
+ * - Abonné dans une autre salle : il entre sur une visite du mois si sa formule en donne et qu'il
+ *   lui en reste ; l'entrée est rangée dans la salle visitée, sur son droit.
  *
  * Le module Accès branchera les tourniquets sur cette même action ; il tient le journal des
  * passages à partir de l'événement ClientEntered.
  */
 final readonly class RecordEntry
 {
-    public function __construct(private BranchToday $today) {}
+    public function __construct(
+        private BranchToday $today,
+        private DoorRules $door,
+    ) {}
 
     public function handle(int $personId, int $branchId, EntrySource $source, ?int $by = null): EntitlementEntry
     {
@@ -53,13 +61,16 @@ final readonly class RecordEntry
             }
 
             $today = $this->today->handle($branchId);
-            $usable = Entitlement::query()->withoutGlobalScope('branch')
+            $live = Entitlement::query()->withoutGlobalScope('branch')
                 ->with('pauses')
                 ->where('person_id', $personId)
                 ->whereNull('cancelled_at')
-                ->where(fn ($q) => $q->where('branch_id', $branchId)->orWhere('all_branches', true))
                 ->get()
                 ->filter(fn (Entitlement $e): bool => $e->statusOn($today) === EntitlementStatus::Active);
+            $rules = $this->door->for($live);
+            $local = $this->door->local($branchId);
+            $valid = $live->filter(fn (Entitlement $e): bool => $e->branch_id === $branchId || $e->all_branches);
+            $usable = $valid->filter(fn (Entitlement $e): bool => DoorRules::opens($e, $rules, $local));
 
             $membership = $usable->first(fn (Entitlement $e): bool => $e->kind === OfferKind::Membership);
             if ($membership !== null) {
@@ -74,12 +85,45 @@ final readonly class RecordEntry
                 }
             }
 
+            if ($valid->isEmpty()) {
+                $visit = $this->visit($live, $rules, $local, $branchId);
+                if ($visit !== null) {
+                    return $this->create($visit, $personId, $branchId, $source, $by, $now, $visit->countsSessions());
+                }
+            }
+            if ($usable->isEmpty() && $valid->contains(fn (Entitlement $e): bool => ! $e->isExhausted())) {
+                throw EntitlementRefused::because('off_hours');
+            }
+
             throw EntitlementRefused::because(match (true) {
+                $valid->isEmpty() && $live->contains(fn (Entitlement $e): bool => DoorRules::visits($e, $rules) > 0) => 'visits_used',
                 $usable->contains(fn (Entitlement $e): bool => $e->kind === OfferKind::Pass) => 'pass_empty',
                 $usable->contains(fn (Entitlement $e): bool => $e->kind === OfferKind::Single) => 'single_used',
                 default => 'no_entry',
             });
         });
+    }
+
+    /**
+     * Un droit d'une autre salle qui donne encore une visite ce mois-ci, à cette heure ; verrouillé
+     * pour que deux scans simultanés ne prennent pas la même dernière visite.
+     *
+     * @param  Collection<int, Entitlement>  $live
+     * @param  array<string, OfferAccess>  $rules
+     */
+    private function visit(Collection $live, array $rules, CarbonImmutable $local, int $branchId): ?Entitlement
+    {
+        $away = $live->filter(fn (Entitlement $e): bool => DoorRules::visits($e, $rules) > 0
+            && DoorRules::opens($e, $rules, $local)
+            && ($e->kind === OfferKind::Membership || ($e->sessionsLeft() ?? 0) > 0));
+        if ($away->isEmpty()) {
+            return null;
+        }
+        Entitlement::query()->withoutGlobalScope('branch')->whereIn('id', $away->pluck('id')->all())->lockForUpdate()->get();
+        $used = $this->door->visitsUsed(array_values($away->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()), $branchId);
+
+        return $away->sortBy(fn (Entitlement $e): int => $e->kind === OfferKind::Membership ? 0 : 1)
+            ->first(fn (Entitlement $e): bool => ($used[$e->id] ?? 0) < DoorRules::visits($e, $rules));
     }
 
     /**

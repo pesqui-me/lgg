@@ -31,6 +31,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property OfferKind $kind
  * @property OfferStatus $status
  * @property bool $all_branches_access
+ * @property list<array{days: list<int>, from: string, to: string}>|null $access_slots heures d'accès (vide = toute heure)
+ * @property int $visits_elsewhere visites par mois dans une autre salle
  * @property bool $allow_pause
  * @property bool $is_public
  * @property int|null $convention_id
@@ -51,7 +53,7 @@ final class Offer extends Model
 
     protected $fillable = [
         'code', 'code_locked_at', 'name', 'description', 'highlights', 'kind', 'status',
-        'all_branches_access', 'allow_pause', 'is_public', 'convention_id', 'sort_order',
+        'all_branches_access', 'allow_pause', 'access_slots', 'visits_elsewhere', 'is_public', 'convention_id', 'sort_order',
     ];
 
     /**
@@ -114,6 +116,8 @@ final class Offer extends Model
             'status' => OfferStatus::class,
             'all_branches_access' => 'boolean',
             'allow_pause' => 'boolean',
+            'access_slots' => 'array',
+            'visits_elsewhere' => 'integer',
             'is_public' => 'boolean',
             'convention_id' => 'integer',
             'sort_order' => 'integer',

@@ -45,7 +45,7 @@ final readonly class AccessRules
     public const int LET_IN_FREE_MAX = 10;
 
     /** Les refus qu'on peut passer outre ; un accès bloqué demande toujours le code du gérant. */
-    public const array LET_IN_VERDICTS = ['expired', 'none', 'exhausted', 'paused', 'elsewhere', 'scheduled', 'blocked'];
+    public const array LET_IN_VERDICTS = ['expired', 'none', 'exhausted', 'paused', 'elsewhere', 'off_hours', 'scheduled', 'blocked'];
 
     public function __construct(private Settings $settings) {}
 

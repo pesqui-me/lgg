@@ -110,7 +110,10 @@ return [
         'ready_hint' => 'Passez une carte à la douchette, ou utilisez la caméra.',
         'pending' => 'Recherche de :code…',
         'allowed' => 'Accès autorisé',
+        'visit' => 'Accès autorisé · visite d\'une autre salle (abonné à :branch)',
         'refused' => [
+            'off_hours' => 'Hors horaires : formule :offer',
+            'visits_used' => 'Autre salle : visites du mois épuisées (abonné à :branch)',
             'paused' => 'Accès refusé · abonnement en pause jusqu\'au :date',
             'elsewhere' => 'Accès refusé · abonné à :branch',
             'scheduled' => 'Accès refusé · l\'abonnement commence le :date',
@@ -125,6 +128,11 @@ return [
         'pre_registration' => 'Pré-inscription en ligne',
         'pre_registration_subtitle' => 'À reprendre à l\'accueil : formule et paiement',
         'facts' => [
+            'hours' => 'Heures d\'accès',
+            'visits' => 'Visites ce mois',
+            'visits_value' => ':used sur :allowed',
+            'visit' => 'Visite',
+            'visit_value' => ':n sur :allowed ce mois',
             'days_left' => 'Jours restants',
             'ends' => 'Fin',
             'ended' => 'Expiré le',
@@ -205,6 +213,7 @@ return [
             'let_in' => 'Laisser entrer',
             'counted' => 'Entrée · 1 séance comptée',
             'entered' => 'Accès autorisé · entrée notée',
+            'visit' => 'Accès autorisé · visite d\'une autre salle (abonné à :branch)',
             'repeat' => 'Déjà entré à :time · rien de plus n\'est compté',
             'undone' => 'Entrée annulée',
             'undone_session' => 'Séance rendue',
@@ -215,6 +224,7 @@ return [
             'undo_entry' => 'Annuler cette entrée',
             'resume_enter' => 'Reprendre aujourd\'hui et entrer',
             'info' => [
+                'off_hours' => 'Sa formule donne accès : :hours.',
                 'paused' => 'Il revient plus tôt ? Arrêtez la pause : seuls les jours vraiment en pause comptent.',
                 'last' => 'C\'était la dernière séance : c\'est le bon moment pour proposer un nouveau carnet.',
                 'few' => '{0} C\'était la dernière séance : c\'est le bon moment pour proposer un nouveau carnet.|{1} Plus qu\'une séance : c\'est le bon moment pour proposer un nouveau carnet.|[2,*] Plus que :count séances : c\'est le bon moment pour proposer un nouveau carnet.',

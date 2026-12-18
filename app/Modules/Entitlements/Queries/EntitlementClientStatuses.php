@@ -55,6 +55,7 @@ final readonly class EntitlementClientStatuses implements ClientStatuses
                     trans_choice('entitlements::entitlements.status_line.active', $check->daysLeft, ['count' => $check->daysLeft]),
                     $check->daysLeft <= self::SOON ? 'warning' : 'success',
                 ))),
+            AccessVerdict::OffHours => new ClientStatus(Translate::text('entitlements::entitlements.status_line.off_hours', ['hours' => (string) $check->hours]), 'warning'),
             AccessVerdict::Exhausted => new ClientStatus(Translate::text('entitlements::entitlements.status_line.exhausted'), 'danger'),
             AccessVerdict::Paused => new ClientStatus(Translate::text('entitlements::entitlements.status_line.paused'), 'warning'),
             AccessVerdict::Elsewhere => new ClientStatus(Translate::text('entitlements::entitlements.status_line.elsewhere', ['branch' => (string) $check->elsewhere]), 'warning'),

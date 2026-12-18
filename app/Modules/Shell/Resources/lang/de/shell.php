@@ -110,7 +110,10 @@ return [
         'ready_hint' => 'Karte unter den Barcode-Scanner halten oder die Kamera verwenden.',
         'pending' => ':code wird gesucht…',
         'allowed' => 'Zutritt erlaubt',
+        'visit' => 'Zutritt erlaubt · Besuch aus einem anderen Studio (Mitglied in :branch)',
         'refused' => [
+            'off_hours' => 'Außerhalb der Zeiten: Tarif :offer',
+            'visits_used' => 'Anderes Studio: Besuche dieses Monats aufgebraucht (Mitglied in :branch)',
             'paused' => 'Zutritt verweigert · Mitgliedschaft pausiert bis :date',
             'elsewhere' => 'Zutritt verweigert · Mitglied in :branch',
             'scheduled' => 'Zutritt verweigert · Mitgliedschaft beginnt am :date',
@@ -125,6 +128,11 @@ return [
         'pre_registration' => 'Online-Voranmeldung',
         'pre_registration_subtitle' => 'Am Empfang abschließen: Tarif und Zahlung',
         'facts' => [
+            'hours' => 'Zutrittszeiten',
+            'visits' => 'Besuche diesen Monat',
+            'visits_value' => ':used von :allowed',
+            'visit' => 'Besuch',
+            'visit_value' => ':n von :allowed diesen Monat',
             'days_left' => 'Verbleibende Tage',
             'ends' => 'Ende',
             'ended' => 'Abgelaufen am',
@@ -205,6 +213,7 @@ return [
             'let_in' => 'Trotzdem einlassen',
             'counted' => 'Eintritt · 1 Einheit abgebucht',
             'entered' => 'Zutritt erlaubt · Eintritt erfasst',
+            'visit' => 'Zutritt erlaubt · Besuch aus einem anderen Studio (Mitglied in :branch)',
             'repeat' => 'Schon um :time eingetreten · nichts weiter abgebucht',
             'undone' => 'Eintritt storniert',
             'undone_session' => 'Einheit zurückgegeben',
@@ -215,6 +224,7 @@ return [
             'undo_entry' => 'Diesen Eintritt stornieren',
             'resume_enter' => 'Heute fortsetzen und eintreten',
             'info' => [
+                'off_hours' => 'Der Tarif erlaubt Zutritt: :hours.',
                 'paused' => 'Früher zurück? Pause beenden: Nur die wirklich pausierten Tage zählen.',
                 'last' => 'Das war die letzte Einheit: ein guter Moment für eine neue Karte.',
                 'few' => '{0} Das war die letzte Einheit: ein guter Moment für eine neue Karte.|{1} Nur noch eine Einheit: ein guter Moment für eine neue Karte.|[2,*] Nur noch :count Einheiten: ein guter Moment für eine neue Karte.',

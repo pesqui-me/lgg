@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Contracts;
 
+use App\Modules\Catalog\Data\OfferAccess;
 use App\Modules\Catalog\Data\OfferSummary;
 use App\Modules\Catalog\Data\PriceQuote;
 use App\Modules\Catalog\Data\RegistrationFee;
@@ -119,4 +120,30 @@ interface Offers
      * @param  list<PriceQuote>  $quotes  les lignes de la vente, à leur prix retenu
      */
     public function registrationFee(int $branchId, array $quotes, ?string $locale = null): ?RegistrationFee;
+
+    /**
+     * Ce que donnent à la porte les formules derrière ces codes de durée (ceux rangés sur les droits) :
+     * heures d'accès et visites dans une autre salle, par code. Un code inconnu (reprise) n'a pas
+     * d'entrée : accès à toute heure, aucune visite.
+     *
+     * @param  list<string>  $durationCodes
+     * @return array<string, OfferAccess>
+     */
+    public function accessRules(array $durationCodes, ?string $locale = null): array;
+
+    /**
+     * Les abonnements et carnets en cours (ni archivés ni brouillons), pour Réglages › Accès.
+     *
+     * @return list<OfferAccess>
+     */
+    public function accessList(?string $locale = null): array;
+
+    /**
+     * Règle les heures d'accès et les visites dans une autre salle d'une formule.
+     *
+     * @param  list<array{days: list<int>, from: string, to: string}>  $slots
+     *
+     * @throws InvalidOffer
+     */
+    public function setAccess(string $offerPublicId, array $slots, int $visits, ?int $by = null): OfferAccess;
 }

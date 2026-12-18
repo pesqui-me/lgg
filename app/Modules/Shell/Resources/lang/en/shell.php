@@ -110,7 +110,10 @@ return [
         'ready_hint' => 'Pass a card under the barcode scanner, or use the camera.',
         'pending' => 'Looking up :code…',
         'allowed' => 'Access granted',
+        'visit' => 'Access granted · visit from another branch (member at :branch)',
         'refused' => [
+            'off_hours' => 'Outside hours: :offer plan',
+            'visits_used' => 'Another branch: this month\'s visits used up (member at :branch)',
             'paused' => 'Access denied · membership paused until :date',
             'elsewhere' => 'Access denied · member at :branch',
             'scheduled' => 'Access denied · membership starts on :date',
@@ -125,6 +128,11 @@ return [
         'pre_registration' => 'Online pre-registration',
         'pre_registration_subtitle' => 'To finish at the front desk: plan and payment',
         'facts' => [
+            'hours' => 'Access hours',
+            'visits' => 'Visits this month',
+            'visits_value' => ':used of :allowed',
+            'visit' => 'Visit',
+            'visit_value' => ':n of :allowed this month',
             'days_left' => 'Days left',
             'ends' => 'Ends',
             'ended' => 'Expired on',
@@ -205,6 +213,7 @@ return [
             'let_in' => 'Let in',
             'counted' => 'Entry · 1 session used',
             'entered' => 'Access granted · entry recorded',
+            'visit' => 'Access granted · visit from another branch (member at :branch)',
             'repeat' => 'Already in at :time · nothing more is counted',
             'undone' => 'Entry cancelled',
             'undone_session' => 'Session given back',
@@ -215,6 +224,7 @@ return [
             'undo_entry' => 'Cancel this entry',
             'resume_enter' => 'Resume today and let in',
             'info' => [
+                'off_hours' => 'Their plan gives access: :hours.',
                 'paused' => 'Back early? End the pause: only the days really paused count.',
                 'last' => 'That was the last session: a good moment to offer a new pass.',
                 'few' => '{0} That was the last session: a good moment to offer a new pass.|{1} Only one session left: a good moment to offer a new pass.|[2,*] Only :count sessions left: a good moment to offer a new pass.',

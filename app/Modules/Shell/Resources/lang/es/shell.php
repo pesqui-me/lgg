@@ -110,7 +110,10 @@ return [
         'ready_hint' => 'Pase una tarjeta por el lector de códigos o use la cámara.',
         'pending' => 'Buscando :code…',
         'allowed' => 'Acceso autorizado',
+        'visit' => 'Acceso permitido · visita de otra sede (socio en :branch)',
         'refused' => [
+            'off_hours' => 'Fuera de horario: plan :offer',
+            'visits_used' => 'Otra sede: visitas del mes agotadas (socio en :branch)',
             'paused' => 'Acceso denegado · suscripción en pausa hasta el :date',
             'elsewhere' => 'Acceso denegado · abonado en :branch',
             'scheduled' => 'Acceso denegado · la suscripción empieza el :date',
@@ -125,6 +128,11 @@ return [
         'pre_registration' => 'Preinscripción en línea',
         'pre_registration_subtitle' => 'Para terminar en recepción: plan y pago',
         'facts' => [
+            'hours' => 'Horario de acceso',
+            'visits' => 'Visitas este mes',
+            'visits_value' => ':used de :allowed',
+            'visit' => 'Visita',
+            'visit_value' => ':n de :allowed este mes',
             'days_left' => 'Días restantes',
             'ends' => 'Fin',
             'ended' => 'Vencida el',
@@ -205,6 +213,7 @@ return [
             'let_in' => 'Dejar entrar',
             'counted' => 'Entrada · 1 sesión descontada',
             'entered' => 'Acceso autorizado · entrada registrada',
+            'visit' => 'Acceso autorizado · visita de otra sede (socio en :branch)',
             'repeat' => 'Ya entró a las :time · no se descuenta nada más',
             'undone' => 'Entrada anulada',
             'undone_session' => 'Sesión devuelta',
@@ -215,6 +224,7 @@ return [
             'undo_entry' => 'Anular esta entrada',
             'resume_enter' => 'Reanudar hoy y entrar',
             'info' => [
+                'off_hours' => 'Su plan da acceso: :hours.',
                 'paused' => '¿Vuelve antes? Termine la pausa: solo cuentan los días realmente en pausa.',
                 'last' => 'Era la última sesión: buen momento para proponer un nuevo bono.',
                 'few' => '{0} Era la última sesión: buen momento para proponer un nuevo bono.|{1} Solo queda una sesión: buen momento para proponer un nuevo bono.|[2,*] Solo quedan :count sesiones: buen momento para proponer un nuevo bono.',

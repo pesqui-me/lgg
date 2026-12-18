@@ -15,7 +15,10 @@ enum AccessVerdict: string
     case Paused = 'paused';
     /** Un carnet encore valable, mais toutes ses séances sont utilisées. */
     case Exhausted = 'exhausted';
+    /** Abonné dans une autre salle, sans visite permise (ou plus de visite ce mois-ci). */
     case Elsewhere = 'elsewhere';
+    /** Un droit valable, mais la formule n'ouvre pas à cette heure (heures creuses…). */
+    case OffHours = 'off_hours';
     case Scheduled = 'scheduled';
     case Expired = 'expired';
     case None = 'none';
