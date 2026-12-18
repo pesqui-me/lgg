@@ -179,7 +179,7 @@ final class RoomPage extends Component
      * Une ligne lisible : nom, code, heure, durée, verdict et détail.
      *
      * @param  array<int, ClientCard>  $cards
-     * @return array{id: string, kind: string, day: string, name: string, code: string, initials: string, photo: string|null, time: string, duration: string, detail: string, source: string, cancelled: bool, url: string|null}
+     * @return array{id: string, kind: string, day: string, name: string, code: string, initials: string, photo: string|null, time: string, duration: string, detail: string, source: string, cancelled: bool, off_hours: bool, url: string|null}
      */
     private function line(Passage $p, array $cards, string $timezone, CarbonImmutable $now): array
     {
@@ -213,6 +213,7 @@ final class RoomPage extends Component
             'detail' => $detail,
             'source' => $t('sources.'.$p->source->value),
             'cancelled' => $p->isCancelled(),
+            'off_hours' => $p->off_hours,
             'url' => $card !== null && Route::has('clients.show') ? route('clients.show', $card->publicId) : null,
         ];
     }

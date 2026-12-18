@@ -72,6 +72,8 @@ return [
         'hint' => 'Pflicht. Er bleibt in der Kundenhistorie.',
     ],
     'errors' => [
+        'off_hours' => 'Außerhalb der Zutrittszeiten des Tarifs: Einzeleintritt verkaufen oder mit Grund einlassen.',
+        'visits_used' => 'Die Besuche in anderen Studios sind für diesen Monat aufgebraucht: hier einen Einzeleintritt verkaufen.',
         'unknown_client' => 'Dieser Kunde existiert nicht.',
         'offer_not_sold' => 'Dieses Angebot wird in diesem Studio nicht verkauft.',
         'pause_not_allowed' => 'Dieses Recht kann nicht pausiert werden.',
@@ -296,6 +298,7 @@ return [
         'weekly_keywords' => 'Bilanz, Montag, Woche, Bericht, verlängert, verloren, Gesten',
     ],
     'status_line' => [
+        'off_hours' => 'außerhalb der Zutrittszeiten (:hours)',
         'active' => '{0} aktiv, letzter Tag|{1} aktiv, noch 1 Tag|[2,*] aktiv, :count Tage',
         'active_open' => 'aktiv',
         'paused' => 'pausiert',

@@ -72,6 +72,8 @@ return [
         'hint' => 'Obligatoire. Il reste dans l\'historique du client.',
     ],
     'errors' => [
+        'off_hours' => 'Hors des heures d\'accès de sa formule : vendez une séance ou laissez entrer avec un motif.',
+        'visits_used' => 'Visites du mois dans une autre salle épuisées : vendez une séance ici.',
         'unknown_client' => 'Ce client n\'existe pas.',
         'offer_not_sold' => 'Cette offre n\'est pas vendue dans cette succursale.',
         'pause_not_allowed' => 'Ce droit ne peut pas être mis en pause.',
@@ -296,6 +298,7 @@ return [
         'weekly_keywords' => 'point, lundi, semaine, bilan, renouvelés, perdus, gestes',
     ],
     'status_line' => [
+        'off_hours' => 'hors de ses heures d\'accès (:hours)',
         'active' => '{0} actif, dernier jour|{1} actif, encore 1 jour|[2,*] actif, :count jours',
         'active_open' => 'actif',
         'paused' => 'en pause',

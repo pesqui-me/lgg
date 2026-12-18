@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Access\Livewire;
 
+use App\Modules\Access\Actions\SetOpeningHours;
 use App\Modules\Access\Actions\UpdateAccessRules;
 use App\Modules\Access\Exceptions\AccessRefused;
 use App\Modules\Access\Queries\AccessRules;
+use App\Modules\Access\Queries\OpeningHours;
+use App\Modules\Catalog\Contracts\Offers;
+use App\Modules\Catalog\Data\OfferAccess;
+use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Data\BranchCard;
 use App\Support\Branches\BranchContext;
@@ -17,9 +22,10 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Réglages › Accès (direction) : pour chaque salle, si le 2e passage de la carte note la sortie, et
- * après combien de temps un client sans sortie notée quitte « En salle ». Chaque changement
- * s'enregistre aussitôt.
+ * Réglages › Accès (direction) : pour chaque salle, ses horaires d'ouverture, si le 2e passage de
+ * la carte note la sortie, après combien de temps un client sans sortie notée quitte « En salle »
+ * et « laisser entrer quand même » ; pour chaque formule, ses heures d'accès et ses visites dans
+ * une autre salle. Les interrupteurs s'enregistrent aussitôt, horaires et formules au bouton.
  */
 #[Layout('layouts::admin')]
 final class AccessSettings extends Component
@@ -32,10 +38,22 @@ final class AccessSettings extends Component
 
     public string $error = '';
 
+    /** @var array<int, array{open: bool, from: string, to: string}> horaires en cours de saisie, par jour ISO */
+    public array $week = [];
+
+    /** Formule dont on règle les heures d'accès et les visites (identifiant public), ou ''. */
+    public string $editing = '';
+
+    /** @var list<array{days: list<int>, from: string, to: string}> */
+    public array $ranges = [];
+
+    public int $visits = 0;
+
     public function mount(Branches $branches, BranchContext $context): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
         $this->branchId = $this->branches($branches, $context)[0]->id ?? null;
+        $this->loadWeek(app(OpeningHours::class));
     }
 
     public function pick(int $branchId, Branches $branches, BranchContext $context): void
@@ -43,6 +61,88 @@ final class AccessSettings extends Component
         abort_unless(Gate::allows(self::ABILITY), 403);
         $this->branchId = $this->branch($branchId, $branches, $context)->id;
         $this->reset('notice', 'error');
+        $this->loadWeek(app(OpeningHours::class));
+    }
+
+    public function saveHours(SetOpeningHours $set, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $week = [];
+        foreach (range(1, 7) as $day) {
+            $row = $this->week[$day] ?? [];
+            $week[$day] = ['open' => (bool) ($row['open'] ?? false), 'from' => trim((string) ($row['from'] ?? '')), 'to' => trim((string) ($row['to'] ?? ''))];
+        }
+        $this->save($branch, fn () => $set->handle($branch->id, $week, self::actor()));
+    }
+
+    public function flipDay(int $day): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        if (isset($this->week[$day])) {
+            $this->week[$day]['open'] = ! $this->week[$day]['open'];
+        }
+    }
+
+    public function editOffer(string $publicId, Offers $offers): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $offer = collect($offers->accessList())->firstWhere('offerPublicId', $publicId);
+        abort_if(! $offer instanceof OfferAccess, 404);
+        $this->reset('notice', 'error');
+        $this->editing = $publicId;
+        $this->ranges = $offer->slots;
+        $this->visits = $offer->visitsElsewhere;
+    }
+
+    public function cancelOffer(): void
+    {
+        $this->reset('editing', 'ranges', 'visits', 'error');
+    }
+
+    public function addSlot(): void
+    {
+        if (count($this->ranges) < OfferAccess::MAX_SLOTS) {
+            $this->ranges[] = ['days' => [1, 2, 3, 4, 5], 'from' => '06:00', 'to' => '16:00'];
+        }
+    }
+
+    public function removeSlot(int $index): void
+    {
+        $slots = $this->ranges;
+        unset($slots[$index]);
+        $this->ranges = array_values($slots);
+    }
+
+    public function flipSlotDay(int $index, int $day): void
+    {
+        if (! isset($this->ranges[$index]) || $day < 1 || $day > 7) {
+            return;
+        }
+        $days = $this->ranges[$index]['days'];
+        $days = in_array($day, $days, true) ? array_values(array_diff($days, [$day])) : [...$days, $day];
+        sort($days);
+        $this->ranges[$index]['days'] = $days;
+    }
+
+    public function saveOffer(Offers $offers): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $this->reset('notice', 'error');
+        $slots = array_map(fn (array $slot): array => [
+            'days' => array_map('intval', $slot['days']),
+            'from' => trim($slot['from']),
+            'to' => trim($slot['to']),
+        ], $this->ranges);
+        try {
+            $saved = $offers->setAccess($this->editing, $slots, $this->visits, self::actor());
+        } catch (InvalidOffer $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+        $this->reset('editing', 'ranges', 'visits');
+        $this->notice = Translate::text('access::access.settings.offer_saved', ['offer' => $saved->name]);
     }
 
     public function flipExit(AccessRules $rules, UpdateAccessRules $update, Branches $branches, BranchContext $context): void
@@ -73,7 +173,7 @@ final class AccessSettings extends Component
         $this->save($branch, fn () => $update->handle($branch->id, by: self::actor(), letInFree: $times));
     }
 
-    public function render(AccessRules $rules, Branches $branches, BranchContext $context): View
+    public function render(AccessRules $rules, Branches $branches, BranchContext $context, Offers $offers): View
     {
         $list = $this->branches($branches, $context);
         $branch = collect($list)->firstWhere('id', $this->branchId) ?? ($list[0] ?? null);
@@ -87,7 +187,20 @@ final class AccessSettings extends Component
             'letIn' => $branch instanceof BranchCard && $rules->letIn($branch->id),
             'letInFree' => $branch instanceof BranchCard ? $rules->letInFree($branch->id) : AccessRules::DEFAULT_LET_IN_FREE,
             'freeChoices' => AccessRules::LET_IN_FREE_CHOICES,
+            'offers' => $offers->accessList(),
+            'multi' => count($branches->directory()) > 1,
         ])->title(Translate::text('access::access.settings.title'));
+    }
+
+    private function loadWeek(OpeningHours $hours): void
+    {
+        $this->week = [];
+        if ($this->branchId === null) {
+            return;
+        }
+        foreach ($hours->week($this->branchId) as $day) {
+            $this->week[$day['day']] = ['open' => $day['open'], 'from' => $day['from'], 'to' => $day['to']];
+        }
     }
 
     private function save(BranchCard $branch, callable $change): void

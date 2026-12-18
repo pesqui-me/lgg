@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property PassageKind $kind
  * @property string|null $code
  * @property string|null $reason
+ * @property bool $off_hours passé en dehors des horaires d'ouverture
  * @property string|null $verdict
  * @property LetInMotive|null $motive
  * @property string|null $note
@@ -50,7 +51,7 @@ final class Passage extends Model
 
     protected $table = 'access_passages';
 
-    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at', 'verdict', 'motive', 'note', 'approved_by'];
+    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at', 'verdict', 'motive', 'note', 'approved_by', 'off_hours'];
 
     /**
      * @return list<string>
@@ -102,6 +103,7 @@ final class Passage extends Model
             'created_by' => 'integer',
             'motive' => LetInMotive::class,
             'approved_by' => 'integer',
+            'off_hours' => 'boolean',
             'happened_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'cancelled_by' => 'integer',

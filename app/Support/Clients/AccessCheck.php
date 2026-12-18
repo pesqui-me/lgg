@@ -47,6 +47,13 @@ final readonly class AccessCheck
         public ?AccessBlockInfo $block = null,
         /** Sous un blocage, ce que diraient ses droits (« actif », « expiré »…). */
         public ?AccessVerdict $beneath = null,
+        /** Heures d'accès de la formule (« 6 h – 16 h en semaine ») : verdict OffHours. */
+        public ?string $hours = null,
+        /** Entrée permise comme visite dans une autre salle ($elsewhere = sa salle). */
+        public bool $visit = false,
+        /** Visites dans une autre salle : faites ce mois-ci et permises par mois (null = sans objet). */
+        public ?int $visitsUsed = null,
+        public ?int $visitsAllowed = null,
     ) {}
 
     /**
@@ -73,6 +80,10 @@ final readonly class AccessCheck
             $this->single,
             $block,
             $this->verdict,
+            $this->hours,
+            $this->visit,
+            $this->visitsUsed,
+            $this->visitsAllowed,
         );
     }
 

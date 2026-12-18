@@ -110,7 +110,10 @@ return [
         'ready_hint' => '用扫码枪扫描会员卡，或使用摄像头。',
         'pending' => '正在查找 :code…',
         'allowed' => '允许入场',
+        'visit' => '允许入场 · 其他门店会员到访（会员门店 :branch）',
         'refused' => [
+            'off_hours' => '不在时段内：:offer 方案',
+            'visits_used' => '其他门店：本月到访次数已用完（会员门店 :branch）',
             'paused' => '拒绝入场 · 会籍暂停至 :date',
             'elsewhere' => '拒绝入场 · 会员所属门店：:branch',
             'scheduled' => '拒绝入场 · 会籍从 :date 开始',
@@ -125,6 +128,11 @@ return [
         'pre_registration' => '线上预登记',
         'pre_registration_subtitle' => '请在前台完成：选择套餐并付款',
         'facts' => [
+            'hours' => '入场时间',
+            'visits' => '本月到访',
+            'visits_value' => ':used / :allowed',
+            'visit' => '到访',
+            'visit_value' => '本月第 :n 次，共 :allowed 次',
             'days_left' => '剩余天数',
             'ends' => '结束',
             'ended' => '到期日',
@@ -205,6 +213,7 @@ return [
             'let_in' => '特殊放行',
             'counted' => '已入场 · 扣除 1 次',
             'entered' => '允许进入 · 已记录入场',
+            'visit' => '允许进入 · 其他门店会员到访（会员门店 :branch）',
             'repeat' => ':time 已入场 · 不再重复扣次',
             'undone' => '入场已撤销',
             'undone_session' => '已退回 1 次',
@@ -215,6 +224,7 @@ return [
             'undo_entry' => '撤销这次入场',
             'resume_enter' => '今天恢复并入场',
             'info' => [
+                'off_hours' => '其方案的入场时间：:hours。',
                 'paused' => '提前回来了？结束暂停：只计算真正暂停的天数。',
                 'last' => '这是最后一次：正是推荐新次卡的好时机。',
                 'few' => '{0} 这是最后一次：正是推荐新次卡的好时机。|{1} 只剩 1 次：正是推荐新次卡的好时机。|[2,*] 只剩 :count 次：正是推荐新次卡的好时机。',

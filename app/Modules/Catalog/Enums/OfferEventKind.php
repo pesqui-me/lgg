@@ -25,4 +25,6 @@ enum OfferEventKind: string
     case PromotionChanged = 'promotion_changed';
     case PromotionStopped = 'promotion_stopped';
     case ShowcaseChanged = 'showcase_changed';
+    /** Heures d'accès ou visites dans une autre salle (module Accès). */
+    case AccessChanged = 'access_changed';
 }

@@ -6,6 +6,7 @@ namespace App\Modules\Access\Actions;
 
 use App\Modules\Access\Enums\PassageKind;
 use App\Modules\Access\Models\Passage;
+use App\Modules\Access\Queries\OpeningHours;
 use App\Support\Clients\EntrySource;
 use Carbon\CarbonImmutable;
 
@@ -15,6 +16,8 @@ use Carbon\CarbonImmutable;
  */
 final readonly class RecordEntrance
 {
+    public function __construct(private OpeningHours $hours) {}
+
     public function handle(string $entryId, int $personId, int $branchId, EntrySource $source, CarbonImmutable $at, ?int $by = null): Passage
     {
         $existing = Passage::query()->withoutGlobalScope('branch')->where('entry_id', $entryId)->first();
@@ -30,6 +33,7 @@ final readonly class RecordEntrance
             'source' => $source,
             'created_by' => $by,
             'happened_at' => $at,
+            'off_hours' => ! $this->hours->isOpen($branchId, $at),
         ]);
     }
 }

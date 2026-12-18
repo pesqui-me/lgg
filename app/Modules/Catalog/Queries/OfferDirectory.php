@@ -6,7 +6,9 @@ namespace App\Modules\Catalog\Queries;
 
 use App\Modules\Catalog\Actions\ClaimPromotion;
 use App\Modules\Catalog\Actions\ReleasePromotionUses;
+use App\Modules\Catalog\Actions\SetOfferAccess;
 use App\Modules\Catalog\Contracts\Offers;
+use App\Modules\Catalog\Data\OfferAccess;
 use App\Modules\Catalog\Data\OfferSummary;
 use App\Modules\Catalog\Data\PriceQuote;
 use App\Modules\Catalog\Data\RegistrationFee;
@@ -14,7 +16,9 @@ use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Catalog\Enums\OfferStatus;
 use App\Modules\Catalog\Enums\PromotionAudience;
 use App\Modules\Catalog\Enums\PromotionState;
+use App\Modules\Catalog\Exceptions\InvalidOffer;
 use App\Modules\Catalog\Models\Offer;
+use App\Modules\Catalog\Models\OfferDuration;
 use App\Modules\Catalog\Models\OfferPrice;
 use App\Modules\Catalog\Models\OfferPromotion;
 use App\Modules\Catalog\Models\OfferRate;
@@ -251,6 +255,54 @@ final readonly class OfferDirectory implements Offers
             $pending ? $price->next_from?->toDateString() : null,
             $offer->convention_id,
             $offer->highlights->in($locale),
+        );
+    }
+
+    public function accessRules(array $durationCodes, ?string $locale = null): array
+    {
+        if ($durationCodes === []) {
+            return [];
+        }
+        $rules = [];
+        $durations = OfferDuration::query()->with('offer')
+            ->whereIn('code', array_values(array_unique($durationCodes)))
+            ->get();
+        foreach ($durations as $duration) {
+            $rules[$duration->code] = $this->access($duration->offer, $locale);
+        }
+
+        return $rules;
+    }
+
+    public function accessList(?string $locale = null): array
+    {
+        return array_values(Offer::query()
+            ->where('status', OfferStatus::OnSale)
+            ->whereIn('kind', [OfferKind::Membership, OfferKind::Pass])
+            ->orderBy('sort_order')->orderBy('id')
+            ->get()
+            ->map(fn (Offer $offer): OfferAccess => $this->access($offer, $locale))
+            ->all());
+    }
+
+    public function setAccess(string $offerPublicId, array $slots, int $visits, ?int $by = null): OfferAccess
+    {
+        $offer = Offer::query()->where('public_id', $offerPublicId)->first();
+        if ($offer === null) {
+            throw InvalidOffer::because('access_archived', 'access');
+        }
+
+        return $this->access(app(SetOfferAccess::class)->handle($offer, $slots, $visits, $by), null);
+    }
+
+    private function access(Offer $offer, ?string $locale): OfferAccess
+    {
+        return new OfferAccess(
+            $offer->public_id,
+            $offer->name->in($locale ?? app()->getLocale()),
+            OfferAccess::slotsFrom($offer->access_slots),
+            $offer->all_branches_access ? 0 : $offer->visits_elsewhere,
+            $offer->all_branches_access,
         );
     }
 }

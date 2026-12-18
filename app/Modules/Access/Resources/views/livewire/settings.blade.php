@@ -1,9 +1,12 @@
-{{-- Réglages › Accès (direction) : la sortie au 2e passage et le temps « en salle », par salle.
-     Chaque changement s'enregistre aussitôt. --}}
+{{-- Réglages › Accès (direction) : horaires de la salle, sortie au 2e passage, temps « en salle »,
+     « laisser entrer », et ce que donne chaque formule à la porte. --}}
 @php
     $t = fn (string $key, array $replace = []): string => __('access::access.settings.'.$key, $replace);
     $switch = 'group relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full bg-line-control transition-colors aria-checked:bg-ink disabled:cursor-progress focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
     $knob = 'pointer-events-none inline-block size-5 translate-x-1 rounded-full bg-white shadow-sm transition-transform group-aria-checked:translate-x-6';
+    $input = 'h-10 w-full min-w-0 rounded-sm border border-line-control bg-surface px-2.5 text-[15px] ng-tabular focus:border-ink focus:outline-none disabled:opacity-40';
+    $dayName = fn (int $d): string => __('access::access.settings.days.'.$d);
+    $dayShort = fn (int $d): string => __('catalog::catalog.access.days.short.'.$d);
     $section = 'grid grid-cols-1 content-start gap-4 rounded-md border border-line bg-surface p-4 sm:p-5';
     $hours = fn (int $minutes): string => $minutes % 60 === 0
         ? __('access::access.duration.whole_hours', ['h' => intdiv($minutes, 60)])
@@ -43,6 +46,32 @@
         <p class="rounded-md border border-line bg-surface p-6 text-ink-muted">{{ $t('no_branch') }}</p>
     @else
         <div class="grid max-w-[880px] grid-cols-1 gap-4">
+            <section aria-labelledby="access-hours" class="{{ $section }}">
+                <div>
+                    <h2 id="access-hours" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="clock" :size="18" />{{ $t('hours') }}</h2>
+                    <p class="mt-1 text-[13px] text-ink-muted">{{ $t('hours_hint') }}</p>
+                </div>
+                <form wire:submit="saveHours" class="grid gap-2">
+                    <div class="grid max-w-[560px] grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)_3rem] items-center gap-x-3 gap-y-2">
+                        <span></span>
+                        <span class="text-[12px] font-bold uppercase tracking-wide text-ink-muted">{{ $t('opens') }}</span>
+                        <span class="text-[12px] font-bold uppercase tracking-wide text-ink-muted">{{ $t('closes') }}</span>
+                        <span aria-hidden="true"></span>
+                        @foreach ($week as $d => $row)
+                            <span id="day-{{ $d }}" class="text-[15px] font-bold">{{ $dayName($d) }}</span>
+                            <input type="text" inputmode="numeric" maxlength="5" pattern="[0-2][0-9]:[0-5][0-9]" wire:model="week.{{ $d }}.from" aria-label="{{ $t('opens') }} · {{ $dayName($d) }}" class="{{ $input }}" @disabled(! $row['open'])>
+                            <input type="text" inputmode="numeric" maxlength="5" pattern="[0-2][0-9]:[0-5][0-9]" wire:model="week.{{ $d }}.to" aria-label="{{ $t('closes') }} · {{ $dayName($d) }}" class="{{ $input }}" @disabled(! $row['open'])>
+                            <button type="button" role="switch" aria-checked="{{ $row['open'] ? 'true' : 'false' }}" aria-label="{{ $t('open_day') }} · {{ $dayName($d) }}"
+                                    wire:click="flipDay({{ $d }})" class="{{ $switch }}"><span class="{{ $knob }}"></span></button>
+                        @endforeach
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 pt-2">
+                        <x-ui.button type="submit" variant="dark" wire:loading.attr="disabled" wire:target="saveHours">{{ $t('save_hours') }}</x-ui.button>
+                        <p class="text-[13px] text-ink-muted">{{ $t('hours_closing') }}</p>
+                    </div>
+                </form>
+            </section>
+
             <section aria-labelledby="access-passages" class="{{ $section }}">
                 <h2 id="access-passages" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="scan-line" :size="18" />{{ $t('passages') }}</h2>
                 <div class="flex items-start gap-3.5">
@@ -94,6 +123,75 @@
                             @endforeach
                         </div>
                     </div>
+                @endif
+            </section>
+
+            <section aria-labelledby="access-offers" class="{{ $section }}">
+                <div>
+                    <h2 id="access-offers" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="ticket" :size="18" />{{ $t('offers') }}</h2>
+                    <p class="mt-1 text-[13px] text-ink-muted">{{ $t('offers_hint') }}</p>
+                </div>
+                @if ($offers === [])
+                    <p class="text-[14px] text-ink-muted">{{ $t('no_offers') }}</p>
+                @else
+                    <ul class="grid grid-cols-1 divide-y divide-line border-t border-line">
+                        @foreach ($offers as $o)
+                            <li wire:key="offer-{{ $o->offerPublicId }}" class="grid gap-3 py-3">
+                                <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                    <p class="min-w-0 flex-1 text-[15px] font-bold">{{ $o->name }}</p>
+                                    @if ($editing !== $o->offerPublicId)
+                                        <x-ui.button type="button" variant="secondary" wire:click="editOffer('{{ $o->offerPublicId }}')">{{ $t('edit') }}</x-ui.button>
+                                    @endif
+                                </div>
+                                @if ($editing !== $o->offerPublicId)
+                                    <dl class="grid gap-x-6 gap-y-1 text-[14px] sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                                        <div class="flex gap-2"><dt class="text-ink-muted">{{ $t('access_hours') }}</dt><dd @class(['font-semibold', 'text-warning' => $o->limited()])>{{ $o->describe() }}</dd></div>
+                                        @if ($multi)
+                                            <div class="flex gap-2"><dt class="text-ink-muted">{{ $t('visits') }}</dt><dd class="font-semibold">{{ $o->allBranches ? $t('all_branches') : trans_choice('access::access.settings.visits_value', $o->visitsElsewhere, ['count' => $o->visitsElsewhere]) }}</dd></div>
+                                        @endif
+                                    </dl>
+                                @else
+                                    <form wire:submit="saveOffer" class="grid gap-3 rounded-sm bg-surface-sunken p-3">
+                                        <p class="text-[14px] font-bold">{{ $t('access_hours') }}</p>
+                                        @if ($ranges === [])
+                                            <p class="text-[14px] text-ink-muted">{{ $t('any_time') }}</p>
+                                        @endif
+                                        @foreach ($ranges as $i => $slot)
+                                            <div wire:key="slot-{{ $i }}" class="grid gap-2 rounded-sm border border-line bg-surface p-2.5">
+                                                <div class="flex flex-wrap gap-1" role="group" aria-label="{{ $t('slot_days') }}">
+                                                    @foreach (range(1, 7) as $d)
+                                                        <button type="button" wire:click="flipSlotDay({{ $i }}, {{ $d }})" aria-pressed="{{ in_array($d, $slot['days'], true) ? 'true' : 'false' }}" aria-label="{{ $dayName($d) }}"
+                                                                @class(['ng-press inline-flex size-10 items-center justify-center rounded-sm border text-[13px] font-bold', 'border-ink bg-ink text-ink-inverse' => in_array($d, $slot['days'], true), 'border-line-control bg-surface hover:border-ink' => ! in_array($d, $slot['days'], true)])>{{ $dayShort($d) }}</button>
+                                                    @endforeach
+                                                </div>
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <label class="text-[13px] text-ink-muted" for="slot-from-{{ $i }}">{{ $t('from') }}</label>
+                                                    <input id="slot-from-{{ $i }}" type="text" inputmode="numeric" maxlength="5" wire:model="ranges.{{ $i }}.from" class="{{ $input }} !w-24">
+                                                    <label class="text-[13px] text-ink-muted" for="slot-to-{{ $i }}">{{ $t('to') }}</label>
+                                                    <input id="slot-to-{{ $i }}" type="text" inputmode="numeric" maxlength="5" wire:model="ranges.{{ $i }}.to" class="{{ $input }} !w-24">
+                                                    <button type="button" wire:click="removeSlot({{ $i }})" class="ml-auto rounded-sm px-2 py-1 text-[13px] font-bold text-danger hover:bg-danger-soft">{{ $t('remove_slot') }}</button>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                        @if (count($ranges) < \App\Modules\Catalog\Data\OfferAccess::MAX_SLOTS)
+                                            <button type="button" wire:click="addSlot" class="justify-self-start rounded-sm border border-dashed border-line-control px-3 py-2 text-[13px] font-bold hover:border-ink">{{ $ranges === [] ? $t('limit_hours') : $t('add_slot') }}</button>
+                                        @endif
+                                        @if ($multi && ! $o->allBranches)
+                                            <div class="grid gap-1.5 border-t border-line pt-3">
+                                                <label for="offer-visits" class="text-[14px] font-bold">{{ $t('visits_title') }}</label>
+                                                <p class="text-[13px] text-ink-muted">{{ $t('visits_hint') }}</p>
+                                                <input id="offer-visits" type="number" min="0" max="31" wire:model="visits" class="{{ $input }} !w-24">
+                                            </div>
+                                        @endif
+                                        <div class="flex flex-wrap gap-2">
+                                            <x-ui.button type="submit" variant="dark" wire:loading.attr="disabled" wire:target="saveOffer">{{ $t('save') }}</x-ui.button>
+                                            <x-ui.button type="button" variant="secondary" wire:click="cancelOffer">{{ $t('cancel') }}</x-ui.button>
+                                        </div>
+                                    </form>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
                 @endif
             </section>
 

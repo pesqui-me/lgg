@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Queries;
 
+use App\Modules\Catalog\Data\OfferAccess;
 use App\Modules\Catalog\Enums\DurationUnit;
 use App\Modules\Catalog\Enums\OfferEventKind;
 use App\Modules\Catalog\Enums\OfferKind;
@@ -504,6 +505,10 @@ final readonly class OfferSheet
                     ]),
                 OfferEventKind::RateRemoved => $h('rate_removed', ['name' => (string) ($data['name'] ?? '')]),
                 OfferEventKind::PromotionAdded, OfferEventKind::PromotionChanged, OfferEventKind::PromotionStopped => $this->promotionText($offer, $event->kind, $data, $locale),
+                OfferEventKind::AccessChanged => $h('access_changed', [
+                    'hours' => (new OfferAccess('', '', OfferAccess::slotsFrom($data['slots'] ?? null), 0))->describe($locale),
+                    'visits' => is_numeric($data['visits'] ?? null) ? (int) $data['visits'] : 0,
+                ]),
                 OfferEventKind::ShowcaseChanged => $h('showcase_changed', ['langs' => implode(', ', array_map(
                     fn (mixed $code): string => Translate::text('catalog::catalog.showcase.languages.'.(is_string($code) ? $code : ''), [], $locale),
                     is_array($data['locales'] ?? null) ? $data['locales'] : [],
