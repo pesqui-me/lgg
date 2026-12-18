@@ -59,6 +59,16 @@ final readonly class DoorRules
         return $right->all_branches || $right->kind === OfferKind::Single ? 0 : (isset($rules[$right->offer_code]) ? $rules[$right->offer_code]->visitsElsewhere : 0);
     }
 
+    /**
+     * Invités inclus par mois dans la formule de ce droit.
+     *
+     * @param  array<string, OfferAccess>  $rules
+     */
+    public static function guests(Entitlement $right, array $rules): int
+    {
+        return $right->kind === OfferKind::Single || ! isset($rules[$right->offer_code]) ? 0 : $rules[$right->offer_code]->guestsPerMonth;
+    }
+
     /** Heure locale de la salle. */
     public function local(int $branchId): CarbonImmutable
     {

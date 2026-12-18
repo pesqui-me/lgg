@@ -63,6 +63,17 @@ final class Scan extends Component
 
     public string $letError = '';
 
+    /** Le code du membre pour qui le formulaire « Entrer avec un invité » est ouvert. */
+    public string $inviting = '';
+
+    public string $guestFirst = '';
+
+    public string $guestLast = '';
+
+    public string $guestPhone = '';
+
+    public string $guestError = '';
+
     public function mount(): void
     {
         $last = self::history()[0] ?? null;
@@ -86,6 +97,7 @@ final class Scan extends Component
 
         $this->alerted = '';
         $this->resetLetIn();
+        $this->resetGuest();
         // Un client déjà en salle qui repasse sa carte : c'est sa sortie (si la salle le veut).
         $exit = $card->personId === null ? null : $this->exitIfInside($card->personId);
         if ($exit !== null) {
@@ -248,6 +260,70 @@ final class Scan extends Component
         $this->dispatch('entry-changed');
     }
 
+    /** « Entrer avec un invité » sur la fiche d'un membre entré : nom et téléphone de l'invité. */
+    public function openGuest(): void
+    {
+        abort_unless(Gate::allows('access.view') && Gate::allows('entitlements.enter'), 403);
+        $this->resetGuest();
+        $this->inviting = $this->code;
+    }
+
+    public function closeGuest(): void
+    {
+        $this->resetGuest();
+    }
+
+    public function confirmGuest(ScanLookup $lookup): void
+    {
+        abort_unless(Gate::allows('access.view') && Gate::allows('entitlements.enter') && app()->bound(Passages::class), 403);
+        $branchId = app(BranchContext::class)->id();
+        $history = self::history();
+        $current = ($history[0]['code'] ?? null) === $this->code ? $history[0] : null;
+        $entry = $current !== null && $current['entry'] !== null && app()->bound(ClientEntries::class) ? app(ClientEntries::class)->find($current['entry']) : null;
+        $card = $this->inviting === '' || $this->inviting !== $this->code ? null : $lookup->lookup($this->code, $entry);
+        if ($branchId === null || $card === null || $card->personId === null || $card->result !== ScanResult::Allowed) {
+            $this->resetGuest();
+
+            return;
+        }
+
+        try {
+            $guest = app(Passages::class)->admitGuest($card->personId, $branchId, $this->guestFirst, $this->guestLast, $this->guestPhone, EntrySource::Scan, self::actor());
+        } catch (DomainException $e) {
+            $this->guestError = $e->getMessage();
+
+            return;
+        }
+        $this->resetGuest();
+        $this->remember($lookup->guest($card, $guest), $entry, replace: true, guest: $guest->id);
+        $this->dispatch('entry-changed');
+    }
+
+    /** Invité noté par erreur : annulé pendant 15 minutes par l'accueil. */
+    public function undoGuest(ScanLookup $lookup): void
+    {
+        abort_unless(Gate::allows('entitlements.enter') && app()->bound(Passages::class), 403);
+        $history = self::history();
+        $guestId = $history[0]['guest'] ?? null;
+        if ($guestId === null || ($history[0]['code'] ?? null) !== $this->code) {
+            return;
+        }
+        $current = app(Passages::class)->findGuest($guestId);
+        if ($current === null || ! $current->undoable()) {
+            return;
+        }
+
+        try {
+            $guest = app(Passages::class)->cancelGuest($guestId, self::actor());
+        } catch (DomainException) {
+            return;
+        }
+        $entryId = $history[0]['entry'];
+        $entry = $entryId !== null && app()->bound(ClientEntries::class) ? app(ClientEntries::class)->find($entryId) : null;
+        $this->remember($lookup->guest($lookup->lookup($this->code, $entry), $guest), $entry, replace: true, guest: $guest->id);
+        $this->dispatch('entry-changed');
+    }
+
     /** Client en pause qui revient plus tôt : la pause s'arrête aujourd'hui et il entre. */
     public function resumeAndEnter(ScanLookup $lookup): void
     {
@@ -303,6 +379,23 @@ final class Scan extends Component
         if ($card !== null && $let !== null) {
             $card = $lookup->letIn($card, $let);
         }
+        $guestId = $current ? ($history[0]['guest'] ?? null) : null;
+        $guest = $guestId !== null && app()->bound(Passages::class) ? app(Passages::class)->findGuest($guestId) : null;
+        if ($card !== null && $guest !== null) {
+            $card = $lookup->guest($card, $guest);
+        }
+        // Le formulaire « Entrer avec un invité ».
+        $guestForm = null;
+        if ($card !== null && $guest === null && $this->inviting === $this->code && $card->result === ScanResult::Allowed && $card->personId !== null) {
+            $rule = $lookup->guestRule($card->personId);
+            if ($rule !== null) {
+                $guestForm = [
+                    'rule' => $rule,
+                    'first' => explode(' ', (string) $card->name)[0],
+                    'month' => CarbonImmutable::now()->settings(['locale' => app()->getLocale()])->isoFormat('MMMM'),
+                ];
+            }
+        }
         // Le formulaire « Laisser entrer » : le motif, et le code du gérant quand il le faut.
         $letIn = null;
         if ($card !== null && $this->letting === $this->code && $card->result === ScanResult::Refused && $card->personId !== null) {
@@ -328,6 +421,7 @@ final class Scan extends Component
             // Les lignes au-dessus de la fiche : les scans d'avant celui qui est affiché.
             'earlier' => $this->inline && $current ? array_slice($history, 1, 2) : [],
             'letIn' => $letIn,
+            'guestForm' => $guestForm,
         ]);
     }
 
@@ -377,12 +471,17 @@ final class Scan extends Component
         app(Passages::class)->refused($card->result === ScanResult::Refused ? $card->personId : null, $card->code, $branchId, $reason, EntrySource::Scan, self::actor());
     }
 
+    private function resetGuest(): void
+    {
+        $this->reset('inviting', 'guestFirst', 'guestLast', 'guestPhone', 'guestError');
+    }
+
     private function resetLetIn(): void
     {
         $this->reset('letting', 'motive', 'letNote', 'approverId', 'approverPin', 'letError');
     }
 
-    private function remember(ScanCard $card, ?ClientEntry $entry, bool $replace = false, ?string $exit = null, ?string $let = null): void
+    private function remember(ScanCard $card, ?ClientEntry $entry, bool $replace = false, ?string $exit = null, ?string $let = null, ?string $guest = null): void
     {
         $history = self::history();
         // Repris après une pause : la ligne du refus est remplacée par celle de l'entrée.
@@ -399,6 +498,7 @@ final class Scan extends Component
             'repeat' => $entry !== null && $entry->repeat,
             'exit' => $exit,
             'let' => $let,
+            'guest' => $guest,
         ]);
         session()->put(self::SESSION, array_slice($history, 0, self::KEEP));
         $this->code = $card->code;
@@ -412,7 +512,7 @@ final class Scan extends Component
     }
 
     /**
-     * @return list<array{code: string, name: string|null, headline: string, result: string, at: int, entry: string|null, repeat: bool, exit: string|null, let: string|null}>
+     * @return list<array{code: string, name: string|null, headline: string, result: string, at: int, entry: string|null, repeat: bool, exit: string|null, let: string|null, guest: string|null}>
      */
     private static function history(): array
     {
@@ -431,6 +531,7 @@ final class Scan extends Component
                     'repeat' => ($entry['repeat'] ?? false) === true,
                     'exit' => is_string($entry['exit'] ?? null) ? $entry['exit'] : null,
                     'let' => is_string($entry['let'] ?? null) ? $entry['let'] : null,
+                    'guest' => is_string($entry['guest'] ?? null) ? $entry['guest'] : null,
                 ];
             }
         }

@@ -162,6 +162,10 @@ return [
         'renewals_open' => '查看并跟进',
     ],
     'renewals' => [
+        'guests_hint' => '过去 30 天随会员来访、尚无会员卡或次卡的访客：正是推荐方案的好时机。',
+        'guests_none' => '没有需要跟进的访客。方案包含访客的会员可在扫码卡片上带访客入场。',
+        'guest_came' => ':date 随 :member 来访',
+        'guest_sell' => '出售方案',
         'title' => '续费跟进',
         'intro' => '今天要联系谁，以及他们的回复。已经付清后续会籍的客户不会出现。',
         'none' => [
@@ -175,6 +179,7 @@ return [
         'call' => '拨打 :phone',
         'lists' => '列表',
         'tabs' => [
+            'invites' => '访客',
             'fin' => '即将到期',
             'pauses' => '暂停',
             'carnets' => '次卡即将用完',

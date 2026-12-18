@@ -162,6 +162,10 @@ return [
         'renewals_open' => 'Ansehen und nachfassen',
     ],
     'renewals' => [
+        'guests_hint' => 'In den letzten 30 Tagen mit einem Mitglied gekommen, ohne Mitgliedschaft oder Mehrfachkarte: der richtige Moment für ein Angebot.',
+        'guests_none' => 'Keine Gäste zum Nachfassen. Ein Mitglied mit Gästen im Tarif bringt sie über die Scan-Karte mit.',
+        'guest_came' => 'Am :date mit :member gekommen',
+        'guest_sell' => 'Tarif verkaufen',
         'title' => 'Nachfassen',
         'intro' => 'Wen Sie heute kontaktieren und was geantwortet wurde. Wer die Fortsetzung schon bezahlt hat, erscheint nicht.',
         'none' => [
@@ -175,6 +179,7 @@ return [
         'call' => ':phone anrufen',
         'lists' => 'Listen',
         'tabs' => [
+            'invites' => 'Gäste',
             'fin' => 'Endet bald',
             'pauses' => 'Pausen',
             'carnets' => 'Karten fast aufgebraucht',

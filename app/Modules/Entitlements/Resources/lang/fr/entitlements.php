@@ -162,6 +162,10 @@ return [
         'renewals_open' => 'Voir et relancer',
     ],
     'renewals' => [
+        'guests_hint' => 'Venus avec un membre ces 30 derniers jours, sans abonnement ni carnet : le bon moment pour leur proposer une offre.',
+        'guests_none' => 'Aucun invité à relancer. Un membre dont la formule inclut des invités les fait entrer depuis la carte du scan.',
+        'guest_came' => 'Venu :date avec :member',
+        'guest_sell' => 'Vendre une offre',
         'title' => 'Relances',
         'intro' => 'Qui contacter aujourd\'hui, et ce qu\'il a répondu. Ceux qui ont déjà payé la suite n\'apparaissent pas.',
         'none' => [
@@ -175,6 +179,7 @@ return [
         'call' => 'Appeler :phone',
         'lists' => 'Listes',
         'tabs' => [
+            'invites' => 'Invités',
             'fin' => 'Finit bientôt',
             'pauses' => 'Pauses',
             'carnets' => 'Carnets presque finis',

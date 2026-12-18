@@ -269,6 +269,7 @@ return [
         'showcase_archived' => 'This offer is archived: its showcase can no longer be changed.',
         'access_archived' => 'This plan no longer exists or is archived.',
         'access_visits' => 'Choose between 0 and :max visits a month.',
+        'access_guests' => 'Choose between 0 and :max guests a month.',
         'access_slots' => 'At most :max time slots per plan.',
         'access_days' => 'Pick at least one day for each time slot.',
         'access_hours' => 'Times as 06:00, with the end after the start (24:00 for midnight).',
@@ -414,7 +415,7 @@ return [
         'promotion_left' => 'Removed from promotion “:name”.',
         'promotion_stopped' => 'Promotion “:name” stopped.',
         'showcase_changed' => 'Showcase changed: :langs.',
-        'access_changed' => 'Door access: :hours; visits to another branch: :visits a month.',
+        'access_changed' => 'Door access: :hours; visits to another branch: :visits a month; guests: :guests a month.',
     ],
     'rates' => [
         'title' => 'Reserved rates',

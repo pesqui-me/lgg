@@ -269,6 +269,7 @@ return [
         'showcase_archived' => 'Cette offre est archivée : sa vitrine ne se modifie plus.',
         'access_archived' => 'Cette formule n\'existe plus ou est archivée.',
         'access_visits' => 'Choisissez entre 0 et :max visites par mois.',
+        'access_guests' => 'Choisissez entre 0 et :max invités par mois.',
         'access_slots' => 'Au plus :max créneaux par formule.',
         'access_days' => 'Choisissez au moins un jour pour chaque créneau.',
         'access_hours' => 'Heures au format 06:00, et la fin après le début (24:00 pour minuit).',
@@ -414,7 +415,7 @@ return [
         'promotion_left' => 'Retirée de la promotion « :name ».',
         'promotion_stopped' => 'Promotion « :name » arrêtée.',
         'showcase_changed' => 'Vitrine modifiée : :langs.',
-        'access_changed' => 'Accès à la porte : :hours ; visites dans une autre salle : :visits par mois.',
+        'access_changed' => 'Accès à la porte : :hours ; visites dans une autre salle : :visits par mois ; invités : :guests par mois.',
     ],
     'rates' => [
         'title' => 'Tarifs réservés',

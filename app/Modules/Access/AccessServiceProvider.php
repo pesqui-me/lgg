@@ -12,6 +12,7 @@ use App\Modules\Access\Livewire\AccessSettings;
 use App\Modules\Access\Livewire\HomeInside;
 use App\Modules\Access\Livewire\RoomPage;
 use App\Modules\Access\Queries\AccessRules;
+use App\Modules\Access\Queries\Guests;
 use App\Modules\Access\Support\AccessPassages;
 use App\Modules\Access\Support\AccessTodos;
 use App\Modules\Clients\Events\ClientsMerged;
@@ -21,6 +22,7 @@ use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
+use App\Support\Access\GuestVisits;
 use App\Support\Access\Passages;
 use App\Support\Home\HomeColumn;
 use App\Support\Home\HomeKind;
@@ -48,6 +50,7 @@ final class AccessServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Passages::class, AccessPassages::class);
+        $this->app->bind(GuestVisits::class, Guests::class);
     }
 
     public function boot(Navigation $navigation, SettingsRegistry $registry, HomeRegistry $home, NotificationCatalog $catalog): void

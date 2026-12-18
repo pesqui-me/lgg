@@ -8,7 +8,8 @@ use App\Support\I18n\Translate;
 use Carbon\CarbonImmutable;
 
 /**
- * Ce qu'une formule donne à la porte : ses heures d'accès et ses visites dans une autre salle.
+ * Ce qu'une formule donne à la porte : ses heures d'accès, ses visites dans une autre salle et ses
+ * invités par mois.
  * Aucun créneau = toute heure d'ouverture.
  */
 final readonly class OfferAccess
@@ -16,6 +17,8 @@ final readonly class OfferAccess
     public const int MAX_SLOTS = 4;
 
     public const int MAX_VISITS = 31;
+
+    public const int MAX_GUESTS = 10;
 
     /**
      * @param  list<array{days: list<int>, from: string, to: string}>  $slots  jours ISO (1 = lundi), heures « HH:MM », « 24:00 » = minuit
@@ -26,6 +29,8 @@ final readonly class OfferAccess
         public array $slots,
         public int $visitsElsewhere,
         public bool $allBranches = false,
+        /** Invités inclus par mois (0 = aucun). */
+        public int $guestsPerMonth = 0,
     ) {}
 
     public function limited(): bool

@@ -11,8 +11,8 @@ use App\Modules\Catalog\Models\Offer;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Ce qu'une formule donne à la porte (Réglages › Accès, direction) : ses heures d'accès et ses
- * visites par mois dans une autre salle. Les droits déjà vendus suivent le nouveau réglage dès
+ * Ce qu'une formule donne à la porte (Réglages › Accès, direction) : ses heures d'accès, ses
+ * visites par mois dans une autre salle et ses invités inclus par mois. Les droits déjà vendus suivent le nouveau réglage dès
  * le prochain passage. L'historique de l'offre note le changement.
  */
 final readonly class SetOfferAccess
@@ -24,13 +24,16 @@ final readonly class SetOfferAccess
      *
      * @throws InvalidOffer
      */
-    public function handle(Offer $offer, array $slots, int $visits, ?int $by = null): Offer
+    public function handle(Offer $offer, array $slots, int $visits, ?int $by = null, int $guests = 0): Offer
     {
         if ($offer->trashed()) {
             throw InvalidOffer::because('access_archived', 'access');
         }
         if ($visits < 0 || $visits > OfferAccess::MAX_VISITS) {
             throw InvalidOffer::because('access_visits', 'visits', ['max' => OfferAccess::MAX_VISITS]);
+        }
+        if ($guests < 0 || $guests > OfferAccess::MAX_GUESTS) {
+            throw InvalidOffer::because('access_guests', 'guests', ['max' => OfferAccess::MAX_GUESTS]);
         }
         if (count($slots) > OfferAccess::MAX_SLOTS) {
             throw InvalidOffer::because('access_slots', 'slots', ['max' => OfferAccess::MAX_SLOTS]);
@@ -49,13 +52,13 @@ final readonly class SetOfferAccess
             $clean[] = ['days' => $days, 'from' => $slot['from'], 'to' => $slot['to']];
         }
         $visits = $offer->all_branches_access ? 0 : $visits;
-        if (($offer->access_slots ?? []) === $clean && $offer->visits_elsewhere === $visits) {
+        if (($offer->access_slots ?? []) === $clean && $offer->visits_elsewhere === $visits && $offer->guests_per_month === $guests) {
             return $offer;
         }
 
-        return DB::transaction(function () use ($offer, $clean, $visits, $by): Offer {
-            $offer->fill(['access_slots' => $clean === [] ? null : $clean, 'visits_elsewhere' => $visits])->save();
-            $this->history->handle($offer->id, OfferEventKind::AccessChanged, ['slots' => $clean, 'visits' => $visits], $by);
+        return DB::transaction(function () use ($offer, $clean, $visits, $guests, $by): Offer {
+            $offer->fill(['access_slots' => $clean === [] ? null : $clean, 'visits_elsewhere' => $visits, 'guests_per_month' => $guests])->save();
+            $this->history->handle($offer->id, OfferEventKind::AccessChanged, ['slots' => $clean, 'visits' => $visits, 'guests' => $guests], $by);
 
             return $offer;
         });

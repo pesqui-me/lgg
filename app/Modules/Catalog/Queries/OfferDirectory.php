@@ -285,14 +285,14 @@ final readonly class OfferDirectory implements Offers
             ->all());
     }
 
-    public function setAccess(string $offerPublicId, array $slots, int $visits, ?int $by = null): OfferAccess
+    public function setAccess(string $offerPublicId, array $slots, int $visits, ?int $by = null, int $guests = 0): OfferAccess
     {
         $offer = Offer::query()->where('public_id', $offerPublicId)->first();
         if ($offer === null) {
             throw InvalidOffer::because('access_archived', 'access');
         }
 
-        return $this->access(app(SetOfferAccess::class)->handle($offer, $slots, $visits, $by), null);
+        return $this->access(app(SetOfferAccess::class)->handle($offer, $slots, $visits, $by, $guests), null);
     }
 
     private function access(Offer $offer, ?string $locale): OfferAccess
@@ -303,6 +303,7 @@ final readonly class OfferDirectory implements Offers
             OfferAccess::slotsFrom($offer->access_slots),
             $offer->all_branches_access ? 0 : $offer->visits_elsewhere,
             $offer->all_branches_access,
+            $offer->guests_per_month,
         );
     }
 }

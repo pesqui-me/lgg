@@ -54,4 +54,24 @@ interface Passages
      * @throws DomainException
      */
     public function cancelLetIn(string $passageId, ?int $by = null): PassageLetIn;
+
+    /**
+     * Les invités d'un membre ce mois-ci, pour une formule qui en inclut $allowed par mois.
+     */
+    public function guestRule(int $memberId, int $branchId, int $allowed): GuestRule;
+
+    /**
+     * Le membre entre avec un invité : fiche client retrouvée par le téléphone ou créée, entrée
+     * notée au journal.
+     *
+     * @throws DomainException
+     */
+    public function admitGuest(int $memberId, int $branchId, string $firstName, string $lastName, string $phone, EntrySource $source, ?int $by = null): PassageGuest;
+
+    public function findGuest(string $guestId): ?PassageGuest;
+
+    /**
+     * @throws DomainException
+     */
+    public function cancelGuest(string $guestId, ?int $by = null): PassageGuest;
 }

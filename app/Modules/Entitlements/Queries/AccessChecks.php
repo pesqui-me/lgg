@@ -150,6 +150,7 @@ final readonly class AccessChecks implements ClientAccess
                 renewPrice: $price,
                 thenOffer: $then,
                 thenUntil: $until,
+                guests: $right === null ? 0 : DoorRules::guests($right, $rules),
             );
         }
 
@@ -168,6 +169,7 @@ final readonly class AccessChecks implements ClientAccess
                 sessionsLeft: $pass->sessionsLeft(),
                 sessionsTotal: $pass->sessionsBought(),
                 single: $pass->kind === OfferKind::Single,
+                guests: DoorRules::guests($pass, $rules),
             );
         }
 
@@ -237,6 +239,7 @@ final readonly class AccessChecks implements ClientAccess
                     visit: true,
                     visitsUsed: $visits[$visit->id] ?? 0,
                     visitsAllowed: DoorRules::visits($visit, $rules),
+                    guests: DoorRules::guests($visit, $rules),
                 );
             }
             $elsewhere = $away->first() ?? $rights->first(fn (Entitlement $e): bool => $status($e) === EntitlementStatus::Paused);

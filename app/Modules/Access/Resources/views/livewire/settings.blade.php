@@ -144,8 +144,9 @@
                                     @endif
                                 </div>
                                 @if ($editing !== $o->offerPublicId)
-                                    <dl class="grid gap-x-6 gap-y-1 text-[14px] sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                                    <dl class="grid gap-x-6 gap-y-1 text-[14px] sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
                                         <div class="flex gap-2"><dt class="text-ink-muted">{{ $t('access_hours') }}</dt><dd @class(['font-semibold', 'text-warning' => $o->limited()])>{{ $o->describe() }}</dd></div>
+                                        <div class="flex gap-2"><dt class="text-ink-muted">{{ $t('guests') }}</dt><dd class="font-semibold">{{ trans_choice('access::access.settings.guests_value', $o->guestsPerMonth, ['count' => $o->guestsPerMonth]) }}</dd></div>
                                         @if ($multi)
                                             <div class="flex gap-2"><dt class="text-ink-muted">{{ $t('visits') }}</dt><dd class="font-semibold">{{ $o->allBranches ? $t('all_branches') : trans_choice('access::access.settings.visits_value', $o->visitsElsewhere, ['count' => $o->visitsElsewhere]) }}</dd></div>
                                         @endif
@@ -183,6 +184,11 @@
                                                 <input id="offer-visits" type="number" min="0" max="31" wire:model="visits" class="{{ $input }} !w-24">
                                             </div>
                                         @endif
+                                        <div class="grid gap-1.5 border-t border-line pt-3">
+                                            <label for="offer-guests" class="text-[14px] font-bold">{{ $t('guests_title') }}</label>
+                                            <p class="text-[13px] text-ink-muted">{{ $t('guests_hint') }}</p>
+                                            <input id="offer-guests" type="number" min="0" max="10" wire:model="guests" class="{{ $input }} !w-24">
+                                        </div>
                                         <div class="flex flex-wrap gap-2">
                                             <x-ui.button type="submit" variant="dark" wire:loading.attr="disabled" wire:target="saveOffer">{{ $t('save') }}</x-ui.button>
                                             <x-ui.button type="button" variant="secondary" wire:click="cancelOffer">{{ $t('cancel') }}</x-ui.button>

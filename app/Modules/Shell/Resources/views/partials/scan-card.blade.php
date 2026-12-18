@@ -212,6 +212,41 @@
         <p class="text-[13px] text-ink-muted">{{ $l('after') }}</p>
     </form>
 @endif
+@if (($guestForm ?? null) !== null)
+    {{-- « Entrer avec un invité » : nom et téléphone, l'invité devient un client à relancer. --}}
+    @php
+        $g = fn (string $key, array $replace = []): string => __('shell::shell.scan.guest.'.$key, $replace);
+        $field = 'h-11 w-full min-w-0 rounded-sm border border-line-control bg-surface px-3 text-[15px] focus:border-ink focus:outline-none';
+    @endphp
+    <form wire:submit="confirmGuest" class="mx-4 mb-4 grid gap-3 rounded-sm border-2 border-ink p-3.5 sm:mx-6 sm:mb-6 sm:p-4">
+        <p class="text-[17px] font-extrabold">{{ $g('title', ['name' => $guestForm['first']]) }}</p>
+        <p class="text-[13px] text-ink-muted">{{ trans_choice('shell::shell.scan.guest.left', $guestForm['rule']->left(), ['count' => $guestForm['rule']->left(), 'allowed' => $guestForm['rule']->allowed, 'month' => $guestForm['month']]) }}</p>
+        <div class="grid gap-2 sm:grid-cols-2">
+            <div class="grid gap-1">
+                <label for="f-guest-first" class="text-[13px] font-bold">{{ $g('first') }}</label>
+                <input id="f-guest-first" type="text" maxlength="80" autocomplete="off" wire:model="guestFirst" class="{{ $field }}">
+            </div>
+            <div class="grid gap-1">
+                <label for="f-guest-last" class="text-[13px] font-bold">{{ $g('last') }}</label>
+                <input id="f-guest-last" type="text" maxlength="80" autocomplete="off" wire:model="guestLast" class="{{ $field }}">
+            </div>
+            <div class="grid gap-1 sm:col-span-2">
+                <label for="f-guest-phone" class="text-[13px] font-bold">{{ $g('phone') }}</label>
+                <input id="f-guest-phone" type="tel" inputmode="tel" maxlength="30" autocomplete="off" wire:model="guestPhone" class="{{ $field }}">
+            </div>
+        </div>
+        @if ($guestError !== '')
+            <p role="alert" class="text-[13px] font-bold text-danger">{{ $guestError }}</p>
+        @endif
+        <div class="flex flex-wrap gap-2">
+            <x-ui.button type="submit" variant="dark" wire:loading.attr="disabled" wire:target="confirmGuest">
+                <x-ui.icon name="user-plus" :size="18" />{{ $g('confirm') }}
+            </x-ui.button>
+            <x-ui.button type="button" variant="secondary" wire:click="closeGuest">{{ $g('cancel') }}</x-ui.button>
+        </div>
+        <p class="text-[13px] text-ink-muted">{{ $g('after') }}</p>
+    </form>
+@endif
 @if ($card->foot !== null)
     <p @class(['px-4 pb-4 text-[13px] text-ink-muted sm:px-6 sm:pb-5', '-mt-1 sm:-mt-2' => $card->actions !== [], 'pt-4' => $card->actions === []])>{{ $card->foot }}</p>
 @endif

@@ -75,6 +75,30 @@
                     <p class="rounded-md border border-dashed border-line-control bg-surface px-4 py-3.5 text-[15px] text-ink-muted">{{ $r('paused_none') }}</p>
                 @endforelse
 
+            @elseif ($tab === 'invites')
+                <p class="text-[14px] text-ink-muted">{{ $r('guests_hint') }}</p>
+                @forelse ($guests as $row)
+                    <article wire:key="guest-{{ $row['id'] }}" class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-md border border-line bg-surface px-4 py-3.5">
+                        @include('entitlements::livewire.partials.renewal-avatar', ['row' => $row, 'muted' => false])
+                        <div class="min-w-0 flex-[1_1_16rem]">
+                            <p class="flex flex-wrap items-baseline gap-x-2"><a href="{{ $row['client'] }}" wire:navigate class="text-base font-extrabold hover:underline">{{ $row['name'] }}</a><span class="text-xs text-ink-muted ng-tabular">{{ $row['code'] }}</span></p>
+                            <p class="mt-0.5 text-sm text-ink-muted">{{ $row['came'] }}</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            @if ($row['tel'])
+                                <a href="{{ $row['tel'] }}" class="ng-press inline-flex size-11 items-center justify-center rounded-sm border border-line-control bg-surface hover:bg-surface-sunken" title="{{ $r('call', ['phone' => (string) $row['phone']]) }}">
+                                    <x-ui.icon name="phone" :size="18" /><span class="sr-only">{{ $r('call', ['phone' => (string) $row['phone']]) }}</span>
+                                </a>
+                            @endif
+                            @if ($row['sell'])
+                                <a href="{{ $row['sell'] }}" wire:navigate class="{{ $btn }} bg-brand font-bold text-on-brand hover:bg-brand-strong"><x-ui.icon name="shopping-bag" :size="16" />{{ $r('guest_sell') }}</a>
+                            @endif
+                        </div>
+                    </article>
+                @empty
+                    <p class="rounded-md border border-dashed border-line-control bg-surface px-4 py-4 text-[15px] text-ink-muted">{{ $r('guests_none') }}</p>
+                @endforelse
+
             @elseif ($tab === 'notees')
                 @forelse ($answered as $row)
                     <article wire:key="answered-{{ $row['id'] }}" class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-line bg-surface px-4 py-3.5">
