@@ -221,7 +221,7 @@ final class RoomPage extends Component
             'time' => $p->happened_at->setTimezone($timezone)->format('H:i'),
             'duration' => self::duration($p->happened_at, $now),
             'detail' => $detail,
-            'source' => $t('sources.'.$p->source->value),
+            'source' => $p->point !== null ? $p->point->name : $t('sources.'.$p->source->value),
             'cancelled' => $p->isCancelled(),
             'off_hours' => $p->off_hours,
             'lent' => $p->lent_from_id !== null,

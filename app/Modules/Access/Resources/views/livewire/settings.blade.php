@@ -152,6 +152,77 @@
                 </div>
             </section>
 
+            <section aria-labelledby="access-points" class="{{ $section }}">
+                <div>
+                    <h2 id="access-points" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="log-in" :size="18" />{{ $t('points') }}</h2>
+                    <p class="text-[13px] text-ink-muted">{{ $t('points_hint') }}</p>
+                </div>
+                <ul class="grid grid-cols-1 divide-y divide-line rounded-sm border border-line">
+                    <li class="flex items-center gap-3 px-3.5 py-3">
+                        <x-ui.icon name="monitor-smartphone" :size="20" class="shrink-0 text-ink-muted" />
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[15px] font-bold">{{ $t('point_desk') }}</p>
+                            <p class="text-[13px] text-ink-muted">{{ $t('point_desk_hint') }}</p>
+                        </div>
+                    </li>
+                    @foreach ($points as $p)
+                        @php
+                            $kiosk = $p->kind === \App\Modules\Access\Enums\PointKind::Kiosk;
+                            $local = fn ($at) => $at->setTimezone($timezone);
+                        @endphp
+                        <li wire:key="point-{{ $p->public_id }}" @class(['grid gap-2 px-3.5 py-3', 'opacity-60' => ! $p->isActive()])>
+                            <div class="flex items-center gap-3">
+                                <x-ui.icon :name="$kiosk ? 'qr-code' : 'repeat'" :size="20" class="shrink-0 text-ink-muted" />
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-[15px] font-bold">{{ $p->name }}</p>
+                                    <p class="text-[13px] text-ink-muted">
+                                        {{ $t('point_kinds.'.$p->kind->value) }} · {{ $t('point_directions.'.$p->direction->value) }}
+                                        @if (! $p->isActive())
+                                            · {{ $t('point_off') }}
+                                        @elseif ($kiosk && $p->isPaired())
+                                            · {{ $t('point_paired', ['date' => $local($p->paired_at)->locale(app()->getLocale())->isoFormat('D MMM')]) }}@if ($p->last_seen_at) · {{ $t('point_seen', ['time' => $local($p->last_seen_at)->format('H:i')]) }}@endif
+                                        @elseif (! $kiosk)
+                                            · {{ $t('point_turnstile_later') }}
+                                        @endif
+                                    </p>
+                                </div>
+                                @if ($kiosk)
+                                    <button type="button" wire:click="renewPoint('{{ $p->public_id }}')" class="ng-press inline-flex min-h-10 items-center rounded-sm border border-line-control px-3 text-sm font-bold hover:border-ink">{{ $p->isPaired() ? $t('point_new_tablet') : $t('point_new_code') }}</button>
+                                @endif
+                                <button type="button" wire:click="switchPoint('{{ $p->public_id }}')" class="ng-press inline-flex min-h-10 items-center rounded-sm border border-line-control px-3 text-sm font-bold hover:border-ink">{{ $p->isActive() ? $t('point_switch_off') : $t('point_switch_on') }}</button>
+                            </div>
+                            @if ($kiosk && ! $p->isPaired() && $p->pairing_code !== null && $p->pairing_expires_at?->isFuture())
+                                <div class="grid gap-1 rounded-sm bg-surface-sunken px-3.5 py-3 text-[14px]">
+                                    <p>{{ $t('point_pair_steps', ['url' => route('access.kiosk.pair')]) }}</p>
+                                    <p class="text-[24px] font-extrabold tracking-[0.2em] ng-tabular">{{ $p->pairing_code }}</p>
+                                    <p class="text-[13px] text-ink-muted">{{ $t('point_pair_until', ['time' => $local($p->pairing_expires_at)->format('H:i')]) }}</p>
+                                </div>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+                <form wire:submit="addPoint" class="grid gap-3 border-t border-line pt-4">
+                    <p class="text-[15px] font-bold">{{ $t('point_add') }}</p>
+                    <label for="point-name" class="grid gap-1">
+                        <span class="text-[13px] font-semibold">{{ $t('point_name') }}</span>
+                        <input id="point-name" wire:model="pointName" maxlength="60" placeholder="{{ $t('point_name_example') }}" class="{{ $input }} max-w-md">
+                    </label>
+                    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="{{ $t('point_kind') }}">
+                        @foreach (['kiosk', 'turnstile'] as $kind)
+                            <button type="button" wire:click="$set('pointKind', '{{ $kind }}')" aria-pressed="{{ $pointKind === $kind ? 'true' : 'false' }}"
+                                    @class(['ng-press inline-flex min-h-10 items-center rounded-sm border px-3.5 text-sm font-bold', 'border-ink bg-ink text-ink-inverse' => $pointKind === $kind, 'border-line-control bg-surface hover:border-ink' => $pointKind !== $kind])>{{ $t('point_kinds.'.$kind) }}</button>
+                        @endforeach
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="{{ $t('point_direction') }}">
+                        @foreach (['in', 'out', 'both'] as $dir)
+                            <button type="button" wire:click="$set('pointDirection', '{{ $dir }}')" aria-pressed="{{ $pointDirection === $dir ? 'true' : 'false' }}"
+                                    @class(['ng-press inline-flex min-h-10 items-center rounded-sm border px-3.5 text-sm font-bold', 'border-ink bg-ink text-ink-inverse' => $pointDirection === $dir, 'border-line-control bg-surface hover:border-ink' => $pointDirection !== $dir])>{{ $t('point_directions.'.$dir) }}</button>
+                        @endforeach
+                    </div>
+                    <div><button type="submit" class="ng-press inline-flex min-h-11 items-center gap-2 rounded-sm bg-ink px-4 text-sm font-bold text-ink-inverse"><x-ui.icon name="plus" :size="16" />{{ $t('point_add_button') }}</button></div>
+                </form>
+            </section>
+
             <section aria-labelledby="access-offers" class="{{ $section }}">
                 <div>
                     <h2 id="access-offers" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="ticket" :size="18" />{{ $t('offers') }}</h2>

@@ -383,6 +383,7 @@ return [
             'entered' => 'Eintritt in :branch',
             'scan' => 'Karte gescannt',
             'desk' => 'Schaltfläche „Eintritt“ in der Kundenakte',
+            'kiosk' => 'Terminal am Eingang',
             'undone' => 'Eintritt von :time storniert',
             'undone_session' => 'Einheit von :time zurückgegeben',
         ],
@@ -413,6 +414,7 @@ return [
         'source' => [
             'scan' => 'Karte gescannt',
             'desk' => 'Schaltfläche Eintritt',
+            'kiosk' => 'Terminal',
         ],
         'undo_now' => 'Stornieren',
         'give_back' => 'Einheit zurückgeben',
