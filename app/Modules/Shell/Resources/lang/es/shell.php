@@ -160,6 +160,16 @@ return [
             'manual' => 'O escriba el código',
             'submit' => 'Confirmar',
         ],
+        'exit' => [
+            'headline' => 'Salida anotada · :duration en sala',
+            'cancelled' => 'Salida anulada · sigue en sala',
+            'minutes' => ':m min',
+            'hours' => ':h h :m',
+            'entered_at' => 'Entró a las',
+            'left_at' => 'Salió a las',
+            'undo' => 'Anular la salida',
+            'foot' => 'El segundo paso de la tarjeta anota la salida: el cliente sale de la lista «En sala».',
+        ],
         'entry' => [
             'counted' => 'Entrada · 1 sesión descontada',
             'entered' => 'Acceso autorizado · entrada registrada',

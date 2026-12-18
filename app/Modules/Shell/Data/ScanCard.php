@@ -20,6 +20,7 @@ final readonly class ScanCard
      * @param  string|null  $info  le conseil du moment (« Plus qu'une séance : proposez un carnet »)
      * @param  string  $infoTone  warning, success ou neutral
      * @param  string|null  $foot  la règle à connaître, en petit sous les gestes
+     * @param  string|null  $verdict  le verdict d'accès (AccessVerdict), noté au journal des refus
      */
     public function __construct(
         public string $code,
@@ -40,6 +41,7 @@ final readonly class ScanCard
         public ?string $info = null,
         public string $infoTone = 'neutral',
         public ?string $foot = null,
+        public ?string $verdict = null,
     ) {}
 
     /**
@@ -67,6 +69,7 @@ final readonly class ScanCard
             $info,
             'success',
             $this->foot,
+            $this->verdict,
         );
     }
 }

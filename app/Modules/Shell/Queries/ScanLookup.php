@@ -12,6 +12,7 @@ use App\Modules\Shell\Data\ScanAction;
 use App\Modules\Shell\Data\ScanCard;
 use App\Modules\Shell\Data\ScanFact;
 use App\Modules\Shell\Enums\ScanResult;
+use App\Support\Access\PassageExit;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\AccessAlerts;
 use App\Support\Clients\AccessCheck;
@@ -102,6 +103,50 @@ final readonly class ScanLookup
                 AccessVerdict::Blocked => $t('foot.blocked'),
                 default => null,
             },
+            $check->verdict->value,
+        );
+    }
+
+    /**
+     * La fiche après une sortie (carte repassée par un client en salle) : combien de temps il est
+     * resté, et « Annuler la sortie » si c'était une erreur.
+     */
+    public function exited(ScanCard $card, PassageExit $exit): ScanCard
+    {
+        $t = fn (string $key, array $replace = []): string => Translate::text('shell::shell.scan.exit.'.$key, $replace);
+        $timezone = $this->context->id() === null ? (string) config('app.timezone') : ($this->branches->timezone((int) $this->context->id()) ?? (string) config('app.timezone'));
+        $time = fn (CarbonImmutable $at): string => $at->setTimezone($timezone)->format('H:i');
+        $minutes = $exit->minutes();
+        $stayed = $minutes < 60
+            ? $t('minutes', ['m' => $minutes])
+            : $t('hours', ['h' => intdiv($minutes, 60), 'm' => str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT)]);
+        $cancelled = $exit->cancelledAt !== null;
+
+        // Les gestes de la fiche restent (ouvrir, renouveler) ; ceux qui font entrer ou préviennent, non.
+        $actions = array_values(array_filter($card->actions, fn (ScanAction $a): bool => $a->call === null));
+        if (! $cancelled && $this->canEnter()) {
+            array_unshift($actions, new ScanAction($t('undo'), 'undo-2', null, call: 'undoExit'));
+        }
+
+        return new ScanCard(
+            $card->code,
+            $cancelled ? ScanResult::Undone : ScanResult::Exited,
+            $cancelled ? $t('cancelled') : $t('headline', ['duration' => $stayed]),
+            $card->name,
+            $card->initials,
+            $card->subtitle,
+            [
+                new ScanFact($t('entered_at'), $time($exit->enteredAt)),
+                new ScanFact($t('left_at'), $time($exit->leftAt)),
+            ],
+            $actions,
+            $card->photoUrl,
+            $card->partner,
+            $card->partnerColor,
+            $card->notes,
+            $card->warnings,
+            $card->personId,
+            foot: $cancelled ? null : $t('foot'),
         );
     }
 

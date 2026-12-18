@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Access;
+
+use App\Modules\Access\Listeners\CancelPassageOnUndo;
+use App\Modules\Access\Listeners\MovePassagesOnMerge;
+use App\Modules\Access\Listeners\RecordPassageOnEntry;
+use App\Modules\Access\Livewire\AccessSettings;
+use App\Modules\Access\Livewire\HomeInside;
+use App\Modules\Access\Livewire\RoomPage;
+use App\Modules\Access\Queries\AccessRules;
+use App\Modules\Access\Support\AccessPassages;
+use App\Modules\Clients\Events\ClientsMerged;
+use App\Modules\Entitlements\Events\ClientEntered;
+use App\Modules\Entitlements\Events\EntryUndone;
+use App\Modules\Organization\Data\SettingDefinition;
+use App\Modules\Organization\Enums\SettingScope;
+use App\Modules\Organization\Enums\SettingType;
+use App\Modules\Organization\SettingsRegistry;
+use App\Support\Access\Passages;
+use App\Support\Home\HomeColumn;
+use App\Support\Home\HomeKind;
+use App\Support\Home\HomePanel;
+use App\Support\Home\HomeRegistry;
+use App\Support\Navigation\Navigation;
+use App\Support\Navigation\NavItem;
+use App\Support\Navigation\NavSection;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
+
+/**
+ * Accès (module 6) : le journal des passages (entrées, sorties, refus, cartes inconnues), qui est
+ * en salle en ce moment, et les règles d'accès de chaque salle.
+ */
+final class AccessServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(Passages::class, AccessPassages::class);
+    }
+
+    public function boot(Navigation $navigation, SettingsRegistry $registry, HomeRegistry $home): void
+    {
+        $home->panel(new HomePanel('access.inside', 'access.home-inside', [HomeKind::Desk, HomeKind::Manager], HomeColumn::Side, 15, ['access.view']));
+        // Gérant et direction (menu de 7 entrées) : « En salle » est sur leur accueil, avec le lien.
+        $navigation->add(new NavItem('access', 'access::access.nav', 'access.index', 'users', ['access.view'], order: 12, activeRoutes: 'access.*', hiddenFor: ['finance.view']));
+        $navigation->add(new NavItem('access-settings', 'access::access.settings.nav', 'settings.access', 'scan-line', ['access.configure'], NavSection::Settings, 32, description: 'access::access.settings.nav_description'));
+
+        $this->loadMigrationsFrom(__DIR__.'/Database/Migrations');
+        $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'access');
+        $this->loadViewsFrom(__DIR__.'/Resources/views', 'access');
+        $this->loadRoutesFrom(__DIR__.'/routes/web.php');
+
+        Livewire::addComponent(name: 'access.room', class: RoomPage::class);
+        Livewire::addComponent(name: 'access.settings', class: AccessSettings::class);
+        Livewire::addComponent(name: 'access.home-inside', class: HomeInside::class);
+
+        $registry->declare(
+            // Le 2e passage de la carte note la sortie : allumé par défaut (réponse du 18 déc.).
+            new SettingDefinition(AccessRules::EXIT_ON_RESCAN, SettingType::Boolean, true, SettingScope::Branch),
+            new SettingDefinition(AccessRules::STAY_MINUTES, SettingType::Integer, AccessRules::DEFAULT_STAY, SettingScope::Branch, AccessRules::STAY_MIN, AccessRules::STAY_MAX),
+        );
+
+        Event::listen(ClientEntered::class, RecordPassageOnEntry::class);
+        Event::listen(EntryUndone::class, CancelPassageOnUndo::class);
+        Event::listen(ClientsMerged::class, MovePassagesOnMerge::class);
+    }
+}

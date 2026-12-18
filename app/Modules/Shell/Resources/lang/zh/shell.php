@@ -160,6 +160,16 @@ return [
             'manual' => '或输入代码',
             'submit' => '确认',
         ],
+        'exit' => [
+            'headline' => '已记录离场 · 在馆 :duration',
+            'cancelled' => '离场已撤销 · 仍在馆内',
+            'minutes' => ':m 分钟',
+            'hours' => ':h 小时 :m 分',
+            'entered_at' => '入场时间',
+            'left_at' => '离场时间',
+            'undo' => '撤销离场',
+            'foot' => '第二次刷卡即记录离场，会员会从“在馆”名单中移除。',
+        ],
         'entry' => [
             'counted' => '已入场 · 扣除 1 次',
             'entered' => '允许进入 · 已记录入场',

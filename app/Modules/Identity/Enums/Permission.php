@@ -97,6 +97,10 @@ enum Permission: string
     case FinanceSpend = 'finance.spend';
     /** Accorder ou valider les dépenses du palier du gérant, dans sa salle : gérant et direction. */
     case FinanceApprove = 'finance.approve';
+    /** Voir qui est en salle et le journal des passages (entrées, sorties, refus) : accueil, gérant et direction. */
+    case AccessView = 'access.view';
+    /** Régler l'accès de chaque salle (sortie au 2e passage, durée « en salle ») : direction seule. */
+    case AccessConfigure = 'access.configure';
 
     /**
      * Ce qu'un poste d'accueil partagé permet, quel que soit le rôle de la personne qui l'ouvre
@@ -121,6 +125,7 @@ enum Permission: string
             self::SalesRefund,
             self::SalesChangePlan,
             self::SalesCashOut,
+            self::AccessView,
         ];
     }
 }

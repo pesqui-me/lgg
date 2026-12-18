@@ -5,6 +5,7 @@
         'refused' => 'bg-danger-soft text-danger',
         'pending' => 'bg-brand-soft text-brand-ink',
         'undone' => 'bg-surface-sunken text-ink',
+        'exited' => 'bg-ink text-ink-inverse',
         default => 'bg-warning-soft text-warning',
     };
     $icon = fn (string $result): string => match ($result) {
@@ -12,6 +13,7 @@
         'refused' => 'circle-x',
         'pending' => 'user-plus',
         'undone' => 'undo-2',
+        'exited' => 'log-out',
         default => 'scan-line',
     };
     $factTone = fn (string $tone): string => match ($tone) {

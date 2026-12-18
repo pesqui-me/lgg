@@ -7,6 +7,8 @@ namespace App\Modules\Shell\Livewire;
 use App\Modules\Shell\Data\ScanCard;
 use App\Modules\Shell\Enums\ScanResult;
 use App\Modules\Shell\Queries\ScanLookup;
+use App\Support\Access\PassageExit;
+use App\Support\Access\Passages;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\AccessAlerts;
 use App\Support\Clients\ClientEntries;
@@ -64,6 +66,17 @@ final class Scan extends Component
             return 'unknown';
         }
 
+        $this->alerted = '';
+        // Un client déjà en salle qui repasse sa carte : c'est sa sortie (si la salle le veut).
+        $exit = $card->personId === null ? null : $this->exitIfInside($card->personId);
+        if ($exit !== null) {
+            $card = $lookup->exited($card, $exit);
+            $this->remember($card, null, exit: $exit->id);
+            $this->dispatch('entry-changed');
+
+            return $card->result->value;
+        }
+
         $entry = null;
         if ($card->result === ScanResult::Allowed && $card->personId !== null) {
             $entry = $this->enter($card->personId, false);
@@ -71,8 +84,10 @@ final class Scan extends Component
                 $card = $lookup->lookup($code, $entry);
             }
         }
+        if ($entry === null && $card->result !== ScanResult::Allowed) {
+            $this->noteRefusal($card);
+        }
 
-        $this->alerted = '';
         $this->remember($card, $entry);
 
         return $card->result->value;
@@ -96,6 +111,25 @@ final class Scan extends Component
         }
         // La ligne de l'historique dit désormais « Séance rendue », pas « 1 séance comptée ».
         $this->remember($lookup->lookup($this->code, $entry), $entry, replace: true);
+        $this->dispatch('entry-changed');
+    }
+
+    /** Une sortie notée par erreur : le client est de nouveau en salle. */
+    public function undoExit(ScanLookup $lookup): void
+    {
+        abort_unless(Gate::allows('entitlements.enter') && app()->bound(Passages::class), 403);
+        $history = self::history();
+        $exitId = $history[0]['exit'] ?? null;
+        if ($exitId === null || ($history[0]['code'] ?? null) !== $this->code) {
+            return;
+        }
+
+        try {
+            $exit = app(Passages::class)->cancelExit($exitId, self::actor());
+        } catch (DomainException) {
+            return;
+        }
+        $this->remember($lookup->exited($lookup->lookup($this->code), $exit), null, replace: true, exit: $exit->id);
         $this->dispatch('entry-changed');
     }
 
@@ -141,7 +175,13 @@ final class Scan extends Component
             $entry = $entry->asRepeat();
         }
 
+        $exitId = $current ? ($history[0]['exit'] ?? null) : null;
+        $exit = $exitId !== null && app()->bound(Passages::class) ? app(Passages::class)->findExit($exitId) : null;
+
         $card = $this->code === '' ? null : $lookup->lookup($this->code, $entry);
+        if ($card !== null && $exit !== null) {
+            $card = $lookup->exited($card, $exit);
+        }
         if ($card !== null && $this->alerted === $this->code && $card->result === ScanResult::Refused) {
             $card = $card->alerted(Translate::text('shell::shell.scan.entry.info.manager_alerted'));
         }
@@ -171,7 +211,36 @@ final class Scan extends Component
         return $entry;
     }
 
-    private function remember(ScanCard $card, ?ClientEntry $entry, bool $replace = false): void
+    private function exitIfInside(int $personId): ?PassageExit
+    {
+        $branchId = app(BranchContext::class)->id();
+        if ($branchId === null || ! Gate::allows('entitlements.enter') || ! app()->bound(Passages::class)) {
+            return null;
+        }
+
+        try {
+            return app(Passages::class)->exitIfInside($personId, $branchId, EntrySource::Scan, self::actor());
+        } catch (DomainException) {
+            return null;
+        }
+    }
+
+    /** Refus, carte inconnue ou pré-inscription : noté au journal des passages de la salle. */
+    private function noteRefusal(ScanCard $card): void
+    {
+        $branchId = app(BranchContext::class)->id();
+        if ($branchId === null || ! app()->bound(Passages::class)) {
+            return;
+        }
+        $reason = match ($card->result) {
+            ScanResult::Unknown => 'unknown',
+            ScanResult::Pending => 'pre_registration',
+            default => $card->verdict ?? 'none',
+        };
+        app(Passages::class)->refused($card->result === ScanResult::Refused ? $card->personId : null, $card->code, $branchId, $reason, EntrySource::Scan, self::actor());
+    }
+
+    private function remember(ScanCard $card, ?ClientEntry $entry, bool $replace = false, ?string $exit = null): void
     {
         $history = self::history();
         // Repris après une pause : la ligne du refus est remplacée par celle de l'entrée.
@@ -186,6 +255,7 @@ final class Scan extends Component
             'at' => now()->getTimestamp(),
             'entry' => $entry?->id,
             'repeat' => $entry !== null && $entry->repeat,
+            'exit' => $exit,
         ]);
         session()->put(self::SESSION, array_slice($history, 0, self::KEEP));
         $this->code = $card->code;
@@ -199,7 +269,7 @@ final class Scan extends Component
     }
 
     /**
-     * @return list<array{code: string, name: string|null, headline: string, result: string, at: int, entry: string|null, repeat: bool}>
+     * @return list<array{code: string, name: string|null, headline: string, result: string, at: int, entry: string|null, repeat: bool, exit: string|null}>
      */
     private static function history(): array
     {
@@ -216,6 +286,7 @@ final class Scan extends Component
                     'at' => $entry['at'],
                     'entry' => is_string($entry['entry'] ?? null) ? $entry['entry'] : null,
                     'repeat' => ($entry['repeat'] ?? false) === true,
+                    'exit' => is_string($entry['exit'] ?? null) ? $entry['exit'] : null,
                 ];
             }
         }

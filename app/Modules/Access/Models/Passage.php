@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Access\Models;
+
+use App\Modules\Access\Enums\PassageKind;
+use App\Support\Branches\BelongsToBranch;
+use App\Support\Clients\EntrySource;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Une ligne du journal des passages : entrée, sortie, refus ou carte inconnue. Rien n'est effacé :
+ * une entrée annulée ou une sortie notée par erreur garde qui l'a annulée et quand.
+ *
+ * @property int $id
+ * @property string $public_id
+ * @property int $branch_id
+ * @property int|null $person_id
+ * @property PassageKind $kind
+ * @property string|null $code
+ * @property string|null $reason
+ * @property string|null $entry_id
+ * @property int|null $in_id
+ * @property EntrySource $source
+ * @property int|null $created_by
+ * @property CarbonImmutable $happened_at
+ * @property CarbonImmutable|null $cancelled_at
+ * @property int|null $cancelled_by
+ * @property-read Passage|null $entrance
+ */
+final class Passage extends Model
+{
+    use BelongsToBranch;
+    use HasUlids;
+
+    public $timestamps = false;
+
+    protected $table = 'access_passages';
+
+    protected $fillable = ['branch_id', 'person_id', 'kind', 'code', 'reason', 'entry_id', 'in_id', 'source', 'created_by', 'happened_at'];
+
+    /**
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
+
+    /**
+     * Pour une sortie : l'entrée qu'elle termine.
+     *
+     * @return BelongsTo<Passage, $this>
+     */
+    public function entrance(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'in_id')->withoutGlobalScope('branch');
+    }
+
+    /**
+     * Pour une entrée : ses sorties (une seule valable ; les autres annulées).
+     *
+     * @return HasMany<Passage, $this>
+     */
+    public function exits(): HasMany
+    {
+        return $this->hasMany(self::class, 'in_id')->withoutGlobalScope('branch');
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->cancelled_at !== null;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'branch_id' => 'integer',
+            'person_id' => 'integer',
+            'kind' => PassageKind::class,
+            'in_id' => 'integer',
+            'source' => EntrySource::class,
+            'created_by' => 'integer',
+            'happened_at' => 'immutable_datetime',
+            'cancelled_at' => 'immutable_datetime',
+            'cancelled_by' => 'integer',
+        ];
+    }
+}

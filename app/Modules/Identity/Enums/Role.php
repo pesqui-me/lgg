@@ -70,6 +70,7 @@ enum Role: string
                 Permission::FinanceMove,
                 Permission::FinanceSpend,
                 Permission::FinanceApprove,
+                Permission::AccessView,
             ],
             self::Cashier, self::Reception => [
                 Permission::OrganizationViewBranch,
@@ -82,6 +83,7 @@ enum Role: string
                 Permission::EntitlementsFollowUp,
                 Permission::SalesView,
                 Permission::SalesSell,
+                Permission::AccessView,
             ],
             self::Coach => [
                 Permission::OrganizationViewBranch,

@@ -160,6 +160,16 @@ return [
             'manual' => 'Oder Code eingeben',
             'submit' => 'Bestätigen',
         ],
+        'exit' => [
+            'headline' => 'Ausgang erfasst · :duration im Studio',
+            'cancelled' => 'Ausgang storniert · noch im Studio',
+            'minutes' => ':m Min.',
+            'hours' => ':h Std. :m',
+            'entered_at' => 'Gekommen um',
+            'left_at' => 'Gegangen um',
+            'undo' => 'Ausgang stornieren',
+            'foot' => 'Der zweite Scan der Karte erfasst den Ausgang: Das Mitglied verschwindet aus der Liste „Im Studio“.',
+        ],
         'entry' => [
             'counted' => 'Eintritt · 1 Einheit abgebucht',
             'entered' => 'Zutritt erlaubt · Eintritt erfasst',

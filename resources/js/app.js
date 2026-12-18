@@ -80,7 +80,8 @@ window.addEventListener('keydown', (e) => {
 let audio = null;
 window.ngBeep = (result) => {
     try {
-        const ok = result === 'allowed';
+        // Une sortie notée sonne comme une entrée : rien à faire pour l'accueil.
+        const ok = result === 'allowed' || result === 'exited';
         navigator.vibrate?.(ok ? 60 : [90, 60, 90]);
         audio ??= new (window.AudioContext || window.webkitAudioContext)();
         if (audio.state === 'suspended') audio.resume();

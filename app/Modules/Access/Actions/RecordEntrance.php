@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Access\Actions;
+
+use App\Modules\Access\Enums\PassageKind;
+use App\Modules\Access\Models\Passage;
+use App\Support\Clients\EntrySource;
+use Carbon\CarbonImmutable;
+
+/**
+ * Une entrée notée par les droits d'accès (scan, bouton « Entrée ») rejoint le journal des
+ * passages. Une même entrée n'y est jamais notée deux fois.
+ */
+final readonly class RecordEntrance
+{
+    public function handle(string $entryId, int $personId, int $branchId, EntrySource $source, CarbonImmutable $at, ?int $by = null): Passage
+    {
+        $existing = Passage::query()->withoutGlobalScope('branch')->where('entry_id', $entryId)->first();
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        return Passage::query()->withoutGlobalScope('branch')->create([
+            'branch_id' => $branchId,
+            'person_id' => $personId,
+            'kind' => PassageKind::In,
+            'entry_id' => $entryId,
+            'source' => $source,
+            'created_by' => $by,
+            'happened_at' => $at,
+        ]);
+    }
+}
