@@ -10,9 +10,9 @@ return [
         'no_branch' => 'Noch kein Studio geöffnet.',
         'inside' => 'Jetzt im Studio',
         'entries_today' => 'Eintritte heute',
-        'exits_today' => ':count Ausgänge erfasst',
+        'exits_today' => '{0} Kein Ausgang erfasst|{1} :count Ausgang erfasst|[2,*] :count Ausgänge erfasst',
         'refused_today' => 'Abweisungen heute',
-        'unknown_today' => 'davon :count unbekannte Karten',
+        'unknown_today' => '{1} davon :count unbekannte Karte|[2,*] davon :count unbekannte Karten',
         'see_refused' => 'Abweisungen ansehen',
         'tabs' => [
             'room' => 'Im Studio',

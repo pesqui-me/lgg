@@ -10,9 +10,9 @@ return [
         'no_branch' => 'Aucune salle ouverte pour l\'instant.',
         'inside' => 'En salle maintenant',
         'entries_today' => 'Entrées aujourd\'hui',
-        'exits_today' => ':count sorties notées',
+        'exits_today' => '{0} Aucune sortie notée|{1} :count sortie notée|[2,*] :count sorties notées',
         'refused_today' => 'Refus aujourd\'hui',
-        'unknown_today' => 'dont :count cartes inconnues',
+        'unknown_today' => '{1} dont :count carte inconnue|[2,*] dont :count cartes inconnues',
         'see_refused' => 'Voir les refus',
         'tabs' => [
             'room' => 'En salle',

@@ -10,9 +10,9 @@ return [
         'no_branch' => 'No gym is open yet.',
         'inside' => 'In the gym now',
         'entries_today' => 'Entries today',
-        'exits_today' => ':count exits recorded',
+        'exits_today' => '{0} No exit recorded|{1} :count exit recorded|[2,*] :count exits recorded',
         'refused_today' => 'Refusals today',
-        'unknown_today' => 'including :count unknown cards',
+        'unknown_today' => '{1} including :count unknown card|[2,*] including :count unknown cards',
         'see_refused' => 'See refusals',
         'tabs' => [
             'room' => 'In the gym',

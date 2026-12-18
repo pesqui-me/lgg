@@ -237,7 +237,8 @@ describe('écran En salle', function (): void {
             ->assertSee('Awa Démo')
             ->assertSee('depuis 17:30 · 50 min')
             ->assertSee('Koffi Démo')
-            ->assertSee('dont 1 cartes inconnues')
+            ->assertSee('dont 1 carte inconnue')
+            ->assertSee('Aucune sortie notée')
             ->call('leave', Passage::query()->where('person_id', $this->awa->id)->value('public_id'))
             ->assertSee('Sortie notée pour Awa Démo.');
         expect(passInside($this->cal))->toBe([$this->koffi->id]);

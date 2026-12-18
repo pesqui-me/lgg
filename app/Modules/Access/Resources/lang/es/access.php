@@ -10,9 +10,9 @@ return [
         'no_branch' => 'Todavía no hay ninguna sala abierta.',
         'inside' => 'En sala ahora',
         'entries_today' => 'Entradas hoy',
-        'exits_today' => ':count salidas anotadas',
+        'exits_today' => '{0} Ninguna salida anotada|{1} :count salida anotada|[2,*] :count salidas anotadas',
         'refused_today' => 'Rechazos hoy',
-        'unknown_today' => 'de ellos :count tarjetas desconocidas',
+        'unknown_today' => '{1} de ellos :count tarjeta desconocida|[2,*] de ellos :count tarjetas desconocidas',
         'see_refused' => 'Ver los rechazos',
         'tabs' => [
             'room' => 'En sala',

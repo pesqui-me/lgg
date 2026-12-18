@@ -57,14 +57,14 @@
             <div class="rounded-md border border-line bg-surface p-4 sm:p-5">
                 <p class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ $t('room.entries_today') }}</p>
                 <p class="mt-1 text-[44px] font-extrabold leading-none ng-condensed ng-tabular">{{ $counts['in'] }}</p>
-                <p class="mt-1 text-[13px] text-ink-muted">{{ $t('room.exits_today', ['count' => $counts['out']]) }}</p>
+                <p class="mt-1 text-[13px] text-ink-muted">{{ trans_choice('access::access.room.exits_today', $counts['out'], ['count' => $counts['out']]) }}</p>
             </div>
             <div class="rounded-md border border-line bg-surface p-4 sm:p-5">
                 <p class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ $t('room.refused_today') }}</p>
                 <p @class(['mt-1 text-[44px] font-extrabold leading-none ng-condensed ng-tabular', 'text-danger' => $counts['refused'] + $counts['unknown'] > 0])>{{ $counts['refused'] + $counts['unknown'] }}</p>
                 <p class="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-ink-muted">
                     @if ($counts['unknown'] > 0)
-                        <span>{{ $t('room.unknown_today', ['count' => $counts['unknown']]) }}</span>
+                        <span>{{ trans_choice('access::access.room.unknown_today', $counts['unknown'], ['count' => $counts['unknown']]) }}</span>
                     @endif
                     @if ($counts['refused'] + $counts['unknown'] > 0)
                         <button type="button" wire:click="narrow('refused')" class="font-bold text-brand-ink hover:underline">{{ $t('room.see_refused') }}</button>
