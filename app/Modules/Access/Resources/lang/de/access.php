@@ -27,6 +27,7 @@ return [
         'absent_hint' => 'Mitgliedschaft läuft, seit 10 Tagen kein Besuch.',
         'absent_call' => 'Anrufen',
         'tabs' => [
+            'team' => 'Team',
             'room' => 'Im Studio',
             'log' => 'Durchgänge heute',
         ],
@@ -104,6 +105,11 @@ return [
         'allowed' => 'Durfte eintreten',
     ],
     'kiosk' => [
+        'team' => [
+            'kicker' => 'Team',
+            'in' => 'Ankunft um :time erfasst. Schönen Tag!',
+            'out' => 'Gehen um :time erfasst. Bis morgen!',
+        ],
         'online' => 'Online',
         'offline' => [
             'badge' => 'Offline',
@@ -172,6 +178,14 @@ return [
             'check' => 'Bei Rückkehr des Netzes abgelehnt: :why',
             'counted' => '{0} Eintritt gezählt: Karte aufgebraucht|{1} Eintritt gezählt: noch 1|[2,*] Eintritt gezählt: noch :count',
         ],
+    ],
+    'team' => [
+        'hint' => 'Jedes Teammitglied scannt seinen Ausweis (Mein Konto › Teamausweis) am Empfang oder Terminal: der erste Scan des Tages erfasst die Ankunft, der nächste das Gehen.',
+        'empty' => 'Heute hat noch niemand aus dem Team seinen Ausweis gescannt.',
+        'here' => 'Da',
+        'gone' => 'Gegangen',
+        'since' => 'Angekommen um :time · :duration anwesend',
+        'left' => 'Von :from bis :to · :duration anwesend',
     ],
     'sources' => [
         'scan' => 'Scan',

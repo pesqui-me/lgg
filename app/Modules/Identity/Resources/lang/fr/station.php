@@ -47,6 +47,11 @@ return [
         'lock' => 'Verrouiller le poste',
     ],
     'account' => [
+        'badge_title' => 'Badge d\'équipe',
+        'badge_intro' => 'Passez ce QR au scan de l\'accueil ou devant la borne en arrivant, puis en partant : vos heures de présence sont notées. Gardez-le sur votre téléphone ou imprimez-le.',
+        'badge_renew' => 'Nouveau badge',
+        'badge_renew_confirm' => 'L\'ancien badge ne passera plus. Continuer ?',
+        'badge_renewed' => 'Nouveau badge prêt.',
         'nav' => 'Mon compte',
         'title' => 'Mon compte',
         'welcome' => 'Bienvenue ! Choisissez votre code de poste : il ouvre le poste d\'accueil en deux gestes, votre nom puis ce code.',

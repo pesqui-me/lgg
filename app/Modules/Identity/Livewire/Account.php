@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Livewire;
 
+use App\Modules\Identity\Actions\IssueStaffBadge;
 use App\Modules\Identity\Actions\SetStationPin;
 use App\Modules\Identity\Exceptions\StationRefused;
 use App\Modules\Identity\Models\Staff;
@@ -15,7 +16,8 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * « Mon compte » : ce que chaque personne règle pour elle-même (code de poste, notifications).
+ * « Mon compte » : ce que chaque personne règle pour elle-même (code de poste, badge d'équipe,
+ * notifications).
  */
 #[Layout('layouts::admin')]
 final class Account extends Component
@@ -31,9 +33,20 @@ final class Account extends Component
     #[Locked]
     public bool $welcome = false;
 
-    public function mount(): void
+    public bool $badgeRenewed = false;
+
+    public function mount(IssueStaffBadge $badge): void
     {
         $this->welcome = request()->query('bienvenue') !== null;
+        // Le badge d'équipe existe dès la première visite : rien à demander.
+        $badge->handle($this->staff());
+    }
+
+    /** Badge perdu ou photographié : un nouveau code, l'ancien ne passe plus. */
+    public function renewBadge(IssueStaffBadge $badge): void
+    {
+        $badge->handle($this->staff(), renew: true);
+        $this->badgeRenewed = true;
     }
 
     public function savePin(SetStationPin $set): void
@@ -75,6 +88,7 @@ final class Account extends Component
             'staff' => $staff,
             'roles' => $roles,
             'hasPin' => $staff->station_pin !== null,
+            'badge' => (string) $staff->badge_code,
             'pinDate' => $staff->station_pin_set_at?->settings(['locale' => app()->getLocale()])->isoFormat('D MMMM YYYY'),
         ])->title(Translate::text('identity::station.account.title'));
     }

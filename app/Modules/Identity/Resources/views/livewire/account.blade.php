@@ -62,6 +62,25 @@
         </form>
     </section>
 
+    <section class="grid gap-4 rounded-md border border-line bg-surface p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-6" aria-labelledby="badge-title"
+             x-data x-init="window.ngQrInto && window.ngQrInto($refs.qr, @js($badge))" wire:key="badge-{{ $badge }}">
+        <div x-ref="qr" class="size-[148px] rounded-sm bg-white p-2 [&>svg]:size-full" aria-hidden="true"></div>
+        <div class="grid content-start gap-1.5">
+            <h2 id="badge-title" class="text-xl font-bold leading-tight">{{ __('identity::station.account.badge_title') }}</h2>
+            <p class="text-[15px] leading-[1.45] text-ink-muted">{{ __('identity::station.account.badge_intro') }}</p>
+            <p class="text-lg font-extrabold tracking-[.12em] ng-tabular">{{ $badge }}</p>
+            <div class="mt-1 flex flex-wrap items-center gap-3">
+                <button type="button" wire:click="renewBadge" wire:confirm="{{ __('identity::station.account.badge_renew_confirm') }}"
+                        class="ng-press inline-flex h-10 items-center gap-2 rounded-sm border border-line-control px-4 text-sm font-bold hover:border-ink">
+                    <x-ui.icon name="refresh-cw" :size="16" />{{ __('identity::station.account.badge_renew') }}
+                </button>
+                @if ($badgeRenewed)
+                    <p role="status" class="flex items-center gap-2 text-sm font-semibold text-success"><x-ui.icon name="check" :size="18" :stroke="2" />{{ __('identity::station.account.badge_renewed') }}</p>
+                @endif
+            </div>
+        </div>
+    </section>
+
     <a href="{{ route('notifications.preferences') }}" class="ng-press flex items-center gap-3 rounded-md border border-line bg-surface p-4 hover:border-ink-muted sm:px-6">
         <span class="flex size-10 shrink-0 items-center justify-center rounded-sm bg-surface-sunken" aria-hidden="true"><x-ui.icon name="bell" /></span>
         <span class="grid min-w-0 flex-1 gap-0.5">

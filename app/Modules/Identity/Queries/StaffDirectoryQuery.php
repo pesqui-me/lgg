@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Queries;
 
+use App\Modules\Identity\Actions\IssueStaffBadge;
 use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Identity\Data\StaffContact;
 use App\Modules\Identity\Enums\Role;
@@ -40,6 +41,16 @@ final readonly class StaffDirectoryQuery implements StaffDirectory
         $visible = $this->access->branchIds($staff);
 
         return $visible === null || ($branchId !== null && in_array($branchId, $visible, true));
+    }
+
+    public function byBadge(string $scanned, int $branchId): ?int
+    {
+        if (! IssueStaffBadge::looksLike($scanned)) {
+            return null;
+        }
+        $id = Staff::query()->where('badge_code', mb_strtoupper(trim($scanned)))->whereNull('suspended_at')->value('id');
+
+        return is_int($id) && $this->canSeeBranch($id, $branchId) ? $id : null;
     }
 
     public function contact(int $staffId): ?StaffContact

@@ -24,6 +24,7 @@ use Illuminate\Notifications\Notifiable;
  * @property string|null $station_pin empreinte du code de poste
  * @property CarbonImmutable|null $station_pin_set_at
  * @property string|null $locale
+ * @property string|null $badge_code code du badge d'équipe (EQ-…)
  * @property CarbonImmutable|null $suspended_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at

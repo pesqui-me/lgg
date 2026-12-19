@@ -109,6 +109,15 @@ return [
         'ready' => 'Ready to scan',
         'ready_hint' => 'Pass a card under the barcode scanner, or use the camera.',
         'pending' => 'Looking up :code…',
+        'team' => [
+            'kicker' => 'Team',
+            'in' => 'Arrival',
+            'out' => 'Departure',
+            'in_at' => 'Arrival recorded at :time',
+            'out_at' => 'Departure recorded at :time',
+            'out_since' => 'Departure recorded at :time (arrived at :since)',
+            'repeat' => 'Already scanned at :time: nothing more recorded',
+        ],
         'offline' => [
             'title' => 'Offline since :time',
             'line' => 'Scanning continues with the :time list. Passages waiting: :count.',

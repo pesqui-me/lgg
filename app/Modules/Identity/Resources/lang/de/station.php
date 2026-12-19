@@ -47,6 +47,11 @@ return [
         'lock' => 'Platz sperren',
     ],
     'account' => [
+        'badge_title' => 'Teamausweis',
+        'badge_intro' => 'Scannen Sie diesen QR-Code beim Kommen und Gehen am Empfang oder am Terminal: Ihre Anwesenheitszeiten werden erfasst. Auf dem Handy behalten oder ausdrucken.',
+        'badge_renew' => 'Neuer Ausweis',
+        'badge_renew_confirm' => 'Der alte Ausweis funktioniert dann nicht mehr. Fortfahren?',
+        'badge_renewed' => 'Neuer Ausweis bereit.',
         'nav' => 'Mein Konto',
         'title' => 'Mein Konto',
         'welcome' => 'Willkommen! Wählen Sie Ihren Platz-Code: Er öffnet den Empfangsplatz mit zwei Gesten, Ihr Name und dieser Code.',

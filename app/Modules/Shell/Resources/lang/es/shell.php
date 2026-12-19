@@ -109,6 +109,15 @@ return [
         'ready' => 'Listo para escanear',
         'ready_hint' => 'Pase una tarjeta por el lector de códigos o use la cámara.',
         'pending' => 'Buscando :code…',
+        'team' => [
+            'kicker' => 'Equipo',
+            'in' => 'Llegada',
+            'out' => 'Salida',
+            'in_at' => 'Llegada registrada a las :time',
+            'out_at' => 'Salida registrada a las :time',
+            'out_since' => 'Salida registrada a las :time (llegó a las :since)',
+            'repeat' => 'Ya pasó a las :time: no se registra nada más',
+        ],
         'offline' => [
             'title' => 'Sin conexión desde las :time',
             'line' => 'El escaneo sigue con la lista de las :time. Pasos en espera: :count.',

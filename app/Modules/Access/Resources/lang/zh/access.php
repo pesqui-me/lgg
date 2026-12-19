@@ -27,6 +27,7 @@ return [
         'absent_hint' => '会籍有效，10 天未到店。',
         'absent_call' => '打电话给他们',
         'tabs' => [
+            'team' => '员工',
             'room' => '在馆',
             'log' => '今日通行',
         ],
@@ -104,6 +105,11 @@ return [
         'allowed' => '可以入场',
     ],
     'kiosk' => [
+        'team' => [
+            'kicker' => '员工',
+            'in' => ':time 已记录到岗。工作愉快！',
+            'out' => ':time 已记录离岗。明天见！',
+        ],
         'online' => '在线',
         'offline' => [
             'badge' => '离线',
@@ -172,6 +178,14 @@ return [
             'check' => '网络恢复后被拒：:why',
             'counted' => '{0} 已扣次：次卡已用完|{1} 已扣次：剩 1 次|[2,*] 已扣次：剩 :count 次',
         ],
+    ],
+    'team' => [
+        'hint' => '每位员工在前台或自助终端扫描自己的工牌（我的账户 › 员工工牌）：当天第一次记为到岗，下一次记为离岗。',
+        'empty' => '今天还没有员工扫描工牌。',
+        'here' => '在岗',
+        'gone' => '已离开',
+        'since' => ':time 到岗 · 在岗 :duration',
+        'left' => ':from 至 :to · 在岗 :duration',
     ],
     'sources' => [
         'scan' => '扫码',

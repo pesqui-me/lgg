@@ -109,6 +109,15 @@ return [
         'ready' => 'Bereit zum Scannen',
         'ready_hint' => 'Karte unter den Barcode-Scanner halten oder die Kamera verwenden.',
         'pending' => ':code wird gesucht…',
+        'team' => [
+            'kicker' => 'Team',
+            'in' => 'Ankunft',
+            'out' => 'Gehen',
+            'in_at' => 'Ankunft um :time erfasst',
+            'out_at' => 'Gehen um :time erfasst',
+            'out_since' => 'Gehen um :time erfasst (angekommen um :since)',
+            'repeat' => 'Schon um :time gescannt: nichts weiter erfasst',
+        ],
         'offline' => [
             'title' => 'Offline seit :time',
             'line' => 'Der Scan arbeitet mit der Liste von :time weiter. Wartende Durchgänge: :count.',

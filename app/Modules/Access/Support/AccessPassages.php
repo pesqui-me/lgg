@@ -11,6 +11,7 @@ use App\Modules\Access\Actions\CancelLetIn;
 use App\Modules\Access\Actions\ExitOnRescan;
 use App\Modules\Access\Actions\LetIn;
 use App\Modules\Access\Actions\RecordRefusal;
+use App\Modules\Access\Actions\RecordStaffPassage;
 use App\Modules\Access\Enums\PassageKind;
 use App\Modules\Access\Exceptions\AccessRefused;
 use App\Modules\Access\Models\Guest;
@@ -20,6 +21,7 @@ use App\Modules\Access\Queries\Guests;
 use App\Modules\Access\Queries\LetIns;
 use App\Modules\Access\Queries\Room;
 use App\Modules\Clients\Contracts\Clients;
+use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Access\GuestRule;
 use App\Support\Access\LetInMotive;
@@ -29,6 +31,7 @@ use App\Support\Access\PassageGuest;
 use App\Support\Access\PassageLent;
 use App\Support\Access\PassageLetIn;
 use App\Support\Access\Passages;
+use App\Support\Access\PassageStaff;
 use App\Support\Clients\ClientAccess;
 use App\Support\Clients\EntrySource;
 use Carbon\CarbonImmutable;
@@ -53,7 +56,16 @@ final readonly class AccessPassages implements Passages
         private AccessRules $rules,
         private Room $room,
         private Branches $branches,
+        private StaffDirectory $staff,
+        private RecordStaffPassage $staffPassage,
     ) {}
+
+    public function staffPass(string $scanned, int $branchId, EntrySource $source, ?int $by = null): ?PassageStaff
+    {
+        $staffId = $this->staff->byBadge($scanned, $branchId);
+
+        return $staffId === null ? null : $this->staffPassage->handle($staffId, $branchId, $source, $by);
+    }
 
     public function liveQr(int $branchId): bool
     {

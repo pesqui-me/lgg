@@ -47,6 +47,11 @@ return [
         'lock' => 'Lock the station',
     ],
     'account' => [
+        'badge_title' => 'Team badge',
+        'badge_intro' => 'Scan this QR at the front desk or the kiosk when you arrive, then when you leave: your attendance hours are recorded. Keep it on your phone or print it.',
+        'badge_renew' => 'New badge',
+        'badge_renew_confirm' => 'The old badge will stop working. Continue?',
+        'badge_renewed' => 'New badge ready.',
         'nav' => 'My account',
         'title' => 'My account',
         'welcome' => 'Welcome! Choose your station code: it opens the front desk station in two taps, your name then this code.',

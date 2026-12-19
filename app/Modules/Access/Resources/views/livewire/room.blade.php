@@ -131,7 +131,7 @@
             <section class="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-3 sm:p-4">
                 <div class="flex flex-wrap items-center gap-2">
                     <div role="tablist" aria-label="{{ $t('room.title') }}" class="flex gap-1 rounded-sm bg-surface-sunken p-1">
-                        @foreach (['room' => count($inside), 'log' => null] as $key => $n)
+                        @foreach (['room' => count($inside), 'log' => null, 'team' => null] as $key => $n)
                             <button type="button" role="tab" wire:click="show('{{ $key }}')" aria-selected="{{ $tab === $key ? 'true' : 'false' }}"
                                     @class(['ng-press inline-flex h-9 items-center gap-2 rounded-xs px-3 text-sm font-bold', 'bg-surface shadow-sm' => $tab === $key, 'text-ink-muted hover:text-ink' => $tab !== $key])>
                                 {{ $t('room.tabs.'.$key) }}
@@ -184,6 +184,24 @@
                         </ul>
                     @endif
                     <p class="px-1 text-[13px] text-ink-muted">{{ $t('room.stay_hint', ['duration' => $hours($stay)]) }}</p>
+                @elseif ($tab === 'team')
+                    <p class="px-1 text-[13px] text-ink-muted">{{ $t('team.hint') }}</p>
+                    @if ($team === [])
+                        <p class="px-2 py-8 text-center text-ink-muted">{{ $t('team.empty') }}</p>
+                    @else
+                        <ul class="grid gap-2" aria-label="{{ $t('room.tabs.team') }}">
+                            @foreach ($team as $m)
+                                <li wire:key="team-{{ $m['id'] }}" class="flex items-center gap-3 rounded-sm border border-line p-3">
+                                    <span class="flex size-10 shrink-0 items-center justify-center rounded-sm bg-surface-sunken text-sm font-extrabold" aria-hidden="true">{{ $m['initials'] }}</span>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-[15px] font-bold">{{ $m['name'] }}</p>
+                                        <p class="text-[13px] text-ink-muted">{{ $m['line'] }}</p>
+                                    </div>
+                                    <span @class(['shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold', 'bg-success-soft text-success' => $m['here'], 'bg-surface-sunken text-ink-muted' => ! $m['here']])>{{ $m['here'] ? $t('team.here') : $t('team.gone') }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
                 @else
                     <div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ $t('room.tabs.log') }}">
                         @foreach (['all', 'in', 'out', 'refused', 'let_in', 'lent', 'offline'] as $f)

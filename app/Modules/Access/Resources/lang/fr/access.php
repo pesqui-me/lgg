@@ -27,6 +27,7 @@ return [
         'absent_hint' => 'Abonnement en cours, aucune venue depuis 10 jours.',
         'absent_call' => 'Les appeler',
         'tabs' => [
+            'team' => 'Équipe',
             'room' => 'En salle',
             'log' => 'Passages du jour',
         ],
@@ -104,6 +105,11 @@ return [
         'allowed' => 'Pouvait entrer',
     ],
     'kiosk' => [
+        'team' => [
+            'kicker' => 'Équipe',
+            'in' => 'Arrivée notée à :time. Bonne journée !',
+            'out' => 'Départ noté à :time. À demain !',
+        ],
         'online' => 'En ligne',
         'offline' => [
             'badge' => 'Hors ligne',
@@ -172,6 +178,14 @@ return [
             'check' => 'Refusée au retour du réseau : :why',
             'counted' => '{0} Séance comptée : carnet terminé|{1} Séance comptée : 1 restante|[2,*] Séance comptée : :count restantes',
         ],
+    ],
+    'team' => [
+        'hint' => 'Chaque personne de l\'équipe passe son badge (Mon compte › Badge d\'équipe) au scan ou à la borne : le premier passage du jour note l\'arrivée, le suivant le départ.',
+        'empty' => 'Personne de l\'équipe n\'a passé son badge aujourd\'hui.',
+        'here' => 'Là',
+        'gone' => 'Parti',
+        'since' => 'Arrivée à :time · :duration de présence',
+        'left' => 'De :from à :to · :duration de présence',
     ],
     'sources' => [
         'scan' => 'Scan',

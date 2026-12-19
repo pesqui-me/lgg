@@ -109,6 +109,15 @@ return [
         'ready' => '可以扫描',
         'ready_hint' => '用扫码枪扫描会员卡，或使用摄像头。',
         'pending' => '正在查找 :code…',
+        'team' => [
+            'kicker' => '员工',
+            'in' => '到岗',
+            'out' => '离岗',
+            'in_at' => ':time 已记录到岗',
+            'out_at' => ':time 已记录离岗',
+            'out_since' => ':time 已记录离岗（:since 到岗）',
+            'repeat' => ':time 已扫描：不再重复记录',
+        ],
         'offline' => [
             'title' => '自 :time 起离线',
             'line' => '扫码继续使用 :time 的名单。待发送通行：:count。',

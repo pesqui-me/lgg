@@ -109,6 +109,15 @@ return [
         'ready' => 'Prêt à scanner',
         'ready_hint' => 'Passez une carte à la douchette, ou utilisez la caméra.',
         'pending' => 'Recherche de :code…',
+        'team' => [
+            'kicker' => 'Équipe',
+            'in' => 'Arrivée',
+            'out' => 'Départ',
+            'in_at' => 'Arrivée notée à :time',
+            'out_at' => 'Départ noté à :time',
+            'out_since' => 'Départ noté à :time (arrivée à :since)',
+            'repeat' => 'Déjà passé à :time : rien de plus n\'est noté',
+        ],
         'offline' => [
             'title' => 'Hors ligne depuis :time',
             'line' => 'Le scan continue avec la liste de :time. Passages en attente : :count.',

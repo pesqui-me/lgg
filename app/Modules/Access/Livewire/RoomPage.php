@@ -14,8 +14,10 @@ use App\Modules\Access\Queries\AccessRules;
 use App\Modules\Access\Queries\Affluence;
 use App\Modules\Access\Queries\LetIns;
 use App\Modules\Access\Queries\Room;
+use App\Modules\Access\Queries\Team;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
+use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
 use App\Support\Clients\ClientSegments;
@@ -39,7 +41,7 @@ use Livewire\Component;
 #[Layout('layouts::admin')]
 final class RoomPage extends Component
 {
-    public const array TABS = ['room', 'log'];
+    public const array TABS = ['room', 'log', 'team'];
 
     public const array FILTERS = ['all', 'in', 'out', 'refused', 'let_in', 'lent', 'offline'];
 
@@ -128,11 +130,11 @@ final class RoomPage extends Component
     #[On('entry-changed')]
     public function refreshRoom(): void {}
 
-    public function render(Room $room, AccessRules $rules, Affluence $affluence, LetIns $letIns, Clients $clients, Branches $branches, BranchContext $context): View
+    public function render(Room $room, AccessRules $rules, Affluence $affluence, Team $team, LetIns $letIns, Clients $clients, Branches $branches, BranchContext $context): View
     {
         // Dans une salle, on ne voit que sa salle, quoi que dise la page.
         $branchId = $context->id() ?? $this->branch;
-        $data = ['branchId' => $branchId, 'branches' => [], 'inside' => [], 'log' => [], 'counts' => null, 'last' => null, 'stay' => AccessRules::DEFAULT_STAY, 'exitOnRescan' => true, 'pending' => 0, 'affluence' => null, 'capacity' => 0, 'absent' => null];
+        $data = ['branchId' => $branchId, 'branches' => [], 'inside' => [], 'log' => [], 'counts' => null, 'last' => null, 'stay' => AccessRules::DEFAULT_STAY, 'exitOnRescan' => true, 'pending' => 0, 'affluence' => null, 'capacity' => 0, 'absent' => null, 'team' => []];
         if ($context->id() === null) {
             $data['branches'] = $branches->names($branches->activeIds());
         }
@@ -177,6 +179,9 @@ final class RoomPage extends Component
             $data['stay'] = $rules->stayMinutes($branchId);
             $data['exitOnRescan'] = $rules->exitOnRescan($branchId);
             $data['affluence'] = $affluence->day($branchId, $now);
+            if ($this->tab === 'team') {
+                $data['team'] = $this->teamLines($team->today($branchId, $now), $timezone);
+            }
             $data['capacity'] = $rules->capacity($branchId);
             // Abonnés sans venue depuis 10 jours : on les appelle depuis Relances.
             if (Gate::allows('entitlements.follow_up') && app()->bound(ClientSegments::class) && Route::has('entitlements.renewals')) {
@@ -241,6 +246,34 @@ final class RoomPage extends Component
             'check' => $p->reason === Passage::OFFLINE_CHECK,
             'url' => $card !== null && Route::has('clients.show') ? route('clients.show', $card->publicId) : null,
         ];
+    }
+
+    /**
+     * L'équipe du jour, prête à afficher : arrivée, départ ou « encore là », temps de présence.
+     *
+     * @param  list<array{staff: int, first: CarbonImmutable, last: CarbonImmutable|null, here: bool, minutes: int}>  $team
+     * @return list<array{id: int, name: string, initials: string, line: string, here: bool}>
+     */
+    private function teamLines(array $team, string $timezone): array
+    {
+        $names = app(StaffDirectory::class)->names(array_map(fn (array $m): int => $m['staff'], $team));
+        $t = fn (string $key, array $replace = []): string => Translate::text('access::access.team.'.$key, $replace);
+
+        return array_map(function (array $m) use ($names, $timezone, $t): array {
+            $name = $names[$m['staff']] ?? '';
+            $from = $m['first']->setTimezone($timezone)->format('H:i');
+            $present = self::duration($m['first'], $m['first']->addMinutes($m['minutes']));
+
+            return [
+                'id' => $m['staff'],
+                'name' => $name,
+                'initials' => Initials::of($name),
+                'line' => $m['last'] === null
+                    ? $t('since', ['time' => $from, 'duration' => $present])
+                    : $t('left', ['from' => $from, 'to' => $m['last']->setTimezone($timezone)->format('H:i'), 'duration' => $present]),
+                'here' => $m['here'],
+            ];
+        }, $team);
     }
 
     private function branchName(int $branchId): string

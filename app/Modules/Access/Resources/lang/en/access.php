@@ -27,6 +27,7 @@ return [
         'absent_hint' => 'Membership running, no visit for 10 days.',
         'absent_call' => 'Call them',
         'tabs' => [
+            'team' => 'Team',
             'room' => 'In the gym',
             'log' => 'Today\'s passages',
         ],
@@ -104,6 +105,11 @@ return [
         'allowed' => 'Could come in',
     ],
     'kiosk' => [
+        'team' => [
+            'kicker' => 'Team',
+            'in' => 'Arrival recorded at :time. Have a good day!',
+            'out' => 'Departure recorded at :time. See you tomorrow!',
+        ],
         'online' => 'Online',
         'offline' => [
             'badge' => 'Offline',
@@ -172,6 +178,14 @@ return [
             'check' => 'Refused when the network came back: :why',
             'counted' => '{0} Session counted: pass used up|{1} Session counted: 1 left|[2,*] Session counted: :count left',
         ],
+    ],
+    'team' => [
+        'hint' => 'Each team member scans their badge (My account › Team badge) at the desk or kiosk: the first pass of the day records arrival, the next one departure.',
+        'empty' => 'No team member has scanned their badge today.',
+        'here' => 'Here',
+        'gone' => 'Left',
+        'since' => 'Arrived at :time · :duration present',
+        'left' => 'From :from to :to · :duration present',
     ],
     'sources' => [
         'scan' => 'Scan',
