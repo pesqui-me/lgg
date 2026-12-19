@@ -5,6 +5,11 @@ declare(strict_types=1);
 return [
     'module' => 'Acceso',
     'access' => [
+        'almost_full' => [
+            'label' => 'Gimnasio casi lleno',
+            'title' => ':branch casi lleno',
+            'body' => ':inside personas dentro para :capacity plazas.',
+        ],
         'offline_check' => [
             'label' => 'Pasos sin conexión a revisar',
             'title' => ':count paso(s) sin conexión a revisar en :branch',

@@ -5,6 +5,11 @@ declare(strict_types=1);
 return [
     'module' => 'Zugang',
     'access' => [
+        'almost_full' => [
+            'label' => 'Studio fast voll',
+            'title' => ':branch fast voll',
+            'body' => ':inside Personen im Studio bei :capacity Plätzen.',
+        ],
         'offline_check' => [
             'label' => 'Offline-Durchgänge zu prüfen',
             'title' => ':count Offline-Durchgang/Durchgänge zu prüfen in :branch',

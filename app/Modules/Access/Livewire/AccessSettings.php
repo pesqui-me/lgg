@@ -66,11 +66,15 @@ final class AccessSettings extends Component
 
     public string $pointDirection = 'both';
 
+    /** Places dans la salle, telles que tapées ('' ou 0 : pas de limite connue). */
+    public string $places = '';
+
     public function mount(Branches $branches, BranchContext $context): void
     {
         abort_unless(Gate::allows(self::ABILITY), 403);
         $this->branchId = $this->branches($branches, $context)[0]->id ?? null;
         $this->loadWeek(app(OpeningHours::class));
+        $this->loadPlaces();
     }
 
     public function pick(int $branchId, Branches $branches, BranchContext $context): void
@@ -79,6 +83,22 @@ final class AccessSettings extends Component
         $this->branchId = $this->branch($branchId, $branches, $context)->id;
         $this->reset('notice', 'error');
         $this->loadWeek(app(OpeningHours::class));
+        $this->loadPlaces();
+    }
+
+    public function saveCapacity(UpdateAccessRules $update, Branches $branches, BranchContext $context): void
+    {
+        abort_unless(Gate::allows(self::ABILITY), 403);
+        $branch = $this->branch((int) $this->branchId, $branches, $context);
+        $typed = trim($this->places);
+        $places = $typed === '' ? 0 : (preg_match('/^\d{1,5}$/', $typed) === 1 ? (int) $typed : -1);
+        $this->save($branch, fn () => $update->handle($branch->id, by: self::actor(), capacity: $places));
+    }
+
+    private function loadPlaces(): void
+    {
+        $capacity = $this->branchId === null ? 0 : app(AccessRules::class)->capacity((int) $this->branchId);
+        $this->places = $capacity === 0 ? '' : (string) $capacity;
     }
 
     public function saveHours(SetOpeningHours $set, Branches $branches, BranchContext $context): void

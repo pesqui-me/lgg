@@ -7,8 +7,10 @@ namespace App\Modules\Entitlements\Queries;
 use App\Modules\Catalog\Enums\OfferKind;
 use App\Modules\Entitlements\Data\EndingRight;
 use App\Modules\Entitlements\Data\FollowUp;
+use App\Modules\Entitlements\Enums\EntitlementStatus;
 use App\Modules\Entitlements\Enums\RenewalAnswer;
 use App\Modules\Entitlements\Models\Entitlement;
+use App\Modules\Entitlements\Models\EntitlementEntry;
 use App\Modules\Entitlements\Models\EntitlementPause;
 use App\Modules\Entitlements\Models\EntitlementPauseRequest;
 use App\Modules\Entitlements\Models\RenewalResponse;
@@ -33,6 +35,9 @@ final readonly class FollowUps
 
     /** Un carnet vide depuis plus longtemps n'est plus à relancer. */
     public const int PASS_IDLE_DAYS = 30;
+
+    /** « Ne vient plus » : abonnement en cours, aucune venue depuis ce nombre de jours. */
+    public const int ABSENT_DAYS = 10;
 
     /** Réponses notées montrées, et rappels oubliés encore repris. */
     public const int ANSWERED_DAYS = 30;
@@ -84,6 +89,55 @@ final readonly class FollowUps
         }
 
         usort($rows, fn (FollowUp $a, FollowUp $b): int => $this->rank($a) <=> $this->rank($b));
+
+        return $rows;
+    }
+
+    /**
+     * « Ne viennent plus » : un abonnement en cours ici (ni en pause, ni fini, commencé depuis
+     * 10 jours au moins), et aucune venue nulle part depuis 10 jours. Les fins les plus proches
+     * d'abord : ce sont eux qu'on risque de perdre.
+     *
+     * @return list<FollowUp>
+     */
+    public function absent(int $branchId): array
+    {
+        $today = $this->today($branchId);
+        $since = $today->subDays(self::ABSENT_DAYS);
+        $rights = Entitlement::query()->withoutGlobalScope('branch')
+            ->with('pauses')
+            ->where('branch_id', $branchId)
+            ->where('kind', OfferKind::Membership->value)
+            ->whereNull('cancelled_at')
+            ->whereDate('starts_on', '<=', $since->toDateString())
+            ->whereDoesntHave('entries', fn (Builder $q) => $q->whereNull('undone_at')->where('entered_at', '>=', $since))
+            ->get()
+            ->filter(fn (Entitlement $e): bool => $e->statusOn($today) === EntitlementStatus::Active);
+        if ($rights->isEmpty()) {
+            return [];
+        }
+        // Venu avec un autre droit (carnet, autre abonnement) : il vient encore.
+        $came = EntitlementEntry::query()->withoutGlobalScope('branch')
+            ->whereIn('person_id', $rights->pluck('person_id')->all())
+            ->whereNull('undone_at')
+            ->where('entered_at', '>=', $since)
+            ->distinct()->pluck('person_id')->map(fn (mixed $id): int => (int) $id)->all();
+        $answers = $this->answersFor(array_values(array_map(intval(...), $rights->pluck('id')->all())));
+
+        $rows = [];
+        foreach ($rights as $right) {
+            $answer = $answers->get($right->id);
+            if (in_array($right->person_id, $came, true) || ($answer !== null && ! $this->isDue($answer, $today)) || isset($rows[$right->person_id])) {
+                continue;
+            }
+            $ends = $right->endsOn();
+            $rows[$right->person_id] = new FollowUp(
+                $right->id, $right->public_id, $right->person_id, $right->offer_name, $right->offer_code, $right->kind,
+                $ends, $ends === null ? null : (int) $today->diffInDays($ends, false), due: $answer,
+            );
+        }
+        $rows = array_values($rows);
+        usort($rows, fn (FollowUp $a, FollowUp $b): int => [$a->daysLeft ?? PHP_INT_MAX, $a->entitlementId] <=> [$b->daysLeft ?? PHP_INT_MAX, $b->entitlementId]);
 
         return $rows;
     }

@@ -54,6 +54,9 @@
             <div class="rounded-md border border-ink bg-ink p-4 text-ink-inverse sm:p-5">
                 <p class="text-[13px] font-bold uppercase tracking-wide opacity-80">{{ $t('room.inside') }}</p>
                 <p class="mt-1 text-[44px] font-extrabold leading-none ng-condensed ng-tabular">{{ $counts['inside'] }}</p>
+                @if ($capacity > 0)
+                    <p class="mt-1 text-[13px] opacity-80">{{ $t('room.capacity', ['count' => $capacity]) }}</p>
+                @endif
             </div>
             <div class="rounded-md border border-line bg-surface p-4 sm:p-5">
                 <p class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ $t('room.entries_today') }}</p>
@@ -73,6 +76,56 @@
                 </p>
             </div>
         </section>
+
+        @if ($affluence !== null)
+            @php
+                $peak = max(1, ...array_map(fn (array $h): float => max((float) ($h['today'] ?? 0), $h['usual']), $affluence['hours']));
+                $weekday = \Carbon\CarbonImmutable::now()->settings(['locale' => app()->getLocale()])->isoFormat('dddd');
+            @endphp
+            <section aria-labelledby="room-affluence" class="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div class="rounded-md border border-line bg-surface p-4 sm:p-5">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <h2 id="room-affluence" class="text-[19px] font-extrabold">{{ $t('room.affluence') }}</h2>
+                        <p class="text-[13px] text-ink-muted">{{ $t('room.affluence_line', ['today' => $affluence['today'], 'day' => $weekday, 'usual' => $affluence['usual']]) }}</p>
+                    </div>
+                    <div class="mt-4 flex h-[140px] items-end gap-1" role="img" aria-label="{{ $t('room.affluence_aria', ['today' => $affluence['today'], 'usual' => $affluence['usual']]) }}">
+                        @foreach ($affluence['hours'] as $h)
+                            <div class="group relative flex h-full min-w-0 flex-1 flex-col justify-end" title="{{ $t('room.affluence_tip', ['h' => $h['h'], 'today' => $h['today'] ?? '–', 'usual' => $h['usual']]) }}">
+                                <div class="absolute inset-x-0 bottom-0 rounded-t-[3px] bg-surface-sunken" style="height: {{ round($h['usual'] / $peak * 100) }}%"></div>
+                                @if ($h['today'] !== null)
+                                    <div class="relative mx-[22%] rounded-t-[3px] bg-brand" style="height: {{ round($h['today'] / $peak * 100) }}%"></div>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="mt-1 flex gap-1 text-[11px] text-ink-muted ng-tabular" aria-hidden="true">
+                        @foreach ($affluence['hours'] as $h)
+                            <span class="min-w-0 flex-1 text-center">{{ $h['h'] % 3 === 0 ? $t('room.hour', ['h' => $h['h']]) : '' }}</span>
+                        @endforeach
+                    </div>
+                    <p class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-muted">
+                        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[2px] bg-brand"></span>{{ $t('room.legend_today') }}</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[2px] bg-surface-sunken ring-1 ring-line"></span>{{ $t('room.legend_usual', ['day' => $weekday]) }}</span>
+                        @if ($affluence['busiest'] !== null)
+                            <span>{{ $t('room.busiest', ['h' => $affluence['busiest']]) }}</span>
+                        @endif
+                    </p>
+                </div>
+                @if ($absent !== null)
+                    <a href="{{ route('entitlements.renewals', ['liste' => 'absents']) }}" wire:navigate
+                       @class(['ng-press flex flex-col justify-between gap-3 rounded-md border p-4 sm:p-5', 'border-warning/50 bg-warning-soft' => $absent > 0, 'border-line bg-surface' => $absent === 0])>
+                        <div>
+                            <p class="text-[13px] font-bold uppercase tracking-wide text-ink-muted">{{ $t('room.absent_title') }}</p>
+                            <p @class(['mt-1 text-[44px] font-extrabold leading-none ng-condensed ng-tabular', 'text-warning' => $absent > 0])>{{ $absent }}</p>
+                            <p class="mt-1 text-[13px] text-ink-muted">{{ $t('room.absent_hint') }}</p>
+                        </div>
+                        @if ($absent > 0)
+                            <span class="inline-flex items-center gap-1.5 text-[14px] font-bold text-brand-ink">{{ $t('room.absent_call') }}<x-ui.icon name="arrow-right" :size="16" /></span>
+                        @endif
+                    </a>
+                @endif
+            </section>
+        @endif
 
         <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
             <section class="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-3 sm:p-4">

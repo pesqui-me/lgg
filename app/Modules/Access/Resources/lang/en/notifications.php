@@ -5,6 +5,11 @@ declare(strict_types=1);
 return [
     'module' => 'Access',
     'access' => [
+        'almost_full' => [
+            'label' => 'Gym almost full',
+            'title' => ':branch almost full',
+            'body' => ':inside people inside for :capacity places.',
+        ],
         'offline_check' => [
             'label' => 'Offline passages to check',
             'title' => ':count offline passage(s) to check at :branch',

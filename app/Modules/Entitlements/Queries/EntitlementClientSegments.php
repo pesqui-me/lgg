@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Entitlements\Queries;
 
 use App\Modules\Catalog\Enums\OfferKind;
+use App\Modules\Entitlements\Data\FollowUp;
 use App\Modules\Entitlements\Models\Entitlement;
 use App\Support\Clients\AccessCheck;
 use App\Support\Clients\AccessVerdict;
@@ -18,7 +19,12 @@ use App\Support\Clients\ClientSegments;
  */
 final readonly class EntitlementClientSegments implements ClientSegments
 {
-    public function __construct(private ClientAccess $access) {}
+    public function __construct(private ClientAccess $access, private FollowUps $followUps) {}
+
+    public function absent(int $branchId): array
+    {
+        return array_map(fn (FollowUp $f): int => $f->personId, $this->followUps->absent($branchId));
+    }
 
     public function people(?int $branchId): array
     {

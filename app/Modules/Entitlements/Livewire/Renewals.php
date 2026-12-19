@@ -50,7 +50,7 @@ use Livewire\Component;
 #[Layout('layouts::admin')]
 final class Renewals extends Component
 {
-    public const array TABS = ['fin', 'pauses', 'carnets', 'invites', 'notees'];
+    public const array TABS = ['fin', 'pauses', 'carnets', 'absents', 'invites', 'notees'];
 
     #[Url(as: 'liste', except: 'fin')]
     public string $tab = 'fin';
@@ -208,11 +208,13 @@ final class Renewals extends Component
             $passes = $followUps->passes($branchId);
             $answered = $followUps->answered($branchId);
             $requests = $followUps->pauseRequesters($branchId);
+            $absent = $followUps->absent($branchId);
 
             $data['tabs'] = [
                 'fin' => ['count' => count($ending), 'alert' => true],
                 'pauses' => ['count' => count($requests), 'alert' => true],
                 'carnets' => ['count' => count($passes), 'alert' => true],
+                'absents' => ['count' => count($absent), 'alert' => false],
             ];
             // Les invités venus avec un membre (module Accès) : à relancer tant qu'ils n'ont rien pris.
             $guests = app()->bound(GuestVisits::class) ? $this->guestRows(app(GuestVisits::class)->recent($branchId), $clients, $branchId, $locale) : null;
@@ -233,7 +235,11 @@ final class Renewals extends Component
             } elseif ($this->tab === 'notees') {
                 $data['answered'] = $this->answeredRows($answered, $followUps, $clients, $staff, $today, $locale);
             } else {
-                $data['rows'] = $this->followUpRows($this->tab === 'carnets' ? $passes : $ending, $clients, $visits, $log, $branchId, $today, $locale);
+                $data['rows'] = $this->followUpRows(match ($this->tab) {
+                    'carnets' => $passes,
+                    'absents' => $absent,
+                    default => $ending,
+                }, $clients, $visits, $log, $branchId, $today, $locale);
             }
 
             $data['month'] = $this->month($followUps->month($branchId), $branches->names([$branchId])[$branchId] ?? '', $locale);

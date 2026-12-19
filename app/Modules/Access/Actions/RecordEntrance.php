@@ -17,7 +17,7 @@ use Carbon\CarbonImmutable;
  */
 final readonly class RecordEntrance
 {
-    public function __construct(private OpeningHours $hours, private FlagLentCard $lent) {}
+    public function __construct(private OpeningHours $hours, private FlagLentCard $lent, private CheckRoomFill $fill) {}
 
     public function handle(string $entryId, int $personId, int $branchId, EntrySource $source, CarbonImmutable $at, ?int $by = null): Passage
     {
@@ -38,6 +38,8 @@ final readonly class RecordEntrance
         ]);
         // La même carte vient de passer dans une autre salle : signalée, jamais bloquée.
         $this->lent->handle($passage);
+        // La salle presque pleine : le gérant le sait.
+        $this->fill->handle($branchId);
 
         return $passage;
     }

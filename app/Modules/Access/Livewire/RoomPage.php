@@ -11,12 +11,14 @@ use App\Modules\Access\Enums\PassageKind;
 use App\Modules\Access\Exceptions\AccessRefused;
 use App\Modules\Access\Models\Passage;
 use App\Modules\Access\Queries\AccessRules;
+use App\Modules\Access\Queries\Affluence;
 use App\Modules\Access\Queries\LetIns;
 use App\Modules\Access\Queries\Room;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Branches\BranchContext;
+use App\Support\Clients\ClientSegments;
 use App\Support\Clients\EntrySource;
 use App\Support\I18n\Translate;
 use App\Support\Ui\Initials;
@@ -126,11 +128,11 @@ final class RoomPage extends Component
     #[On('entry-changed')]
     public function refreshRoom(): void {}
 
-    public function render(Room $room, AccessRules $rules, LetIns $letIns, Clients $clients, Branches $branches, BranchContext $context): View
+    public function render(Room $room, AccessRules $rules, Affluence $affluence, LetIns $letIns, Clients $clients, Branches $branches, BranchContext $context): View
     {
         // Dans une salle, on ne voit que sa salle, quoi que dise la page.
         $branchId = $context->id() ?? $this->branch;
-        $data = ['branchId' => $branchId, 'branches' => [], 'inside' => [], 'log' => [], 'counts' => null, 'last' => null, 'stay' => AccessRules::DEFAULT_STAY, 'exitOnRescan' => true, 'pending' => 0];
+        $data = ['branchId' => $branchId, 'branches' => [], 'inside' => [], 'log' => [], 'counts' => null, 'last' => null, 'stay' => AccessRules::DEFAULT_STAY, 'exitOnRescan' => true, 'pending' => 0, 'affluence' => null, 'capacity' => 0, 'absent' => null];
         if ($context->id() === null) {
             $data['branches'] = $branches->names($branches->activeIds());
         }
@@ -174,6 +176,12 @@ final class RoomPage extends Component
             $data['last'] = $last === null ? null : $this->line($last, $cards, $timezone, $now);
             $data['stay'] = $rules->stayMinutes($branchId);
             $data['exitOnRescan'] = $rules->exitOnRescan($branchId);
+            $data['affluence'] = $affluence->day($branchId, $now);
+            $data['capacity'] = $rules->capacity($branchId);
+            // Abonnés sans venue depuis 10 jours : on les appelle depuis Relances.
+            if (Gate::allows('entitlements.follow_up') && app()->bound(ClientSegments::class) && Route::has('entitlements.renewals')) {
+                $data['absent'] = count(app(ClientSegments::class)->absent($branchId));
+            }
         }
 
         return view('access::livewire.room', $data + [

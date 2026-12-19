@@ -163,6 +163,7 @@ return [
     ],
     'renewals' => [
         'guests_hint' => 'Vinieron con un socio en los últimos 30 días, sin abono ni bono: buen momento para ofrecerles un plan.',
+        'absent_hint' => 'Abono en curso, ninguna visita desde hace 10 días en ningún gimnasio: una llamada antes de que lo dejen. Primero los que terminan pronto.',
         'guests_none' => 'Ningún invitado que seguir. Un socio cuyo plan incluye invitados los hace entrar desde la tarjeta del escaneo.',
         'guest_came' => 'Vino el :date con :member',
         'guest_sell' => 'Vender un plan',
@@ -171,6 +172,7 @@ return [
         'none' => [
             'fin' => 'Nadie a quien contactar por ahora: quienes terminan su abono ya respondieron o renovaron.',
             'carnets' => 'Ningún bono casi agotado.',
+            'absents' => 'Todos los abonados han venido en los últimos 10 días.',
         ],
         'whatsapp' => 'WhatsApp',
         'copy' => 'Copiar mensaje',
@@ -183,6 +185,7 @@ return [
             'fin' => 'Termina pronto',
             'pauses' => 'Pausas',
             'carnets' => 'Bonos casi agotados',
+            'absents' => 'Ya no vienen',
             'notees' => 'Respuestas anotadas',
         ],
         'requests_title' => 'Solicitudes pendientes',

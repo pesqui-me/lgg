@@ -7,6 +7,7 @@ namespace App\Modules\Access;
 use App\Modules\Access\Events\CardLent;
 use App\Modules\Access\Events\ClientLetIn;
 use App\Modules\Access\Events\OfflineChecks;
+use App\Modules\Access\Events\RoomAlmostFull;
 use App\Modules\Access\Listeners\CancelPassageOnUndo;
 use App\Modules\Access\Listeners\MovePassagesOnMerge;
 use App\Modules\Access\Listeners\RecordPassageOnEntry;
@@ -83,6 +84,8 @@ final class AccessServiceProvider extends ServiceProvider
             new SettingDefinition(AccessRules::LENT_MINUTES, SettingType::Integer, AccessRules::DEFAULT_LENT, SettingScope::Branch, 0, AccessRules::LENT_MAX),
             // Le poste d'accueil continue sans internet avec la liste du jour.
             new SettingDefinition(AccessRules::OFFLINE_DESK, SettingType::Boolean, true, SettingScope::Branch),
+            // Places dans la salle : l'affluence se lit « 23 sur 60 », le gérant est prévenu à 90 %.
+            new SettingDefinition(AccessRules::CAPACITY, SettingType::Integer, 0, SettingScope::Branch, 0, AccessRules::CAPACITY_MAX),
         );
 
         $catalog->declare(
@@ -91,6 +94,9 @@ final class AccessServiceProvider extends ServiceProvider
             ]),
             new EventDefinition(CardLent::KEY, CardLent::class, 'access', ['branch', 'client', 'other', 'minutes'], defaultRules: [
                 new Rule(CardLent::KEY.'.manager', CardLent::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Info),
+            ]),
+            new EventDefinition(RoomAlmostFull::KEY, RoomAlmostFull::class, 'access', ['branch', 'inside', 'capacity'], defaultRules: [
+                new Rule(RoomAlmostFull::KEY.'.manager', RoomAlmostFull::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Info),
             ]),
             new EventDefinition(OfflineChecks::KEY, OfflineChecks::class, 'access', ['branch', 'count', 'clients'], defaultRules: [
                 new Rule(OfflineChecks::KEY.'.manager', OfflineChecks::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Info),

@@ -163,6 +163,7 @@ return [
     ],
     'renewals' => [
         'guests_hint' => 'Venus avec un membre ces 30 derniers jours, sans abonnement ni carnet : le bon moment pour leur proposer une offre.',
+        'absent_hint' => 'Abonnement en cours, aucune venue depuis 10 jours, dans aucune salle : un appel avant qu\'ils décrochent. Ceux qui finissent bientôt d\'abord.',
         'guests_none' => 'Aucun invité à relancer. Un membre dont la formule inclut des invités les fait entrer depuis la carte du scan.',
         'guest_came' => 'Venu :date avec :member',
         'guest_sell' => 'Vendre une offre',
@@ -171,6 +172,7 @@ return [
         'none' => [
             'fin' => 'Personne à relancer pour l\'instant : ceux dont l\'abonnement finit ont répondu ou déjà renouvelé.',
             'carnets' => 'Aucun carnet presque fini.',
+            'absents' => 'Tous les abonnés sont venus ces 10 derniers jours.',
         ],
         'whatsapp' => 'WhatsApp',
         'copy' => 'Copier le message',
@@ -183,6 +185,7 @@ return [
             'fin' => 'Finit bientôt',
             'pauses' => 'Pauses',
             'carnets' => 'Carnets presque finis',
+            'absents' => 'Ne viennent plus',
             'notees' => 'Réponses notées',
         ],
         'requests_title' => 'Demandes à traiter',
