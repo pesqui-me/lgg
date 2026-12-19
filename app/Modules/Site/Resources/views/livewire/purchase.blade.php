@@ -6,7 +6,10 @@
     // Une découverte offerte : rien à payer, on la réserve.
     $free = $quote->price->isZero();
     $priceText = $free ? __('site::site.offer.free') : $quote->price->format($locale);
-    $buyText = $free ? __('site::site.offer.reserve') : __('site::site.offer.buy');
+    // Paiement en ligne coupé (ou choix du client) : on réserve et on paie à l'accueil.
+    $reserving = $reserving && ! $free;
+    $buyText = $free || ! $canPay ? __('site::site.offer.reserve') : __('site::site.offer.buy');
+    $due = $fee ? $quote->price->plus($fee->due()) : $quote->price;
     if ($months > 1) {
         $sub = __('site::site.offer.sub_months', ['count' => $months, 'monthly' => $monthly->format($locale)]);
     } elseif ($months === 1) {
@@ -76,10 +79,11 @@
                 @if ($summary->nextPrice !== null && $summary->nextFrom !== null)
                     <p class="flex items-start gap-2 rounded-sm bg-warning-soft px-3 py-2.5 text-[14px] font-semibold text-ink-inverse"><x-ui.icon name="calendar-clock" :size="16" class="mt-0.5 shrink-0 text-warning" /><span>{{ __('site::site.offer.next_notice', ['date' => OfferTerms::longDay($summary->nextFrom, $locale), 'next' => $summary->nextPrice->format($locale), 'price' => $quote->price->format($locale)]) }}</span></p>
                 @endif
-                @if ($canBuy)
-                    <button type="button" wire:click="openSheet" class="ng-press mt-2 hidden h-13 w-full items-center justify-center rounded-sm bg-brand text-lg font-extrabold uppercase tracking-wide text-on-brand hover:bg-brand-strong lg:flex">{{ $buyText }}</button>
-                @else
-                    <p class="mt-1 text-[14px]">{{ __('site::site.club.buy_at_desk') }}</p>
+                <button type="button" wire:click="openSheet({{ $canPay ? 'false' : 'true' }})" class="ng-press mt-2 hidden h-13 w-full items-center justify-center rounded-sm bg-brand text-lg font-extrabold uppercase tracking-wide text-on-brand hover:bg-brand-strong lg:flex">{{ $buyText }}</button>
+                @if (! $canPay)
+                    <p class="mt-1 text-[14px]">{{ trans_choice('site::site.purchase.reserve_hint', $hours, ['hours' => $hours]) }}</p>
+                @elseif (! $free)
+                    <button type="button" wire:click="openSheet(true)" class="hidden justify-self-center text-[15px] font-bold underline underline-offset-4 hover:no-underline lg:block">{{ __('site::site.purchase.reserve_instead') }}</button>
                 @endif
             </div>
         </section>
@@ -121,38 +125,41 @@
     </div>
 
     {{-- La barre « Acheter », au pouce sur téléphone --}}
-    @if ($canBuy)
+    @if (! $sheet)
         <div class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-ground/95 backdrop-blur lg:hidden">
             <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
                 <div class="min-w-0 flex-1">
                     <p class="truncate text-[13px] text-ink-muted">{{ $barLabel }}</p>
                     <p class="text-xl font-black tabular-nums">{{ $priceText }}</p>
                 </div>
-                <button type="button" wire:click="openSheet" class="ng-press h-12 shrink-0 rounded-sm bg-brand px-7 text-[17px] font-extrabold uppercase tracking-wide text-on-brand hover:bg-brand-strong">{{ $buyText }}</button>
+                <button type="button" wire:click="openSheet({{ $canPay ? 'false' : 'true' }})" class="ng-press h-12 shrink-0 rounded-sm bg-brand px-7 text-[17px] font-extrabold uppercase tracking-wide text-on-brand hover:bg-brand-strong">{{ $buyText }}</button>
             </div>
         </div>
     @endif
 
     {{-- La feuille de paiement --}}
-    @if ($sheet && $canBuy)
+    @if ($sheet)
         <div class="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="sheet-title" x-data x-on:keydown.escape.window="$wire.closeSheet()" x-init="$nextTick(() => $el.querySelector('input')?.focus())">
             <div class="absolute inset-0 bg-scrim" wire:click="closeSheet"></div>
             <form wire:submit="submit" class="relative grid max-h-[92dvh] w-full max-w-lg grid-cols-1 gap-4 overflow-y-auto rounded-t-[1.25rem] border border-line bg-surface p-5 sm:rounded-md sm:p-6">
                 <div class="flex items-start justify-between gap-3">
-                    <h2 id="sheet-title" class="text-3xl font-black uppercase italic ng-condensed">{{ $free ? __('site::site.purchase.reserve_title') : __('site::site.purchase.pay', ['amount' => ($fee ? $quote->price->plus($fee->due()) : $quote->price)->format($locale)]) }}</h2>
+                    <h2 id="sheet-title" class="text-3xl font-black uppercase italic ng-condensed">{{ $free ? __('site::site.purchase.reserve_title') : ($reserving ? __('site::site.purchase.reserve_pay_title') : __('site::site.purchase.pay', ['amount' => $due->format($locale)])) }}</h2>
                     <button type="button" wire:click="closeSheet" class="-mr-1 shrink-0 rounded-sm p-1.5 text-ink-muted hover:text-ink" aria-label="{{ __('site::site.purchase.close') }}"><x-ui.icon name="x" :size="20" /></button>
                 </div>
                 <p class="-mt-2 text-ink-muted">
                     {{ __('site::site.purchase.sheet_text', ['offer' => $summary->name, 'club' => $branch->name]) }}
                     @if ($quote->isReduced()) {{ __('site::site.purchase.applied', ['label' => $quote->label]) }}@endif
                 </p>
+                @if ($reserving)
+                    <p class="-mt-1 flex items-start gap-2.5 rounded-sm bg-surface-sunken px-4 py-3 text-[15px]"><x-ui.icon name="calendar-clock" :size="18" class="mt-0.5 shrink-0 text-brand" /><span>{{ trans_choice('site::site.purchase.reserve_terms', $hours, ['hours' => $hours, 'amount' => $due->format($locale), 'club' => $branch->name]) }}</span></p>
+                @endif
                 @if ($error !== '')
                     {{-- Une promotion « nouveaux clients » retirée n'est pas une erreur : le prix sans elle s'affiche. --}}
                     <x-ui.alert :tone="$returning ? 'warning' : 'danger'">{{ $error }}</x-ui.alert>
                 @endif
                 <x-ui.input name="name" wire:model="name" :label="__('site::site.purchase.name')" autocomplete="name" required />
                 <x-ui.input name="email" type="email" wire:model="email" :label="__('site::site.purchase.email')" :hint="__('site::site.purchase.email_hint')" autocomplete="email" required />
-                <x-ui.input name="phone" type="tel" wire:model="phone" :label="__('site::site.purchase.phone')" :hint="__('site::site.purchase.phone_hint')" autocomplete="tel" required />
+                <x-ui.input name="phone" type="tel" wire:model="phone" :label="__('site::site.purchase.phone')" :hint="$reserving ? null : __('site::site.purchase.phone_hint')" autocomplete="tel" required />
                 @if ($fee)
                     <div class="grid gap-1.5 rounded-sm bg-surface-sunken px-4 py-3 text-[14px]">
                         <dl class="grid gap-1 tabular-nums">
@@ -167,10 +174,13 @@
                     </div>
                 @endif
                 <button type="submit" wire:loading.attr="disabled" class="ng-press mt-1 inline-flex min-h-13 items-center justify-center gap-2 rounded-sm bg-brand px-5 py-2 text-base font-extrabold uppercase tracking-wide text-on-brand hover:bg-brand-strong disabled:opacity-50 sm:text-lg">
-                    <span wire:loading.remove wire:target="submit">{{ $free ? __('site::site.purchase.confirm_free') : __('site::site.purchase.continue_payment') }}</span>
+                    <span wire:loading.remove wire:target="submit">{{ $free ? __('site::site.purchase.confirm_free') : ($reserving ? __('site::site.purchase.confirm_reserve') : __('site::site.purchase.continue_payment')) }}</span>
                     <span wire:loading wire:target="submit">{{ __('site::site.purchase.wait') }}</span>
                 </button>
-                <p class="flex items-start gap-2 text-[13px] text-ink-muted"><x-ui.icon name="lock" :size="14" class="mt-0.5 shrink-0" /><span>{{ $free ? __('site::site.purchase.after_free') : __('site::site.purchase.after_payment') }}</span></p>
+                <p class="flex items-start gap-2 text-[13px] text-ink-muted"><x-ui.icon name="lock" :size="14" class="mt-0.5 shrink-0" /><span>{{ $free ? __('site::site.purchase.after_free') : ($reserving ? __('site::site.purchase.after_reserve') : __('site::site.purchase.after_payment')) }}</span></p>
+                @if ($canPay && ! $free)
+                    <button type="button" wire:click="openSheet({{ $reserving ? 'false' : 'true' }})" class="justify-self-center text-[14px] font-bold underline underline-offset-4 hover:no-underline">{{ $reserving ? __('site::site.purchase.pay_instead') : __('site::site.purchase.reserve_instead') }}</button>
+                @endif
             </form>
         </div>
     @endif

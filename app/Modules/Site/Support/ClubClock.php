@@ -30,6 +30,15 @@ final class ClubClock
         return CarbonImmutable::today()->setTime($h, $m)->settings(['locale' => $locale])->isoFormat('LT');
     }
 
+    /** « samedi 21 décembre à 17 h » (l'heure telle qu'elle est, déjà dans le fuseau voulu). */
+    public static function moment(CarbonImmutable $local, ?string $locale = null): string
+    {
+        $locale ??= app()->getLocale();
+        $day = $local->settings(['locale' => $locale])->isoFormat($locale === 'zh' ? 'M月D日 dddd' : 'dddd D MMMM');
+
+        return Translate::text('site::site.club_page.moment', ['day' => $day, 'time' => self::time($local->format('H:i'), $locale)], $locale);
+    }
+
     public static function range(string $from, string $to, ?string $locale = null): string
     {
         return self::time($from, $locale).' – '.self::time($to, $locale);

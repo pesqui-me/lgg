@@ -12,9 +12,11 @@ use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Entitlements\Exceptions\EntitlementRefused;
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Site\Actions\ActivateOrder;
+use App\Modules\Site\Actions\CollectReservation;
 use App\Modules\Site\Actions\MarkOrderHandled;
 use App\Modules\Site\Exceptions\OrderRefused;
 use App\Modules\Site\Models\SiteOrder;
+use App\Modules\Site\Queries\Reservations;
 use App\Support\I18n\Translate;
 use App\Support\Offers\HolderStanding;
 use App\Support\Offers\OfferHolders;
@@ -27,7 +29,8 @@ use Livewire\Component;
 
 /**
  * Ventes en ligne de la succursale choisie (toutes en vue consolidée) : retrouver un client
- * par son code et confirmer qu'il a été reçu.
+ * par son code et confirmer qu'il a été reçu. Une réservation s'encaisse à la caisse, avec la
+ * fiche du client et l'offre réservée déjà choisies.
  */
 #[Layout('layouts::admin')]
 final class OrderList extends Component
@@ -50,6 +53,9 @@ final class OrderList extends Component
 
     /** La promotion « nouveaux clients » ne colle pas à cette fiche : l'accueil peut l'accorder quand même. */
     public bool $confirmAnyway = false;
+
+    /** La commande ouverte est une réservation : on choisit la fiche, puis la caisse s'ouvre. */
+    public bool $collecting = false;
 
     public function mount(): void
     {
@@ -94,6 +100,33 @@ final class OrderList extends Component
     public function closeActivation(): void
     {
         $this->activating = null;
+        $this->collecting = false;
+    }
+
+    public function openCollect(string $publicId, Clients $clients, Branches $branches): void
+    {
+        $this->openActivation($publicId, $clients, $branches);
+        $this->collecting = $this->activating !== null;
+    }
+
+    public function collect(CollectReservation $collect): void
+    {
+        abort_unless(Gate::allows('site.view_orders') && Gate::allows('sales.sell'), 403);
+        $this->error = '';
+        $order = SiteOrder::query()->where('public_id', (string) $this->activating)->first();
+        if ($order === null) {
+            return;
+        }
+
+        try {
+            $id = auth()->id();
+            $client = $collect->handle($order, $this->clientChoice === 'new' ? null : $this->clientChoice, is_int($id) ? $id : null);
+        } catch (OrderRefused|ClientRefused $e) {
+            $this->error = $e->getMessage();
+
+            return;
+        }
+        $this->redirectRoute('sales.create', ['client' => $client->code, 'offre' => $order->offer_code]);
     }
 
     public function updatedClientChoice(): void
@@ -174,13 +207,14 @@ final class OrderList extends Component
         return $own !== null ? [$own, ...$others] : $others;
     }
 
-    public function render(Branches $branches, Clients $clients): View
+    public function render(Branches $branches, Clients $clients, Reservations $reservations): View
     {
         $term = trim($this->search);
         $orders = SiteOrder::query()
             ->when($this->filter === 'paid', fn ($q) => $q->whereNotNull('paid_at')->whereNull('handled_at'))
             ->when($this->filter === 'handled', fn ($q) => $q->whereNotNull('handled_at'))
-            ->when($this->filter === 'pending', fn ($q) => $q->whereNull('paid_at'))
+            ->when($this->filter === 'reserved', fn ($q) => $q->whereNotNull('reserved_at')->whereNull('paid_at')->whereNull('handled_at'))
+            ->when($this->filter === 'pending', fn ($q) => $q->whereNull('paid_at')->whereNull('reserved_at'))
             ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('code', strtoupper($term))
                 ->orWhere('customer_name', 'like', '%'.$term.'%')
@@ -200,6 +234,7 @@ final class OrderList extends Component
             'linked' => $orders->pluck('person_id')->filter()->unique()
                 ->mapWithKeys(fn ($id): array => [(int) $id => $clients->findById((int) $id)])->all(),
             'branchNames' => $branches->names(),
+            'reservations' => $reservations,
             'timezones' => collect($branches->directory())->mapWithKeys(fn ($b): array => [$b->id => $b->timezone])->all(),
             'locale' => app()->getLocale(),
             // Un abonnement d'un client déjà couvert commence à la suite : rien ne se perd.

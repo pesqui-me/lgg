@@ -6,7 +6,6 @@ namespace App\Modules\Site\Actions;
 
 use App\Modules\Catalog\Contracts\Offers;
 use App\Modules\Clients\Contracts\Clients;
-use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Exceptions\ClientRefused;
 use App\Modules\Entitlements\Contracts\Entitlements;
 use App\Modules\Entitlements\Data\GrantInput;
@@ -49,7 +48,7 @@ final readonly class ActivateOrder
         }
 
         return DB::transaction(function () use ($order, $clientRef, $startsOn, $by, $grantAnyway): SiteOrder {
-            $client = $clientRef !== null ? $this->clients->find($clientRef) : $this->clients->register($this->fromOrder($order), $by);
+            $client = $clientRef !== null ? $this->clients->find($clientRef) : $this->clients->register($order->clientInput(), $by);
             if ($client === null) {
                 throw OrderRefused::because('unknown_client');
             }
@@ -99,15 +98,5 @@ final readonly class ActivateOrder
         $gap = Money::of(max(0, (int) $order->list_price_minor - $order->amount->amountMinor), $order->amount->currency->code);
 
         throw OrderRefused::because('promo_former_client', ['label' => (string) $order->price_label, 'gap' => $gap->format(app()->getLocale())]);
-    }
-
-    /** Le nom saisi sur le site est en un seul champ : premier mot = prénom, le reste = nom. */
-    private function fromOrder(SiteOrder $order): ClientInput
-    {
-        $parts = preg_split('/\s+/u', trim($order->customer_name)) ?: [];
-        $first = (string) array_shift($parts);
-        $last = $parts !== [] ? implode(' ', $parts) : $first;
-
-        return new ClientInput($first, $last, $order->customer_phone, $order->customer_email, homeBranchId: $order->branch_id);
     }
 }

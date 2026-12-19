@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace App\Modules\Site;
 
 use App\Modules\Clients\Events\ClientErased;
+use App\Modules\Entitlements\Events\EntitlementGranted;
 use App\Modules\Organization\Data\SettingDefinition;
 use App\Modules\Organization\Enums\SettingScope;
 use App\Modules\Organization\Enums\SettingType;
 use App\Modules\Organization\SettingsRegistry;
 use App\Modules\Payments\Events\PaymentSucceeded;
+use App\Modules\Site\Console\AlertLapsedReservationsCommand;
 use App\Modules\Site\Contracts\Showcase;
+use App\Modules\Site\Events\ReservationLapsed;
+use App\Modules\Site\Events\ReservationPlaced;
 use App\Modules\Site\Http\SetSiteLocale;
 use App\Modules\Site\Http\SiteLayout;
+use App\Modules\Site\Listeners\CloseReservationOnGrant;
 use App\Modules\Site\Listeners\ForgetOrdersOnErase;
 use App\Modules\Site\Listeners\MarkOrderPaidOnPayment;
 use App\Modules\Site\Livewire\ClubPagesStudio;
@@ -22,6 +27,7 @@ use App\Modules\Site\Livewire\Purchase;
 use App\Modules\Site\Livewire\Studio;
 use App\Modules\Site\Models\SiteOrder;
 use App\Modules\Site\Queries\ClubPages;
+use App\Modules\Site\Queries\Reservations;
 use App\Modules\Site\Queries\ShowcaseQuery;
 use App\Modules\Site\Queries\SiteButtons;
 use App\Modules\Site\Queries\SiteImages;
@@ -33,6 +39,12 @@ use App\Support\Home\HomeRegistry;
 use App\Support\Navigation\Navigation;
 use App\Support\Navigation\NavItem;
 use App\Support\Navigation\NavSection;
+use App\Support\Notifications\Channel;
+use App\Support\Notifications\EventDefinition;
+use App\Support\Notifications\Importance;
+use App\Support\Notifications\NotificationCatalog;
+use App\Support\Notifications\Recipient;
+use App\Support\Notifications\Rule;
 use App\Support\Offers\OfferSales;
 use App\Support\Offers\OnlineRenewals;
 use Illuminate\Support\Facades\Event;
@@ -52,14 +64,27 @@ final class SiteServiceProvider extends ServiceProvider
         $this->app->bind(OnlineRenewals::class, SiteRenewals::class);
     }
 
-    public function boot(Navigation $navigation, HomeRegistry $home, OfferSales $offerSales, SettingsRegistry $registry): void
+    public function boot(Navigation $navigation, HomeRegistry $home, OfferSales $offerSales, SettingsRegistry $registry, NotificationCatalog $catalog): void
     {
         $registry->declare(
             // Le bouton principal du site : essayer une séance (découverte ou séance) ou voir les abonnements.
             new SettingDefinition(SiteButtons::MAIN_ACTION, SettingType::String, 'trial'),
             // Le WhatsApp du club, au format international ; vide : pas de bouton pour ce club.
             new SettingDefinition(SiteButtons::WHATSAPP, SettingType::String, '', SettingScope::Branch),
+            // Réserver en ligne, payer à l'accueil : heures pendant lesquelles la réservation tient.
+            new SettingDefinition(Reservations::HOURS, SettingType::Integer, 48, SettingScope::Branch, Reservations::HOURS_MIN, Reservations::HOURS_MAX),
         );
+        $catalog->declare(
+            new EventDefinition(ReservationPlaced::KEY, ReservationPlaced::class, 'site', ['branch', 'client', 'offer', 'code', 'until'], defaultRules: [
+                new Rule(ReservationPlaced::KEY.'.desk', ReservationPlaced::KEY, [Recipient::role('reception'), Recipient::role('manager')], [Channel::InApp], Importance::Info),
+            ]),
+            new EventDefinition(ReservationLapsed::KEY, ReservationLapsed::class, 'site', ['branch', 'client', 'offer', 'code', 'until'], defaultRules: [
+                new Rule(ReservationLapsed::KEY.'.manager', ReservationLapsed::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Info),
+            ]),
+        );
+        if ($this->app->runningInConsole()) {
+            $this->commands([AlertLapsedReservationsCommand::class]);
+        }
 
         $offerSales->add(SiteOfferSales::class);
         $home->todos(SiteTodos::class);
@@ -93,5 +118,7 @@ final class SiteServiceProvider extends ServiceProvider
         Event::listen(PaymentSucceeded::class, MarkOrderPaidOnPayment::class);
         // Un client efface ses données : ses coordonnées partent aussi de ses commandes en ligne.
         Event::listen(ClientErased::class, ForgetOrdersOnErase::class);
+        // Une réservation payée à la caisse est reçue quand le droit d'accès de l'offre s'ouvre.
+        Event::listen(EntitlementGranted::class, CloseReservationOnGrant::class);
     }
 }

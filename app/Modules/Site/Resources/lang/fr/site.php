@@ -60,9 +60,16 @@ return [
     ],
     'club' => [
         'offers_title' => 'Offres de ce club',
-        'buy_at_desk' => 'Le paiement en ligne arrive bientôt : abonnez-vous à l\'accueil du club.',
+        'buy_at_desk' => 'Le paiement en ligne arrive bientôt : réservez ici et payez à l\'accueil du club.',
     ],
     'purchase' => [
+        'reserve_hint' => '{1} Le paiement en ligne arrive bientôt. Réservez maintenant, payez à l\'accueil dans l\'heure.|[2,*] Le paiement en ligne arrive bientôt. Réservez maintenant, payez à l\'accueil sous :hours h.',
+        'reserve_instead' => 'Réserver et payer à l\'accueil',
+        'pay_instead' => 'Payer en ligne maintenant',
+        'reserve_pay_title' => 'Réserver, payer à l\'accueil',
+        'reserve_terms' => '{1} :amount à payer à l\'accueil de :club dans l\'heure. Votre prix est gardé jusque-là.|[2,*] :amount à payer à l\'accueil de :club sous :hours h. Votre prix est gardé jusque-là.',
+        'confirm_reserve' => 'Réserver',
+        'after_reserve' => 'Rien à payer maintenant. Vous recevez votre code par e-mail : présentez-le à l\'accueil, payez, votre accès est activé.',
         'title' => 'Acheter',
         'your_details' => 'Vos coordonnées',
         'details_hint' => 'Elles servent à vous envoyer votre reçu et à vous accueillir au club.',
@@ -95,6 +102,13 @@ return [
         'after_free' => 'Rien à payer. Présentez votre code de commande à l\'accueil : votre accès y est activé.',
     ],
     'order' => [
+        'reservation_saved' => 'Réservation enregistrée',
+        'reservation_lapsed' => 'Délai dépassé',
+        'reservation_lapsed_hint' => 'Le délai pour payer est passé. Passez quand même à l\'accueil de :club : l\'équipe verra ce qu\'elle peut faire.',
+        'pay_at_desk' => ':amount à payer à l\'accueil de :club avant :until.',
+        'reserved_next' => 'Présentez ce code à l\'accueil de :club : vous payez, votre accès est activé.',
+        'recap_sent' => 'Le récapitulatif a été envoyé à :email.',
+        'total_due' => 'À payer à l\'accueil',
         'title' => 'Votre commande',
         'paid' => 'Paiement confirmé',
         'thanks' => 'Merci :name !',
@@ -119,6 +133,8 @@ return [
         'next_renewal_today' => 'Votre :offer commence aujourd\'hui. Rien à faire à l\'accueil.',
     ],
     'receipt' => [
+        'subject_reserved' => ':brand — votre réservation :code',
+        'intro_reserved' => 'Votre réservation à :brand est enregistrée. :amount à payer à l\'accueil avant :until.',
         'subject' => ':brand — votre reçu :code',
         'title' => 'Merci :name !',
         'intro' => 'Votre paiement à :brand est confirmé.',
@@ -140,6 +156,7 @@ return [
         'footer' => 'WhatsApp · :club',
     ],
     'club_page' => [
+        'moment' => ':day à :time',
         'photos' => 'Photos du club',
         'swipe' => ':count photos, faites glisser',
         'open' => 'Ouvert',
@@ -195,6 +212,9 @@ return [
             'change' => 'Changer les logos',
         ],
         'clubs' => [
+            'hours' => 'Délai pour payer une réservation',
+            'hours_unit' => 'heures',
+            'hours_hint' => 'Sans paiement en ligne, le client réserve sur le site et paie à l\'accueil dans ce délai. Passé ce délai, le gérant est prévenu.',
             'title' => 'Page de chaque club',
             'intro' => 'Le repère que tout le monde connaît, la position pour l\'itinéraire et l\'affluence. Les photos de la galerie sont dans Images du site.',
             'view' => 'Voir la page',
@@ -214,6 +234,9 @@ return [
         ],
     ],
     'orders' => [
+        'collect' => 'Encaisser',
+        'collect_hint' => 'La caisse s\'ouvre avec ce client et cette offre : :amount à encaisser. La réservation se ferme quand l\'accès est vendu.',
+        'collect_confirm' => 'Ouvrir la caisse',
         'erased' => 'Données du client effacées',
         'with_fee' => 'dont :amount d\'inscription',
         'nav' => 'Ventes en ligne',
@@ -223,6 +246,7 @@ return [
         'search_hint' => 'Code, nom, téléphone ou e-mail',
         'filter' => 'Filtrer',
         'filters' => [
+            'reserved' => 'Réservées',
             'paid' => 'À recevoir',
             'handled' => 'Reçus',
             'pending' => 'Non payés',
@@ -230,6 +254,9 @@ return [
         ],
         'none' => 'Aucune vente en ligne ici.',
         'status' => [
+            'reserved' => 'Réservée, à payer',
+            'lapsed' => 'Délai dépassé',
+            'collected' => 'Encaissée',
             'paid' => 'Payé',
             'handled' => 'Client reçu',
             'pending' => 'Non payé',
@@ -297,6 +324,8 @@ return [
         ],
     ],
     'errors' => [
+        'reservation_hours' => 'Délai de réservation : entre :min et :max heures.',
+        'not_reserved' => 'Cette commande n\'est pas une réservation à encaisser.',
         'position' => 'Position illisible : « :position ». Collez les deux nombres de Google Maps, par exemple 6.4174, 2.3424.',
         'unknown_club' => 'Ce club n\'existe pas.',
         'main_action' => 'Choisissez ce que propose le bouton principal.',
@@ -312,6 +341,7 @@ return [
         'promo_former_client' => ':label est réservée aux nouveaux clients, et ce client a déjà eu un abonnement ou un carnet. Écart : :gap, à encaisser au comptoir, ou accordez la promotion.',
     ],
     'desk' => [
+        'todo_reservations' => '{1} :count réservation en ligne à encaisser|[2,*] :count réservations en ligne à encaisser',
         'todo_orders' => '{1} :count commande en ligne à activer|[2,*] :count commandes en ligne à activer',
     ],
 ];

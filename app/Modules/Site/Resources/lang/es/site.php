@@ -60,9 +60,16 @@ return [
     ],
     'club' => [
         'offers_title' => 'Ofertas de este club',
-        'buy_at_desk' => 'El pago en línea llegará pronto: inscríbase en la recepción del club.',
+        'buy_at_desk' => 'El pago en línea llegará pronto: reserve aquí y pague en la recepción del club.',
     ],
     'purchase' => [
+        'reserve_hint' => '{1} El pago en línea llegará pronto. Reserve ahora y pague en recepción en menos de una hora.|[2,*] El pago en línea llegará pronto. Reserve ahora y pague en recepción en menos de :hours h.',
+        'reserve_instead' => 'Reservar y pagar en recepción',
+        'pay_instead' => 'Pagar en línea ahora',
+        'reserve_pay_title' => 'Reservar, pagar en recepción',
+        'reserve_terms' => '{1} :amount a pagar en la recepción de :club en menos de una hora. Su precio se mantiene hasta entonces.|[2,*] :amount a pagar en la recepción de :club en menos de :hours h. Su precio se mantiene hasta entonces.',
+        'confirm_reserve' => 'Reservar',
+        'after_reserve' => 'Nada que pagar ahora. Recibirá su código por e-mail: muéstrelo en recepción, pague y se activa su acceso.',
         'title' => 'Comprar',
         'your_details' => 'Sus datos',
         'details_hint' => 'Sirven para enviarle el recibo y recibirle en el club.',
@@ -95,6 +102,13 @@ return [
         'after_free' => 'Nada que pagar. Muestre su código de pedido en recepción: allí se activa su acceso.',
     ],
     'order' => [
+        'reservation_saved' => 'Reserva registrada',
+        'reservation_lapsed' => 'Plazo vencido',
+        'reservation_lapsed_hint' => 'El plazo para pagar ha vencido. Pase igualmente por la recepción de :club: el equipo verá qué puede hacer.',
+        'pay_at_desk' => ':amount a pagar en la recepción de :club antes del :until.',
+        'reserved_next' => 'Muestre este código en la recepción de :club: paga y se activa su acceso.',
+        'recap_sent' => 'El resumen se envió a :email.',
+        'total_due' => 'A pagar en recepción',
         'title' => 'Su pedido',
         'paid' => 'Pago confirmado',
         'thanks' => '¡Gracias, :name!',
@@ -119,6 +133,8 @@ return [
         'next_renewal_today' => 'Su :offer empieza hoy. Nada que hacer en recepción.',
     ],
     'receipt' => [
+        'subject_reserved' => ':brand — su reserva :code',
+        'intro_reserved' => 'Su reserva en :brand está registrada. :amount a pagar en recepción antes del :until.',
         'subject' => ':brand — su recibo :code',
         'title' => '¡Gracias, :name!',
         'intro' => 'Su pago a :brand está confirmado.',
@@ -140,6 +156,7 @@ return [
         'footer' => 'WhatsApp · :club',
     ],
     'club_page' => [
+        'moment' => ':day a las :time',
         'photos' => 'Fotos del club',
         'swipe' => ':count fotos, deslice',
         'open' => 'Abierto',
@@ -195,6 +212,9 @@ return [
             'change' => 'Cambiar los logos',
         ],
         'clubs' => [
+            'hours' => 'Plazo para pagar una reserva',
+            'hours_unit' => 'horas',
+            'hours_hint' => 'Sin pago en línea, el cliente reserva en la web y paga en recepción dentro de este plazo. Después, se avisa al gerente.',
             'title' => 'Página de cada club',
             'intro' => 'La referencia que todos conocen, la posición para llegar y la afluencia. Las fotos de la galería están en Imágenes del sitio.',
             'view' => 'Ver la página',
@@ -214,6 +234,9 @@ return [
         ],
     ],
     'orders' => [
+        'collect' => 'Cobrar',
+        'collect_hint' => 'La caja se abre con este cliente y esta oferta: :amount a cobrar. La reserva se cierra cuando se vende el acceso.',
+        'collect_confirm' => 'Abrir la caja',
         'erased' => 'Datos del cliente borrados',
         'with_fee' => 'incl. :amount de inscripción',
         'nav' => 'Ventas en línea',
@@ -223,6 +246,7 @@ return [
         'search_hint' => 'Código, nombre, teléfono o correo',
         'filter' => 'Filtrar',
         'filters' => [
+            'reserved' => 'Reservadas',
             'paid' => 'Por recibir',
             'handled' => 'Recibidos',
             'pending' => 'Sin pagar',
@@ -230,6 +254,9 @@ return [
         ],
         'none' => 'No hay ventas en línea aquí.',
         'status' => [
+            'reserved' => 'Reservada, por pagar',
+            'lapsed' => 'Plazo vencido',
+            'collected' => 'Cobrada',
             'paid' => 'Pagado',
             'handled' => 'Cliente recibido',
             'pending' => 'Sin pagar',
@@ -297,6 +324,8 @@ return [
         ],
     ],
     'errors' => [
+        'reservation_hours' => 'Plazo de reserva: entre :min y :max horas.',
+        'not_reserved' => 'Este pedido no es una reserva por cobrar.',
         'position' => 'Posición ilegible: «:position». Pegue los dos números de Google Maps, por ejemplo 6.4174, 2.3424.',
         'unknown_club' => 'Este club no existe.',
         'main_action' => 'Elija lo que ofrece el botón principal.',
@@ -312,6 +341,7 @@ return [
         'promo_former_client' => ':label es solo para clientes nuevos y este cliente ya tuvo un abono o un bono. Diferencia: :gap, a cobrar en caja, o conceda la promoción.',
     ],
     'desk' => [
+        'todo_reservations' => '{1} :count reserva en línea por cobrar|[2,*] :count reservas en línea por cobrar',
         'todo_orders' => '{1} :count pedido en línea por activar|[2,*] :count pedidos en línea por activar',
     ],
 ];

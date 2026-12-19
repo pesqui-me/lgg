@@ -101,7 +101,7 @@
                     @unless ($canBuy)
                         <p class="mt-2 text-ink-muted">{{ __('site::site.club.buy_at_desk') }}</p>
                     @endunless
-                    @include('site::partials.offers', ['offers' => $offers, 'club' => $club, 'canBuy' => $canBuy, 'cols' => 'sm:grid-cols-2'])
+                    @include('site::partials.offers', ['offers' => $offers, 'club' => $club, 'canBuy' => true, 'cols' => 'sm:grid-cols-2'])
                 @endif
             </section>
         </div>

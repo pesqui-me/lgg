@@ -60,9 +60,16 @@ return [
     ],
     'club' => [
         'offers_title' => '本店套餐',
-        'buy_at_desk' => '在线支付即将开通：请到门店前台办理。',
+        'buy_at_desk' => '在线支付即将开通：可在此预约，到门店前台付款。',
     ],
     'purchase' => [
+        'reserve_hint' => '在线支付即将开通。现在预约，:hours 小时内到前台付款。',
+        'reserve_instead' => '预约并到前台付款',
+        'pay_instead' => '现在在线支付',
+        'reserve_pay_title' => '预约，前台付款',
+        'reserve_terms' => '请在 :hours 小时内到 :club 前台支付 :amount。在此之前为您保留该价格。',
+        'confirm_reserve' => '预约',
+        'after_reserve' => '现在无需付款。编号会通过电子邮件发送给您：到前台出示编号并付款，即可开通。',
         'title' => '购买',
         'your_details' => '您的信息',
         'details_hint' => '用于发送收据并在门店接待您。',
@@ -95,6 +102,13 @@ return [
         'after_free' => '无需付款。到前台出示订单编号即可开通。',
     ],
     'order' => [
+        'reservation_saved' => '预约已登记',
+        'reservation_lapsed' => '已超过期限',
+        'reservation_lapsed_hint' => '付款期限已过。仍可前往 :club 前台，工作人员会尽量为您处理。',
+        'pay_at_desk' => '请在 :until 前到 :club 前台支付 :amount。',
+        'reserved_next' => '到 :club 前台出示此编号：付款后即可开通。',
+        'recap_sent' => '确认信息已发送至 :email。',
+        'total_due' => '前台应付',
         'title' => '您的订单',
         'paid' => '付款已确认',
         'thanks' => '谢谢，:name！',
@@ -119,6 +133,8 @@ return [
         'next_renewal_today' => '您的 :offer 今天开始。前台无需操作。',
     ],
     'receipt' => [
+        'subject_reserved' => ':brand — 您的预约 :code',
+        'intro_reserved' => '您在 :brand 的预约已登记。请在 :until 前到前台支付 :amount。',
         'subject' => ':brand — 您的收据 :code',
         'title' => '谢谢，:name！',
         'intro' => '您向 :brand 的付款已确认。',
@@ -140,6 +156,7 @@ return [
         'footer' => 'WhatsApp · :club',
     ],
     'club_page' => [
+        'moment' => ':day :time',
         'photos' => '俱乐部照片',
         'swipe' => ':count 张照片，左右滑动',
         'open' => '营业中',
@@ -195,6 +212,9 @@ return [
             'change' => '更换标志',
         ],
         'clubs' => [
+            'hours' => '预约付款期限',
+            'hours_unit' => '小时',
+            'hours_hint' => '未开通在线支付时，客户在网站预约，并在此期限内到前台付款。超过期限会通知店长。',
             'title' => '各俱乐部页面',
             'intro' => '大家都知道的地标、用于导航的位置以及人流情况。图库照片在“网站图片”中。',
             'view' => '查看页面',
@@ -214,6 +234,9 @@ return [
         ],
     ],
     'orders' => [
+        'collect' => '收款',
+        'collect_hint' => '收银台将以该客户和该方案打开：应收 :amount。售出后预约即关闭。',
+        'collect_confirm' => '打开收银台',
         'erased' => '客户数据已删除',
         'with_fee' => '含入会费 :amount',
         'nav' => '在线销售',
@@ -223,6 +246,7 @@ return [
         'search_hint' => '代码、姓名、电话或邮箱',
         'filter' => '筛选',
         'filters' => [
+            'reserved' => '已预约',
             'paid' => '待接待',
             'handled' => '已接待',
             'pending' => '未付款',
@@ -230,6 +254,9 @@ return [
         ],
         'none' => '此处没有在线销售。',
         'status' => [
+            'reserved' => '已预约，待付款',
+            'lapsed' => '已超过期限',
+            'collected' => '已收款',
             'paid' => '已付款',
             'handled' => '已接待客户',
             'pending' => '未付款',
@@ -297,6 +324,8 @@ return [
         ],
     ],
     'errors' => [
+        'reservation_hours' => '预约期限：:min 至 :max 小时。',
+        'not_reserved' => '该订单不是待收款的预约。',
         'position' => '无法识别的位置：“:position”。请粘贴 Google 地图中的两个数字，例如 6.4174, 2.3424。',
         'unknown_club' => '该俱乐部不存在。',
         'main_action' => '请选择主按钮的内容。',
@@ -312,6 +341,7 @@ return [
         'promo_former_client' => ':label 仅限新客户，而该客户已有过会员或次卡。差额：:gap，可在前台收取，或照常给予优惠。',
     ],
     'desk' => [
+        'todo_reservations' => ':count 个在线预约待收款',
         'todo_orders' => ':count 个在线订单待激活',
     ],
 ];

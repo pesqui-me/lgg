@@ -36,6 +36,15 @@
                     <span class="text-sm text-ink-muted">{{ __('site::site.studio.clubs.crowd_hint') }}</span>
                 </span>
             </label>
+            <div class="grid gap-1.5">
+                <label for="hours-{{ $club->id }}" class="text-[13px] font-semibold tracking-wide">{{ __('site::site.studio.clubs.hours') }}</label>
+                <div class="flex items-center gap-2">
+                    <input id="hours-{{ $club->id }}" type="number" inputmode="numeric" min="2" max="168" wire:model="clubs.{{ $club->id }}.hours" class="h-11 w-24 rounded-sm border border-line-control bg-surface px-3 text-base tabular-nums">
+                    <span class="text-sm text-ink-muted">{{ __('site::site.studio.clubs.hours_unit') }}</span>
+                </div>
+                <p class="text-sm text-ink-muted">{{ __('site::site.studio.clubs.hours_hint') }}</p>
+                @error('clubs.'.$club->id.'.hours') <p class="text-sm text-danger">{{ $message }}</p> @enderror
+            </div>
             <div class="flex flex-wrap items-center gap-3">
                 <x-ui.button type="submit" variant="secondary" wire:loading.attr="disabled" wire:target="save({{ $club->id }})">{{ __('site::site.studio.save') }}</x-ui.button>
                 @if ($savedClub === $club->id)

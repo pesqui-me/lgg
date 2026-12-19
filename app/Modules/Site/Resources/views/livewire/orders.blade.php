@@ -10,7 +10,7 @@
             <input id="f-search" type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('site::site.orders.search_hint') }}" class="h-11 rounded-sm border border-line-control bg-surface px-3 text-base">
         </div>
         <div class="flex flex-wrap gap-1 rounded-sm border border-line bg-surface p-1" role="group" aria-label="{{ __('site::site.orders.filter') }}">
-            @foreach (['paid', 'handled', 'pending', 'all'] as $f)
+            @foreach (['paid', 'reserved', 'handled', 'pending', 'all'] as $f)
                 <button type="button" wire:click="$set('filter', '{{ $f }}')" aria-pressed="{{ $filter === $f ? 'true' : 'false' }}"
                     @class(['h-9 rounded-xs px-3 text-sm font-semibold', 'bg-brand-soft text-brand-ink' => $filter === $f, 'hover:bg-surface-sunken' => $filter !== $f])>{{ __('site::site.orders.filters.'.$f) }}</button>
             @endforeach
@@ -48,6 +48,16 @@
                                 @if ($linked[$order->person_id] ?? null)
                                     <a href="{{ route('clients.show', $linked[$order->person_id]->publicId) }}" wire:navigate class="text-sm font-medium text-brand-ink hover:underline">{{ $linked[$order->person_id]->code }}</a>
                                 @endif
+                            @elseif ($order->isReservation() && $order->handled_at === null)
+                                @php($until = $reservations->until($order))
+                                <x-ui.badge :tone="$until !== null && $until->isPast() ? 'warning' : 'brand'">{{ $until !== null && $until->isPast() ? __('site::site.orders.status.lapsed') : __('site::site.orders.status.reserved') }}</x-ui.badge>
+                                @if ($activating !== $order->public_id)
+                                    @can('sales.sell')
+                                        <x-ui.button variant="secondary" wire:click="openCollect('{{ $order->public_id }}')" wire:loading.attr="disabled">{{ __('site::site.orders.collect') }}</x-ui.button>
+                                    @endcan
+                                @endif
+                            @elseif ($order->isReservation())
+                                <x-ui.badge tone="success">{{ __('site::site.orders.status.collected') }}</x-ui.badge>
                             @elseif ($order->paid_at)
                                 <x-ui.badge tone="brand">{{ $order->handled_at ? __('site::site.orders.status.handled') : __('site::site.orders.status.paid') }}</x-ui.badge>
                                 @if ($activating !== $order->public_id)
@@ -58,7 +68,7 @@
                             @endif
                         </div>
                         @if ($activating === $order->public_id)
-                            <form wire:submit="activate" class="grid gap-4 rounded-sm bg-surface-sunken p-4 sm:col-span-3">
+                            <form wire:submit="{{ $collecting ? 'collect' : 'activate' }}" class="grid gap-4 rounded-sm bg-surface-sunken p-4 sm:col-span-3">
                                 <fieldset class="grid gap-2">
                                     <legend class="mb-1 text-[13px] font-semibold tracking-wide">{{ __('site::site.orders.activation.client') }}</legend>
                                     @foreach ($lookalikes as $c)
@@ -85,11 +95,20 @@
                                         </div>
                                     </div>
                                 @endif
+                                @if ($collecting)
+                                    {{-- Réservation : la caisse s'ouvre avec la fiche et l'offre ; la vente ouvre le droit d'accès. --}}
+                                    <p class="text-sm text-ink-muted">{{ __('site::site.orders.collect_hint', ['amount' => $order->total()->format($locale)]) }}</p>
+                                    <div class="flex flex-wrap gap-3">
+                                        <x-ui.button type="submit" wire:loading.attr="disabled">{{ __('site::site.orders.collect_confirm') }}</x-ui.button>
+                                        <x-ui.button variant="ghost" wire:click="closeActivation">{{ __('site::site.orders.activation.close') }}</x-ui.button>
+                                    </div>
+                                @else
                                 <div class="grid gap-3 sm:grid-cols-[12rem_auto_auto] sm:items-end sm:justify-start">
                                     <x-ui.input name="startsOn" type="date" wire:model.live="startsOn" :label="__('site::site.orders.activation.starts_on')" />
                                     <x-ui.button type="submit" wire:loading.attr="disabled">{{ __('site::site.orders.activation.confirm') }}</x-ui.button>
                                     <x-ui.button variant="ghost" wire:click="closeActivation">{{ __('site::site.orders.activation.close') }}</x-ui.button>
                                 </div>
+                                @endif
                                 @if ($lost > 0)
                                     <div role="alert" class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm border border-danger bg-danger-soft px-3.5 py-2.5 text-sm">
                                         <x-ui.icon name="circle-alert" :size="16" class="text-danger" />

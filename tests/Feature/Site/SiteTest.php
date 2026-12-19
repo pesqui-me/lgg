@@ -48,15 +48,15 @@ it('présente les clubs et les offres sur l\'accueil, dans la langue choisie', f
     $this->get('/clubs/cal')->assertOk()->assertSee('Monthly');
 });
 
-it('ne propose l\'achat en ligne que si un fournisseur est actif', function (): void {
-    // Chaque offre a sa page ; sans paiement en ligne, elle renvoie à l'accueil du club.
+it('ne propose le paiement en ligne que si un fournisseur est actif, sinon la réservation', function (): void {
+    // Chaque offre a sa page ; sans paiement en ligne, on réserve et on paie à l'accueil.
     $page = route('site.purchase', ['club' => 'cal', 'offer' => $this->offer->offer->public_id]);
-    $this->get('/clubs/cal?lang=fr')->assertOk()->assertSee($page)->assertSee('Voir l\'offre');
-    $this->get($page)->assertOk()->assertSee('abonnez-vous à l\'accueil du club')->assertDontSee('wire:click="openSheet"', false);
+    $this->get('/clubs/cal?lang=fr')->assertOk()->assertSee($page)->assertSee('réservez ici et payez à l\'accueil du club')->assertSee('Choisir');
+    $this->get($page.'?lang=fr')->assertOk()->assertSee('payez à l\'accueil sous 48 h')->assertSee('wire:click="openSheet(true)"', false)->assertDontSee('wire:click="openSheet(false)"', false);
 
     app(UpdatePaymentProviders::class)->handle(['fedapay' => true]);
     $this->get('/clubs/cal')->assertOk()->assertSee($page)->assertSee('Choisir');
-    $this->get($page)->assertOk()->assertSee('wire:click="openSheet"', false);
+    $this->get($page)->assertOk()->assertSee('wire:click="openSheet(false)"', false);
     // L'ancienne adresse d'achat d'une durée mène à la page de l'offre, la durée choisie.
     $this->get('/clubs/cal/acheter/'.$this->offer->public_id)->assertRedirect('/clubs/cal/offres/'.$this->offer->public_id);
     $this->get(route('site.purchase', ['club' => 'cal', 'offer' => $this->offer->public_id]))->assertOk()->assertSee('Mensuel');

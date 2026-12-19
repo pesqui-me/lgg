@@ -6,6 +6,7 @@ namespace App\Modules\Site\Mail;
 
 use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Branding;
+use App\Modules\Site\Actions\ReserveOrder;
 use App\Modules\Site\Models\SiteOrder;
 use App\Support\I18n\Translate;
 use Illuminate\Mail\Mailable;
@@ -13,7 +14,8 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
 /**
- * Reçu envoyé au client après le paiement en ligne.
+ * Reçu envoyé au client après le paiement en ligne, ou récapitulatif d'une réservation à payer
+ * à l'accueil.
  */
 final class OrderReceiptMail extends Mailable
 {
@@ -21,7 +23,9 @@ final class OrderReceiptMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: Translate::text('site::site.receipt.subject', [
+        $key = $this->order->isReservation() ? 'site::site.receipt.subject_reserved' : 'site::site.receipt.subject';
+
+        return new Envelope(subject: Translate::text($key, [
             'brand' => app(Branding::class)->current()->name,
             'code' => $this->order->code,
         ]));
@@ -42,6 +46,8 @@ final class OrderReceiptMail extends Mailable
             'fee' => $this->feeText(),
             'total' => $this->order->total()->format($this->order->locale),
             'url' => route('site.order', $this->order),
+            // Une réservation : à payer à l'accueil avant la fin du délai du club.
+            'until' => $this->order->isReservation() ? app(ReserveOrder::class)->until($this->order, $this->order->locale) : '',
             'next' => $this->order->nextStep($card->name ?? '', $this->order->locale, $card?->timezone),
         ]);
     }
