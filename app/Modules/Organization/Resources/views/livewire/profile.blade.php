@@ -8,27 +8,35 @@
         <x-ui.alert tone="success" role="status">{{ __('organization::organization.profile.saved') }}</x-ui.alert>
     @endif
 
+    {{-- Deux logos : celui des fonds clairs (application, reçus) et sa version claire pour les fonds sombres (site public). --}}
     <x-ui.card :title="__('organization::organization.profile.logo')">
-        <div class="flex flex-wrap items-center gap-4">
-            <div class="flex h-20 w-40 items-center justify-center rounded-sm border border-line bg-surface-sunken p-2">
-                @if ($brand->logoUrl)
-                    <img src="{{ $brand->logoUrl }}" alt="{{ $brand->name }}" class="max-h-full max-w-full object-contain">
-                @else
-                    <span class="text-lg font-black italic ng-condensed">{{ $brand->name }}</span>
-                @endif
-            </div>
-            <div class="grid gap-2">
-                <label class="inline-flex w-fit cursor-pointer items-center gap-2 rounded-sm border border-line-control bg-surface px-4 h-10 text-sm font-semibold hover:bg-surface-sunken">
-                    <input type="file" wire:model="logo" accept="image/png,image/jpeg,image/webp" class="sr-only">
-                    {{ $brand->logoUrl ? __('organization::organization.profile.logo_replace') : __('organization::organization.profile.logo_add') }}
-                </label>
-                <p class="text-sm text-ink-muted" wire:loading.remove wire:target="logo">{{ __('organization::organization.profile.logo_hint') }}</p>
-                <p class="text-sm text-ink-muted" wire:loading wire:target="logo">{{ __('organization::organization.profile.uploading') }}</p>
-                @error('logo') <p class="text-sm text-danger">{{ $message }}</p> @enderror
-                @if ($brand->logoUrl)
-                    <button type="button" wire:click="removeLogo" class="w-fit text-sm font-medium text-danger hover:underline">{{ __('organization::organization.profile.logo_remove') }}</button>
-                @endif
-            </div>
+        <div class="grid gap-6 md:grid-cols-2">
+            @foreach ([['logo', $brand->logoUrl, 'removeLogo', false], ['logoDark', $brand->logoDarkUrl, 'removeLogoDark', true]] as [$field, $url, $remove, $dark])
+                <div class="grid content-start gap-3">
+                    <p class="text-[13px] font-semibold tracking-wide">{{ __('organization::organization.profile.'.($dark ? 'logo_dark' : 'logo_light')) }}</p>
+                    <div class="flex flex-wrap items-center gap-4">
+                        <div class="flex h-20 w-40 items-center justify-center rounded-sm border p-2 {{ $dark ? 'border-ink bg-[#0e0e0d] text-[#f4f2ec]' : 'border-line bg-surface-sunken' }}">
+                            @if ($url ?? ($dark ? $brand->logoUrl : null))
+                                <img src="{{ $url ?? $brand->logoUrl }}" alt="{{ $brand->name }}" class="max-h-full max-w-full object-contain">
+                            @else
+                                <span class="text-lg font-black italic ng-condensed">{{ $brand->name }}</span>
+                            @endif
+                        </div>
+                        <div class="grid gap-2">
+                            <label class="inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-sm border border-line-control bg-surface px-4 text-sm font-semibold hover:bg-surface-sunken">
+                                <input type="file" wire:model="{{ $field }}" accept="image/png,image/jpeg,image/webp" class="sr-only">
+                                {{ $url ? __('organization::organization.profile.logo_replace') : __('organization::organization.profile.logo_add') }}
+                            </label>
+                            <p class="text-sm text-ink-muted" wire:loading.remove wire:target="{{ $field }}">{{ __('organization::organization.profile.'.($dark ? 'logo_dark_hint' : 'logo_hint')) }}</p>
+                            <p class="text-sm text-ink-muted" wire:loading wire:target="{{ $field }}">{{ __('organization::organization.profile.uploading') }}</p>
+                            @error($field) <p class="text-sm text-danger">{{ $message }}</p> @enderror
+                            @if ($url)
+                                <button type="button" wire:click="{{ $remove }}" class="w-fit text-sm font-medium text-danger hover:underline">{{ __('organization::organization.profile.logo_remove') }}</button>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @endforeach
         </div>
     </x-ui.card>
 

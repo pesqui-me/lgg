@@ -10,8 +10,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Remplace (ou retire, avec null) le logo de l'entreprise. Formats image matriciels seulement :
- * pas de SVG, qui peut contenir du script.
+ * Remplace (ou retire, avec null) le logo de l'entreprise, ou sa version claire pour les fonds
+ * sombres ($dark). Formats image matriciels seulement : pas de SVG, qui peut contenir du script.
  */
 final readonly class UpdateLogo
 {
@@ -21,12 +21,13 @@ final readonly class UpdateLogo
         private ResetSetting $reset,
     ) {}
 
-    public function handle(?UploadedFile $file, ?int $changedBy = null): ?string
+    public function handle(?UploadedFile $file, ?int $changedBy = null, bool $dark = false): ?string
     {
-        $old = (string) $this->settings->get('organization.logo_path');
+        $key = $dark ? 'organization.logo_dark_path' : 'organization.logo_path';
+        $old = (string) $this->settings->get($key);
 
         if ($file === null) {
-            $this->reset->handle('organization.logo_path', SettingScope::Organization, null, $changedBy);
+            $this->reset->handle($key, SettingScope::Organization, null, $changedBy);
             $path = null;
         } else {
             $stored = $file->store('branding', 'public');
@@ -34,7 +35,7 @@ final readonly class UpdateLogo
                 return null;
             }
             $path = $stored;
-            $this->update->handle('organization.logo_path', $path, SettingScope::Organization, null, $changedBy);
+            $this->update->handle($key, $path, SettingScope::Organization, null, $changedBy);
         }
 
         if ($old !== '' && $old !== $path) {

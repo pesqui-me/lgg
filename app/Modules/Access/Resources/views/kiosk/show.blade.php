@@ -23,7 +23,9 @@
       data-offline="{{ $k('offline.title') }}" data-offline-line="{{ $k('offline.line') }}">
 <div class="grid h-full grid-rows-[auto_1fr]">
     <header class="flex items-center gap-4 px-[clamp(16px,3vw,40px)] pt-[max(14px,env(safe-area-inset-top))] pb-3">
-        @if ($brand->logoUrl)
+        @if ($brand->logoDarkUrl)
+            <img src="{{ $brand->logoDarkUrl }}" alt="{{ $brand->name }}" class="h-8 max-w-[11rem] object-contain">
+        @elseif ($brand->logoUrl)
             <span class="inline-flex h-10 items-center rounded-full bg-white px-3.5"><img src="{{ $brand->logoUrl }}" alt="{{ $brand->name }}" class="h-7 max-w-[11rem] object-contain"></span>
         @else
             <span class="text-2xl font-black tracking-tight italic ng-condensed">{{ $brand->name }}</span>

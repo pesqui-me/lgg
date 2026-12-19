@@ -19,10 +19,14 @@
                     <a href="tel:{{ preg_replace('/[^0-9+]/', '', $club->phone) }}" class="hover:text-brand">{{ $club->phone }}</a>
                 @endif
             </div>
+            <a href="{{ $mainButton->url }}" class="mt-3 inline-flex h-14 w-full items-center justify-center gap-2 rounded-md bg-brand px-6 text-[17px] font-extrabold text-on-brand hover:bg-brand-strong sm:w-fit">
+                {{ $mainButton->label }}
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </a>
         </div>
     </section>
 
-    <section class="mx-auto max-w-6xl px-4 pt-14 sm:px-6">
+    <section id="offres" class="mx-auto max-w-6xl scroll-mt-20 px-4 pt-14 sm:px-6">
         <h2 class="text-3xl font-black uppercase italic ng-condensed">{{ __('site::site.club.offers_title') }}</h2>
         @if ($offers === [])
             <p class="mt-4 text-ink-muted">{{ __('site::site.home.no_offer') }}</p>

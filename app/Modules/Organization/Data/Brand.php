@@ -12,6 +12,7 @@ final readonly class Brand
     /**
      * @param  array<string, string>  $palette  variables CSS --ng-brand* dérivées de la couleur
      * @param  array<string, string>  $nightPalette  les mêmes pour le thème nuit (site public)
+     * @param  string|null  $logoDarkUrl  version claire du logo, pour les fonds sombres
      */
     public function __construct(
         public string $name,
@@ -21,7 +22,14 @@ final readonly class Brand
         public string $contactEmail,
         public string $contactPhone,
         public array $nightPalette = [],
+        public ?string $logoDarkUrl = null,
     ) {}
+
+    /** Le logo à poser sur un fond sombre : sa version claire si elle existe, sinon le logo. */
+    public function logoOnDark(): ?string
+    {
+        return $this->logoDarkUrl ?? $this->logoUrl;
+    }
 
     /** Bloc CSS qui remplace la couleur de marque des thèmes clair et nuit. */
     public function css(): string
