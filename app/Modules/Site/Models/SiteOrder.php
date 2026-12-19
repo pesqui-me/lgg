@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Site\Models;
 
 use App\Modules\Catalog\Presenters\OfferTerms;
+use App\Modules\Clients\Data\ClientInput;
 use App\Support\Branches\BelongsToBranch;
 use App\Support\I18n\Translate;
 use App\Support\Money\Money;
@@ -42,6 +43,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int|null $entitlement_id
  * @property CarbonImmutable|null $starts_on
  * @property CarbonImmutable|null $paid_at
+ * @property CarbonImmutable|null $reserved_at
+ * @property CarbonImmutable|null $reservation_alerted_at
  * @property CarbonImmutable|null $handled_at
  * @property int|null $handled_by
  * @property CarbonImmutable $created_at
@@ -58,6 +61,7 @@ final class SiteOrder extends Model
         'customer_email', 'customer_phone', 'locale', 'payment_public_id', 'paid_at', 'handled_at', 'handled_by',
         'person_id', 'entitlement_id', 'list_price_minor', 'price_rule', 'price_label',
         'registration_fee_minor', 'registration_fee_list_minor', 'registration_fee_label', 'renewal', 'starts_on',
+        'reserved_at', 'reservation_alerted_at',
     ];
 
     /**
@@ -76,6 +80,31 @@ final class SiteOrder extends Model
     public function isPaid(): bool
     {
         return $this->paid_at !== null;
+    }
+
+    /**
+     * La fiche client à créer à partir de la commande. Le nom saisi sur le site est en un seul
+     * champ : premier mot = prénom, le reste = nom.
+     */
+    public function clientInput(): ClientInput
+    {
+        $parts = preg_split('/\s+/u', trim($this->customer_name)) ?: [];
+        $first = (string) array_shift($parts);
+        $last = $parts !== [] ? implode(' ', $parts) : $first;
+
+        return new ClientInput($first, $last, $this->customer_phone, $this->customer_email, homeBranchId: $this->branch_id);
+    }
+
+    /** Réservée en ligne, à payer à l'accueil, et pas encore reçue. */
+    public function isReservation(): bool
+    {
+        return $this->reserved_at !== null && $this->paid_at === null;
+    }
+
+    /** Jusqu'à quand la réservation tient (le délai se calcule, il n'est pas stocké). */
+    public function reservedUntil(int $hours): ?CarbonImmutable
+    {
+        return $this->reserved_at?->addHours($hours);
     }
 
     /** La promotion qui a donné le prix payé, ou null. */
@@ -145,6 +174,8 @@ final class SiteOrder extends Model
             'amount' => MoneyCast::class.':amount_minor,currency',
             'paid_at' => 'immutable_datetime',
             'handled_at' => 'immutable_datetime',
+            'reserved_at' => 'immutable_datetime',
+            'reservation_alerted_at' => 'immutable_datetime',
             'handled_by' => 'integer',
             'person_id' => 'integer',
             'entitlement_id' => 'integer',

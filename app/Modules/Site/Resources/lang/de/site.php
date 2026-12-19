@@ -60,9 +60,16 @@ return [
     ],
     'club' => [
         'offers_title' => 'Angebote dieses Clubs',
-        'buy_at_desk' => 'Online-Zahlung kommt bald: Melden Sie sich am Empfang des Clubs an.',
+        'buy_at_desk' => 'Online-Zahlung kommt bald: Reservieren Sie hier und zahlen Sie am Empfang des Clubs.',
     ],
     'purchase' => [
+        'reserve_hint' => '{1} Online-Zahlung kommt bald. Jetzt reservieren, innerhalb einer Stunde am Empfang zahlen.|[2,*] Online-Zahlung kommt bald. Jetzt reservieren, innerhalb von :hours Std. am Empfang zahlen.',
+        'reserve_instead' => 'Reservieren und am Empfang zahlen',
+        'pay_instead' => 'Jetzt online zahlen',
+        'reserve_pay_title' => 'Reservieren, am Empfang zahlen',
+        'reserve_terms' => '{1} :amount innerhalb einer Stunde am Empfang von :club zu zahlen. Ihr Preis bleibt bis dahin reserviert.|[2,*] :amount innerhalb von :hours Std. am Empfang von :club zu zahlen. Ihr Preis bleibt bis dahin reserviert.',
+        'confirm_reserve' => 'Reservieren',
+        'after_reserve' => 'Jetzt nichts zu zahlen. Ihr Code kommt per E-Mail: Zeigen Sie ihn am Empfang, zahlen Sie, und Ihr Zugang wird aktiviert.',
         'title' => 'Kaufen',
         'your_details' => 'Ihre Angaben',
         'details_hint' => 'Damit senden wir Ihre Quittung und empfangen Sie im Club.',
@@ -95,6 +102,13 @@ return [
         'after_free' => 'Nichts zu bezahlen. Zeigen Sie Ihren Bestellcode am Empfang: Dort wird Ihr Zugang aktiviert.',
     ],
     'order' => [
+        'reservation_saved' => 'Reservierung gespeichert',
+        'reservation_lapsed' => 'Frist abgelaufen',
+        'reservation_lapsed_hint' => 'Die Zahlungsfrist ist abgelaufen. Kommen Sie trotzdem zum Empfang von :club: Das Team sieht, was möglich ist.',
+        'pay_at_desk' => ':amount vor :until am Empfang von :club zu zahlen.',
+        'reserved_next' => 'Zeigen Sie diesen Code am Empfang von :club: Sie zahlen, und Ihr Zugang wird aktiviert.',
+        'recap_sent' => 'Die Zusammenfassung wurde an :email gesendet.',
+        'total_due' => 'Am Empfang zu zahlen',
         'title' => 'Ihre Bestellung',
         'paid' => 'Zahlung bestätigt',
         'thanks' => 'Danke, :name!',
@@ -119,6 +133,8 @@ return [
         'next_renewal_today' => 'Ihr :offer beginnt heute. Am Empfang ist nichts zu tun.',
     ],
     'receipt' => [
+        'subject_reserved' => ':brand — Ihre Reservierung :code',
+        'intro_reserved' => 'Ihre Reservierung bei :brand ist gespeichert. :amount vor :until am Empfang zu zahlen.',
         'subject' => ':brand — Ihre Quittung :code',
         'title' => 'Danke, :name!',
         'intro' => 'Ihre Zahlung an :brand ist bestätigt.',
@@ -140,6 +156,7 @@ return [
         'footer' => 'WhatsApp · :club',
     ],
     'club_page' => [
+        'moment' => ':day um :time',
         'photos' => 'Fotos des Clubs',
         'swipe' => ':count Fotos, wischen',
         'open' => 'Geöffnet',
@@ -195,6 +212,9 @@ return [
             'change' => 'Logos ändern',
         ],
         'clubs' => [
+            'hours' => 'Frist zum Bezahlen einer Reservierung',
+            'hours_unit' => 'Stunden',
+            'hours_hint' => 'Ohne Online-Zahlung reserviert der Kunde auf der Website und zahlt innerhalb dieser Frist am Empfang. Danach wird die Leitung informiert.',
             'title' => 'Seite jedes Clubs',
             'intro' => 'Der Orientierungspunkt, den alle kennen, die Position für die Route und die Auslastung. Galeriefotos finden Sie unter Bilder der Website.',
             'view' => 'Seite ansehen',
@@ -214,6 +234,9 @@ return [
         ],
     ],
     'orders' => [
+        'collect' => 'Kassieren',
+        'collect_hint' => 'Die Kasse öffnet sich mit diesem Kunden und diesem Angebot: :amount zu kassieren. Die Reservierung schließt, sobald der Zugang verkauft ist.',
+        'collect_confirm' => 'Kasse öffnen',
         'erased' => 'Kundendaten gelöscht',
         'with_fee' => 'davon :amount Anmeldung',
         'nav' => 'Online-Verkäufe',
@@ -223,6 +246,7 @@ return [
         'search_hint' => 'Code, Name, Telefon oder E-Mail',
         'filter' => 'Filtern',
         'filters' => [
+            'reserved' => 'Reserviert',
             'paid' => 'Zu empfangen',
             'handled' => 'Empfangen',
             'pending' => 'Unbezahlt',
@@ -230,6 +254,9 @@ return [
         ],
         'none' => 'Hier keine Online-Verkäufe.',
         'status' => [
+            'reserved' => 'Reserviert, offen',
+            'lapsed' => 'Frist abgelaufen',
+            'collected' => 'Kassiert',
             'paid' => 'Bezahlt',
             'handled' => 'Kunde empfangen',
             'pending' => 'Unbezahlt',
@@ -297,6 +324,8 @@ return [
         ],
     ],
     'errors' => [
+        'reservation_hours' => 'Reservierungsfrist: zwischen :min und :max Stunden.',
+        'not_reserved' => 'Diese Bestellung ist keine zu kassierende Reservierung.',
         'position' => 'Unlesbare Position: „:position“. Fügen Sie die zwei Zahlen aus Google Maps ein, zum Beispiel 6.4174, 2.3424.',
         'unknown_club' => 'Dieser Club existiert nicht.',
         'main_action' => 'Wählen Sie, was die Hauptschaltfläche anbietet.',
@@ -312,6 +341,7 @@ return [
         'promo_former_client' => ':label gilt nur für Neukunden, und dieser Kunde hatte bereits ein Abo oder eine Karte. Differenz: :gap, an der Kasse kassieren oder die Aktion gewähren.',
     ],
     'desk' => [
+        'todo_reservations' => '{1} :count Online-Reservierung zu kassieren|[2,*] :count Online-Reservierungen zu kassieren',
         'todo_orders' => '{1} :count Online-Bestellung zu aktivieren|[2,*] :count Online-Bestellungen zu aktivieren',
     ],
 ];

@@ -60,9 +60,16 @@ return [
     ],
     'club' => [
         'offers_title' => 'Offers at this club',
-        'buy_at_desk' => 'Online payment is coming soon: sign up at the club\'s front desk.',
+        'buy_at_desk' => 'Online payment is coming soon: book here and pay at the club\'s front desk.',
     ],
     'purchase' => [
+        'reserve_hint' => '{1} Online payment is coming soon. Book now, pay at the front desk within the hour.|[2,*] Online payment is coming soon. Book now, pay at the front desk within :hours hours.',
+        'reserve_instead' => 'Book and pay at the front desk',
+        'pay_instead' => 'Pay online now',
+        'reserve_pay_title' => 'Book, pay at the desk',
+        'reserve_terms' => '{1} :amount to pay at the :club front desk within the hour. Your price is held until then.|[2,*] :amount to pay at the :club front desk within :hours hours. Your price is held until then.',
+        'confirm_reserve' => 'Book',
+        'after_reserve' => 'Nothing to pay now. You get your code by e-mail: show it at the front desk, pay, and your access is activated.',
         'title' => 'Buy',
         'your_details' => 'Your details',
         'details_hint' => 'We use them to send your receipt and welcome you at the club.',
@@ -95,6 +102,13 @@ return [
         'after_free' => 'Nothing to pay. Show your order code at the front desk: your access is activated there.',
     ],
     'order' => [
+        'reservation_saved' => 'Booking saved',
+        'reservation_lapsed' => 'Time limit passed',
+        'reservation_lapsed_hint' => 'The time to pay has passed. Drop by the :club front desk anyway: the team will see what they can do.',
+        'pay_at_desk' => ':amount to pay at the :club front desk before :until.',
+        'reserved_next' => 'Show this code at the :club front desk: you pay and your access is activated.',
+        'recap_sent' => 'The summary was sent to :email.',
+        'total_due' => 'To pay at the desk',
         'title' => 'Your order',
         'paid' => 'Payment confirmed',
         'thanks' => 'Thank you, :name!',
@@ -119,6 +133,8 @@ return [
         'next_renewal_today' => 'Your :offer starts today. Nothing to do at the front desk.',
     ],
     'receipt' => [
+        'subject_reserved' => ':brand — your booking :code',
+        'intro_reserved' => 'Your booking at :brand is saved. :amount to pay at the front desk before :until.',
         'subject' => ':brand — your receipt :code',
         'title' => 'Thank you, :name!',
         'intro' => 'Your payment to :brand is confirmed.',
@@ -140,6 +156,7 @@ return [
         'footer' => 'WhatsApp · :club',
     ],
     'club_page' => [
+        'moment' => ':day at :time',
         'photos' => 'Club photos',
         'swipe' => ':count photos, swipe',
         'open' => 'Open',
@@ -195,6 +212,9 @@ return [
             'change' => 'Change the logos',
         ],
         'clubs' => [
+            'hours' => 'Time to pay a booking',
+            'hours_unit' => 'hours',
+            'hours_hint' => 'Without online payment, the client books on the website and pays at the front desk within this time. After that, the manager is told.',
             'title' => 'Each club\'s page',
             'intro' => 'The landmark everyone knows, the position for directions and the attendance. Gallery photos are in Website images.',
             'view' => 'See the page',
@@ -214,6 +234,9 @@ return [
         ],
     ],
     'orders' => [
+        'collect' => 'Collect payment',
+        'collect_hint' => 'The till opens with this client and this offer: :amount to collect. The booking closes once the access is sold.',
+        'collect_confirm' => 'Open the till',
         'erased' => 'Client data erased',
         'with_fee' => 'incl. :amount registration',
         'nav' => 'Online sales',
@@ -223,6 +246,7 @@ return [
         'search_hint' => 'Code, name, phone or email',
         'filter' => 'Filter',
         'filters' => [
+            'reserved' => 'Booked',
             'paid' => 'To welcome',
             'handled' => 'Welcomed',
             'pending' => 'Unpaid',
@@ -230,6 +254,9 @@ return [
         ],
         'none' => 'No online sales here.',
         'status' => [
+            'reserved' => 'Booked, to pay',
+            'lapsed' => 'Time limit passed',
+            'collected' => 'Collected',
             'paid' => 'Paid',
             'handled' => 'Customer welcomed',
             'pending' => 'Unpaid',
@@ -297,6 +324,8 @@ return [
         ],
     ],
     'errors' => [
+        'reservation_hours' => 'Booking time: between :min and :max hours.',
+        'not_reserved' => 'This order is not a booking to collect.',
         'position' => 'Unreadable position: ":position". Paste the two numbers from Google Maps, for example 6.4174, 2.3424.',
         'unknown_club' => 'This club does not exist.',
         'main_action' => 'Choose what the main button offers.',
@@ -312,6 +341,7 @@ return [
         'promo_former_client' => ':label is for new clients only, and this client has already had a membership or a pass. Difference: :gap, to collect at the desk, or grant the promotion.',
     ],
     'desk' => [
+        'todo_reservations' => '{1} :count online booking to collect|[2,*] :count online bookings to collect',
         'todo_orders' => '{1} :count online order to activate|[2,*] :count online orders to activate',
     ],
 ];

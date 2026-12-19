@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\DB;
  * Enregistre la commande au prix en ligne du jour (promotion comprise) et ouvre le paiement en
  * ligne. Renvoie la commande et l'adresse de la page de paiement. Une découverte offerte n'a rien
  * à payer : la commande est réservée tout de suite et l'adresse est celle de la commande.
+ * Avec $reserve, rien ne se paie en ligne : le client réserve et paie à l'accueil (paiement en
+ * ligne coupé, ou choix du client). L'accueil est prévenu, le client reçoit le récapitulatif.
  */
 final readonly class PlaceOrder
 {
@@ -36,6 +38,7 @@ final readonly class PlaceOrder
         private Payments $payments,
         private Clients $clients,
         private MarkOrderPaid $markPaid,
+        private ReserveOrder $reserve,
     ) {}
 
     /**
@@ -43,7 +46,7 @@ final readonly class PlaceOrder
      *
      * @throws OrderRefused
      */
-    public function handle(OrderRequest $request): array
+    public function handle(OrderRequest $request, bool $reserve = false): array
     {
         $branch = $this->branches->findByCode($request->branchCode);
         // Le prix en ligne du jour : prix public ou promotion en cours (le code promo en ouvre une).
@@ -63,6 +66,12 @@ final readonly class PlaceOrder
             $this->markPaid->handle($order->public_id, null);
 
             return [$order->refresh(), route('site.order', $order)];
+        }
+
+        if ($reserve) {
+            $order = $this->reserve->handle($this->create($request, $branch->id, $quote, $fee), $branch->name);
+
+            return [$order, route('site.order', $order)];
         }
 
         return DB::transaction(function () use ($request, $branch, $quote, $fee, $total): array {

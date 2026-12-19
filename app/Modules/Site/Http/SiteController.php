@@ -9,10 +9,12 @@ use App\Modules\Organization\Contracts\Branches;
 use App\Modules\Organization\Contracts\Branding;
 use App\Modules\Organization\Contracts\Settings;
 use App\Modules\Payments\Contracts\Payments;
+use App\Modules\Site\Actions\ReserveOrder;
 use App\Modules\Site\Enums\ImageSlot;
 use App\Modules\Site\Models\SiteOrder;
 use App\Modules\Site\Queries\ClubPages;
 use App\Modules\Site\Queries\OfferCards;
+use App\Modules\Site\Queries\Reservations;
 use App\Modules\Site\Queries\SiteButtons;
 use App\Modules\Site\Queries\SiteImages;
 use App\Modules\Site\Queries\SiteTexts;
@@ -75,8 +77,11 @@ final class SiteController
     public function order(SiteOrder $order, Branches $branches, Payments $payments): View
     {
         $club = collect($branches->directory())->firstWhere('id', $order->branch_id);
+        $until = $order->isReservation() ? app(Reservations::class)->until($order) : null;
 
         return view('site::pages.order', [
+            'until' => $order->isReservation() ? app(ReserveOrder::class)->until($order, app()->getLocale()) : '',
+            'lapsed' => $until !== null && $until->isPast(),
             'order' => $order,
             'payUrl' => ! $order->isPaid() && $order->payment_public_id !== null ? $payments->checkoutUrl($order->payment_public_id) : null,
             'club' => $club,

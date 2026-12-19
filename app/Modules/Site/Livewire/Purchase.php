@@ -16,6 +16,7 @@ use App\Modules\Site\Actions\PlaceOrder;
 use App\Modules\Site\Data\OrderRequest;
 use App\Modules\Site\Exceptions\OrderRefused;
 use App\Modules\Site\Queries\OfferCards;
+use App\Modules\Site\Queries\Reservations;
 use App\Support\I18n\Translate;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\RateLimiter;
@@ -68,6 +69,9 @@ final class Purchase extends Component
     /** La feuille de paiement est ouverte. */
     public bool $sheet = false;
 
+    /** Réserver et payer à l'accueil plutôt que payer en ligne. */
+    public bool $reserve = false;
+
     public string $error = '';
 
     /** @var array<string, list<PriceQuote>> les prix du jour, lus une fois par requête */
@@ -96,9 +100,10 @@ final class Purchase extends Component
         }
     }
 
-    public function openSheet(): void
+    public function openSheet(bool $reserve = false): void
     {
         $this->error = '';
+        $this->reserve = $reserve;
         $this->sheet = true;
     }
 
@@ -158,7 +163,9 @@ final class Purchase extends Component
         RateLimiter::hit($key, 3600);
 
         try {
-            [, $url] = $place->handle(new OrderRequest($this->club, $this->duration, $this->name, $this->email, $this->phone, app()->getLocale(), $this->code !== '' ? $this->code : null, $this->returning));
+            // Paiement en ligne coupé : on réserve toujours, le client paie à l'accueil.
+            $reserve = $this->reserve || ! $this->canPay();
+            [, $url] = $place->handle(new OrderRequest($this->club, $this->duration, $this->name, $this->email, $this->phone, app()->getLocale(), $this->code !== '' ? $this->code : null, $this->returning), $reserve);
         } catch (OrderRefused $e) {
             $this->error = $e->getMessage();
             // La promotion « nouveaux clients » ne vaut pas pour ce contact : le prix sans elle s'affiche.
@@ -173,7 +180,7 @@ final class Purchase extends Component
         $this->redirect($url);
     }
 
-    public function render(OfferCards $cards, Offers $offers, Payments $payments, Settings $settings): View
+    public function render(OfferCards $cards, Offers $offers): View
     {
         $branch = $this->branch();
         $card = $this->card($this->offer);
@@ -206,8 +213,10 @@ final class Purchase extends Component
             // Frais d'inscription d'un nouveau client : annoncés ici, comptés à la commande (téléphone, e-mail).
             'fee' => $quote !== null && $branch !== null && ! $this->returning ? $offers->registrationFee($branch->id, [$quote], $locale) : null,
             'highlights' => $quote !== null && $card !== null ? $this->highlights($quote, $card['allBranches'], $branch) : [],
-            // Une découverte offerte se réserve sans paiement en ligne.
-            'canBuy' => $branch !== null && $quote !== null && ($quote->price->isZero() || $payments->isAvailable((string) $settings->get('organization.currency', $branch->id))),
+            // Paiement en ligne ouvert (ou rien à payer) ; sinon on réserve et on paie à l'accueil.
+            'canPay' => $this->canPay(),
+            'reserving' => $this->reserve || ! $this->canPay(),
+            'hours' => $branch !== null ? app(Reservations::class)->hours($branch->id) : 0,
             'locale' => $locale,
         ])->title($card !== null ? $card['name'].' · '.($branch->name ?? '') : Translate::text('site::site.purchase.title'));
     }
@@ -233,6 +242,18 @@ final class Purchase extends Component
         }
 
         return $lines;
+    }
+
+    /** Le paiement en ligne est ouvert pour ce club, ou il n'y a rien à payer. */
+    private function canPay(): bool
+    {
+        $branch = $this->branch();
+        $quote = $this->selected();
+        if ($branch === null || $quote === null) {
+            return false;
+        }
+
+        return $quote->price->isZero() || app(Payments::class)->isAvailable((string) app(Settings::class)->get('organization.currency', $branch->id));
     }
 
     private function branch(): ?BranchCard
