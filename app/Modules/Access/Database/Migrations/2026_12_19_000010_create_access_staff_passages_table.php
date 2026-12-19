@@ -23,7 +23,7 @@ return new class extends Migration
             $table->string('source', 16);
             $table->foreignId('point_id')->nullable()->constrained('access_points')->nullOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('staff')->nullOnDelete();
-            $table->timestamp('happened_at');
+            $table->timestamp('happened_at')->useCurrent();
             $table->index(['branch_id', 'happened_at']);
             $table->index(['staff_id', 'happened_at']);
         });
