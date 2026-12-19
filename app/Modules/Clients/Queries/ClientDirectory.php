@@ -14,6 +14,7 @@ use App\Modules\Clients\Data\ClientInput;
 use App\Modules\Clients\Data\ClientMatch;
 use App\Modules\Clients\Data\ConventionBadge;
 use App\Modules\Clients\Data\PreRegistrationCard;
+use App\Modules\Clients\Data\RosterEntry;
 use App\Modules\Clients\Enums\CardPass;
 use App\Modules\Clients\Enums\DocumentKind;
 use App\Modules\Clients\Models\ClientDocument;
@@ -125,6 +126,22 @@ final class ClientDirectory implements Clients
         $disk = Storage::disk(ChangeClientPhoto::DISK);
 
         return is_string($path) && $disk->exists($path) ? $disk->get($path) : null;
+    }
+
+    public function roster(array $ids): array
+    {
+        $roster = [];
+        foreach (array_chunk(array_values(array_unique($ids)), 500) as $chunk) {
+            $people = Person::query()->whereIn('id', $chunk)->whereNull('merged_into_id')
+                ->get();
+            foreach ($people as $person) {
+                $codes = array_values(array_filter([mb_strtoupper((string) $person->code), mb_strtoupper((string) $person->legacy_code)], fn (string $c): bool => $c !== ''));
+                $token = is_string($person->card_token) && $person->card_token !== '' ? substr(hash('sha256', strtolower($person->card_token)), 0, 16) : null;
+                $roster[$person->id] = new RosterEntry($person->id, $person->fullName(), (string) $person->first_name, $codes, $token);
+            }
+        }
+
+        return $roster;
     }
 
     public function byCardToken(string $token): ?ClientCard

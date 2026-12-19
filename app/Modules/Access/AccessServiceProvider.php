@@ -6,6 +6,7 @@ namespace App\Modules\Access;
 
 use App\Modules\Access\Events\CardLent;
 use App\Modules\Access\Events\ClientLetIn;
+use App\Modules\Access\Events\OfflineChecks;
 use App\Modules\Access\Listeners\CancelPassageOnUndo;
 use App\Modules\Access\Listeners\MovePassagesOnMerge;
 use App\Modules\Access\Listeners\RecordPassageOnEntry;
@@ -80,6 +81,8 @@ final class AccessServiceProvider extends ServiceProvider
             // QR de la carte sur téléphone vérifié au scan, et « carte prêtée ? » à 30 minutes.
             new SettingDefinition(AccessRules::LIVE_QR, SettingType::Boolean, true, SettingScope::Branch),
             new SettingDefinition(AccessRules::LENT_MINUTES, SettingType::Integer, AccessRules::DEFAULT_LENT, SettingScope::Branch, 0, AccessRules::LENT_MAX),
+            // Le poste d'accueil continue sans internet avec la liste du jour.
+            new SettingDefinition(AccessRules::OFFLINE_DESK, SettingType::Boolean, true, SettingScope::Branch),
         );
 
         $catalog->declare(
@@ -88,6 +91,9 @@ final class AccessServiceProvider extends ServiceProvider
             ]),
             new EventDefinition(CardLent::KEY, CardLent::class, 'access', ['branch', 'client', 'other', 'minutes'], defaultRules: [
                 new Rule(CardLent::KEY.'.manager', CardLent::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Info),
+            ]),
+            new EventDefinition(OfflineChecks::KEY, OfflineChecks::class, 'access', ['branch', 'count', 'clients'], defaultRules: [
+                new Rule(OfflineChecks::KEY.'.manager', OfflineChecks::KEY, [Recipient::role('manager')], [Channel::InApp], Importance::Info),
             ]),
         );
         $home->todos(AccessTodos::class);

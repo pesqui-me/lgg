@@ -78,6 +78,9 @@ interface Passages
     /** La salle refuse-t-elle un QR de carte sur téléphone périmé (capture d'écran) ? */
     public function liveQr(int $branchId): bool;
 
+    /** Le poste d'accueil de la salle continue-t-il de scanner sans internet (liste du jour) ? */
+    public function offlineDesk(int $branchId): bool;
+
     /**
      * L'entrée que ce client vient de faire ici a-t-elle été signalée « carte prêtée ? » (la même
      * carte venait de passer dans une autre salle) ; null sinon.

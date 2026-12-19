@@ -5,6 +5,11 @@ declare(strict_types=1);
 return [
     'module' => 'Acceso',
     'access' => [
+        'offline_check' => [
+            'label' => 'Pasos sin conexión a revisar',
+            'title' => ':count paso(s) sin conexión a revisar en :branch',
+            'body' => 'Entraron durante el corte, rechazados al volver la red: :clients.',
+        ],
         'lent_card' => [
             'label' => '¿Tarjeta prestada?',
             'title' => '¿Tarjeta prestada? :client en :branch',

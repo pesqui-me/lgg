@@ -60,6 +60,11 @@ final readonly class AccessPassages implements Passages
         return $this->rules->liveQr($branchId);
     }
 
+    public function offlineDesk(int $branchId): bool
+    {
+        return $this->rules->offlineDesk($branchId);
+    }
+
     public function lentCard(int $personId, int $branchId): ?PassageLent
     {
         $now = CarbonImmutable::now();

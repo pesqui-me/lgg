@@ -59,11 +59,19 @@ final readonly class AccessRules
 
     public const int LENT_MAX = 240;
 
+    /** Le poste d'accueil garde la liste du jour et continue de scanner sans internet. */
+    public const string OFFLINE_DESK = 'access.offline_desk';
+
     public function __construct(private Settings $settings) {}
 
     public function liveQr(int $branchId): bool
     {
         return (bool) $this->settings->get(self::LIVE_QR, $branchId);
+    }
+
+    public function offlineDesk(int $branchId): bool
+    {
+        return (bool) $this->settings->get(self::OFFLINE_DESK, $branchId);
     }
 
     public function lentMinutes(int $branchId): int

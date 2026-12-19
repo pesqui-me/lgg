@@ -9,16 +9,40 @@
         cameraError: '',
         manual: '',
         stop: null,
+        // Sans internet (poste d'accueil) : l'état du réseau, la fiche vérifiée sur la liste du jour.
+        net: { off: false, since: null, pending: 0, listAt: null, rows: [], summary: null },
+        local: null,
+        texts: @js($offline === null ? null : [
+            'wait' => __('shell::shell.scan.offline.wait'),
+            'unknown' => __('shell::shell.scan.offline.unknown'),
+            'repeat' => __('shell::shell.scan.offline.repeat'),
+            'out' => __('shell::shell.scan.offline.out'),
+        ]),
+        desk() { return this.inline && window.ngDesk && window.ngDesk.active() },
+        hhmm(ms) { return ms ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: @js($offline['tz'] ?? null) || undefined }) : '' },
+        fill(text, values) { return Object.entries(values).reduce((s, [k, v]) => s.replaceAll(':' + k, v), text) },
+        async offlinePass(code) {
+            this.local = await window.ngDesk.pass(code, this.texts);
+            this.open = true;
+            window.ngBeep && window.ngBeep(this.local.result);
+        },
         // Un seul récepteur par page : l'accueil du comptoir a le sien, posé dans la page.
         mine() { return this.inline || ! document.querySelector('[data-scan-inline]') },
         async receive(code) {
             code = String(code || '').trim();
             if (! code || ! this.mine()) return;
+            if (this.desk() && window.ngDesk.offline()) return this.offlinePass(code);
             this.pending = code;
             this.open = true;
+            this.local = null;
             try {
-                const result = await $wire.scan(code);
+                const result = this.desk() ? await window.ngDesk.race($wire.scan(code)) : await $wire.scan(code);
                 window.ngBeep && window.ngBeep(result);
+            } catch (e) {
+                // Le serveur ne répond pas : le poste passe hors ligne et répond avec la liste du jour.
+                if (! this.desk()) throw e;
+                window.ngDesk.failed();
+                await this.offlinePass(code);
             } finally {
                 this.pending = null;
             }
@@ -50,15 +74,30 @@
         close() { this.open = false; $wire.close() },
      }"
      @if ($inline) data-scan-inline @endif
+     @if ($offline !== null) x-init="window.ngDesk && window.ngDesk.start(@js($offline))" x-on:ng-desk-net.window="net = $event.detail" @endif
      x-on:ng-scan.window="receive($event.detail.code)"
      x-on:ng-scan-camera.window="startCamera()">
 
     @if ($inline)
+        @if ($offline !== null)
+            @include('shell::partials.scan-offline')
+        @endif
         <section class="relative overflow-hidden rounded-md border border-line bg-surface" aria-label="{{ __('shell::shell.scan.region') }}" aria-live="polite">
+            @if ($offline !== null)
+                <div x-cloak x-show="local" class="border-l-[6px] p-4 sm:px-6" x-bind:class="local && local.tone === 'ok' ? 'border-success' : (local && local.tone === 'warn' ? 'border-warning' : 'border-danger')">
+                    <p class="text-[12px] font-bold uppercase tracking-wide" x-bind:class="local && local.tone === 'ok' ? 'text-success' : (local && local.tone === 'warn' ? 'text-warning' : 'text-danger')"
+                       x-text="local ? (local.result === 'allowed' ? @js(__('shell::shell.scan.offline.kinds.in')) : (local.result === 'exited' ? @js(__('shell::shell.scan.offline.kinds.out')) : (local.result === 'unknown' ? @js(__('shell::shell.scan.offline.kinds.unknown')) : @js(__('shell::shell.scan.offline.kinds.refused'))))) : ''"></p>
+                    <p class="mt-0.5 text-[22px] font-extrabold leading-tight" x-text="local ? local.name : ''"></p>
+                    <p class="text-[15px]" x-text="local ? local.line : ''"></p>
+                    <p class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 text-[12px] font-bold text-warning"><x-ui.icon name="wifi-off" :size="14" /><span x-text="local ? local.state : ''"></span></p>
+                </div>
+            @endif
             @if ($card !== null)
-                @include('shell::partials.scan-card', ['card' => $card, 'earlier' => $earlier, 'at' => $at])
+                <div x-show="! local">
+                    @include('shell::partials.scan-card', ['card' => $card, 'earlier' => $earlier, 'at' => $at])
+                </div>
             @else
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-6">
+                <div x-show="! local" class="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-6">
                     <span class="flex size-11 shrink-0 items-center justify-center rounded-sm bg-surface-sunken text-ink-muted" aria-hidden="true"><x-ui.icon name="scan-line" :size="22" /></span>
                     <div class="min-w-0 flex-1">
                         <p class="font-bold">{{ __('shell::shell.scan.ready') }}</p>

@@ -126,6 +126,20 @@
                 @endif
             </section>
 
+            <section aria-labelledby="access-offline" class="{{ $section }}">
+                <h2 id="access-offline" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="wifi-off" :size="18" />{{ $t('offline') }}</h2>
+                <div class="flex items-start gap-3.5">
+                    <div class="min-w-0 flex-1">
+                        <p id="access-offline-on" class="text-[15px] font-bold">{{ $t('offline_title') }}</p>
+                        <p class="text-[13px] text-ink-muted">{{ $t('offline_hint') }}</p>
+                    </div>
+                    <button type="button" role="switch" aria-checked="{{ $offlineDesk ? 'true' : 'false' }}" aria-labelledby="access-offline-on"
+                            wire:click="flipOfflineDesk" wire:loading.attr="disabled" wire:target="flipOfflineDesk" class="{{ $switch }}">
+                        <span class="{{ $knob }}"></span>
+                    </button>
+                </div>
+            </section>
+
             <section aria-labelledby="access-cards" class="{{ $section }}">
                 <h2 id="access-cards" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="smartphone" :size="18" />{{ $t('cards') }}</h2>
                 <div class="flex items-start gap-3.5">
