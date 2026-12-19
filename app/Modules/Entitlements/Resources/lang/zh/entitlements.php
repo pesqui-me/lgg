@@ -163,6 +163,7 @@ return [
     ],
     'renewals' => [
         'guests_hint' => '过去 30 天随会员来访、尚无会员卡或次卡的访客：正是推荐方案的好时机。',
+        'absent_hint' => '会籍有效，10 天未到任何门店：在他们流失前打个电话。即将到期的排在前面。',
         'guests_none' => '没有需要跟进的访客。方案包含访客的会员可在扫码卡片上带访客入场。',
         'guest_came' => ':date 随 :member 来访',
         'guest_sell' => '出售方案',
@@ -171,6 +172,7 @@ return [
         'none' => [
             'fin' => '目前无需跟进：会籍即将到期的客户都已回复或已续费。',
             'carnets' => '没有即将用完的次卡。',
+            'absents' => '所有会员最近 10 天都来过。',
         ],
         'whatsapp' => 'WhatsApp',
         'copy' => '复制消息',
@@ -183,6 +185,7 @@ return [
             'fin' => '即将到期',
             'pauses' => '暂停',
             'carnets' => '次卡即将用完',
+            'absents' => '不再来了',
             'notees' => '已记录回复',
         ],
         'requests_title' => '待处理申请',

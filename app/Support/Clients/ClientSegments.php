@@ -26,4 +26,11 @@ interface ClientSegments
      * @return list<int>
      */
     public function holders(): array;
+
+    /**
+     * « Ne viennent plus » : abonnés en cours dans cette salle, sans venue depuis 10 jours.
+     *
+     * @return list<int>
+     */
+    public function absent(int $branchId): array;
 }

@@ -126,6 +126,18 @@
                 @endif
             </section>
 
+            <section aria-labelledby="access-capacity" class="{{ $section }}">
+                <h2 id="access-capacity" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="users" :size="18" />{{ $t('capacity') }}</h2>
+                <form wire:submit="saveCapacity" class="flex flex-wrap items-end gap-3">
+                    <label for="access-places" class="grid gap-1">
+                        <span class="text-[15px] font-bold">{{ $t('capacity_title') }}</span>
+                        <span class="text-[13px] text-ink-muted">{{ $t('capacity_hint', ['percent' => \App\Modules\Access\Queries\AccessRules::FULL_PERCENT]) }}</span>
+                        <input id="access-places" wire:model="places" inputmode="numeric" maxlength="5" placeholder="60" class="{{ $input }} mt-1 w-32">
+                    </label>
+                    <x-ui.button type="submit" variant="secondary">{{ $t('capacity_save') }}</x-ui.button>
+                </form>
+            </section>
+
             <section aria-labelledby="access-offline" class="{{ $section }}">
                 <h2 id="access-offline" class="flex items-center gap-2 text-[19px] font-extrabold"><x-ui.icon name="wifi-off" :size="18" />{{ $t('offline') }}</h2>
                 <div class="flex items-start gap-3.5">

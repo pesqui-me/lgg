@@ -20,7 +20,7 @@ final readonly class UpdateAccessRules
 {
     public function __construct(private UpdateSetting $settings) {}
 
-    public function handle(int $branchId, ?bool $exitOnRescan = null, ?int $stayMinutes = null, ?int $by = null, ?bool $letIn = null, ?int $letInFree = null, ?bool $liveQr = null, ?int $lentMinutes = null, ?bool $offlineDesk = null): void
+    public function handle(int $branchId, ?bool $exitOnRescan = null, ?int $stayMinutes = null, ?int $by = null, ?bool $letIn = null, ?int $letInFree = null, ?bool $liveQr = null, ?int $lentMinutes = null, ?bool $offlineDesk = null, ?int $capacity = null): void
     {
         if ($stayMinutes !== null && ($stayMinutes < AccessRules::STAY_MIN || $stayMinutes > AccessRules::STAY_MAX)) {
             throw AccessRefused::because('stay_range', ['min' => AccessRules::STAY_MIN, 'max' => AccessRules::STAY_MAX]);
@@ -34,7 +34,14 @@ final readonly class UpdateAccessRules
             throw AccessRefused::because('lent_range', ['max' => AccessRules::LENT_MAX]);
         }
 
-        DB::transaction(function () use ($branchId, $exitOnRescan, $stayMinutes, $by, $letIn, $letInFree, $liveQr, $lentMinutes, $offlineDesk): void {
+        if ($capacity !== null && ($capacity < 0 || $capacity > AccessRules::CAPACITY_MAX)) {
+            throw AccessRefused::because('capacity_range', ['max' => AccessRules::CAPACITY_MAX]);
+        }
+
+        DB::transaction(function () use ($branchId, $exitOnRescan, $stayMinutes, $by, $letIn, $letInFree, $liveQr, $lentMinutes, $offlineDesk, $capacity): void {
+            if ($capacity !== null) {
+                $this->settings->handle(AccessRules::CAPACITY, $capacity, SettingScope::Branch, $branchId, $by);
+            }
             if ($offlineDesk !== null) {
                 $this->settings->handle(AccessRules::OFFLINE_DESK, $offlineDesk, SettingScope::Branch, $branchId, $by);
             }

@@ -5,6 +5,11 @@ declare(strict_types=1);
 return [
     'module' => 'Accès',
     'access' => [
+        'almost_full' => [
+            'label' => 'Salle presque pleine',
+            'title' => ':branch presque pleine',
+            'body' => ':inside personnes en salle pour :capacity places.',
+        ],
         'offline_check' => [
             'label' => 'Passages hors ligne à vérifier',
             'title' => ':count passage(s) hors ligne à vérifier à :branch',

@@ -5,6 +5,11 @@ declare(strict_types=1);
 return [
     'module' => '门禁',
     'access' => [
+        'almost_full' => [
+            'label' => '场馆接近满员',
+            'title' => ':branch 接近满员',
+            'body' => '在场 :inside 人，共 :capacity 个名额。',
+        ],
         'offline_check' => [
             'label' => '待核查的离线通行',
             'title' => ':branch 有 :count 条离线通行待核查',

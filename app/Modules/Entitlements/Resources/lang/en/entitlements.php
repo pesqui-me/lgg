@@ -163,6 +163,7 @@ return [
     ],
     'renewals' => [
         'guests_hint' => 'Came with a member in the last 30 days, with no membership or pass: a good time to offer them a plan.',
+        'absent_hint' => 'Membership running, no visit for 10 days in any gym: a call before they drop out. Those ending soon first.',
         'guests_none' => 'No guests to follow up. A member whose plan includes guests brings them in from the scan card.',
         'guest_came' => 'Came on :date with :member',
         'guest_sell' => 'Sell a plan',
@@ -171,6 +172,7 @@ return [
         'none' => [
             'fin' => 'Nobody to follow up for now: everyone whose membership ends has answered or already renewed.',
             'carnets' => 'No pass almost used up.',
+            'absents' => 'Every member has come in the last 10 days.',
         ],
         'whatsapp' => 'WhatsApp',
         'copy' => 'Copy message',
@@ -183,6 +185,7 @@ return [
             'fin' => 'Ending soon',
             'pauses' => 'Pauses',
             'carnets' => 'Passes almost used',
+            'absents' => 'Not coming anymore',
             'notees' => 'Answers noted',
         ],
         'requests_title' => 'Requests to handle',

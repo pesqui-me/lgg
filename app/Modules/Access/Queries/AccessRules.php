@@ -59,6 +59,13 @@ final readonly class AccessRules
 
     public const int LENT_MAX = 240;
 
+    /** Places dans la salle (0 : pas de limite connue). Le gérant est prévenu à 90 %. */
+    public const string CAPACITY = 'access.capacity';
+
+    public const int CAPACITY_MAX = 5000;
+
+    public const int FULL_PERCENT = 90;
+
     /** Le poste d'accueil garde la liste du jour et continue de scanner sans internet. */
     public const string OFFLINE_DESK = 'access.offline_desk';
 
@@ -67,6 +74,11 @@ final readonly class AccessRules
     public function liveQr(int $branchId): bool
     {
         return (bool) $this->settings->get(self::LIVE_QR, $branchId);
+    }
+
+    public function capacity(int $branchId): int
+    {
+        return max(0, min(self::CAPACITY_MAX, (int) $this->settings->get(self::CAPACITY, $branchId)));
     }
 
     public function offlineDesk(int $branchId): bool

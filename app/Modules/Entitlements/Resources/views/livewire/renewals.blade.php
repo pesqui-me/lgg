@@ -128,6 +128,9 @@
                 @endforelse
 
             @else
+                @if ($tab === 'absents')
+                    <p class="text-[14px] text-ink-muted">{{ $r('absent_hint') }}</p>
+                @endif
                 @forelse ($rows as $row)
                     <article wire:key="row-{{ $row['id'] }}" x-data="{ open: @js($answering === $row['id']), kind: 'will_renew', other: false, day: '' }"
                              :class="open ? 'border-ink-muted' : 'border-line'" class="overflow-hidden rounded-md border bg-surface">

@@ -163,6 +163,7 @@ return [
     ],
     'renewals' => [
         'guests_hint' => 'In den letzten 30 Tagen mit einem Mitglied gekommen, ohne Mitgliedschaft oder Mehrfachkarte: der richtige Moment für ein Angebot.',
+        'absent_hint' => 'Mitgliedschaft läuft, seit 10 Tagen in keinem Studio gewesen: ein Anruf, bevor sie abspringen. Bald endende zuerst.',
         'guests_none' => 'Keine Gäste zum Nachfassen. Ein Mitglied mit Gästen im Tarif bringt sie über die Scan-Karte mit.',
         'guest_came' => 'Am :date mit :member gekommen',
         'guest_sell' => 'Tarif verkaufen',
@@ -171,6 +172,7 @@ return [
         'none' => [
             'fin' => 'Gerade niemand nachzufassen: Alle, deren Mitgliedschaft endet, haben geantwortet oder schon verlängert.',
             'carnets' => 'Keine Karte fast aufgebraucht.',
+            'absents' => 'Alle Mitglieder waren in den letzten 10 Tagen da.',
         ],
         'whatsapp' => 'WhatsApp',
         'copy' => 'Nachricht kopieren',
@@ -183,6 +185,7 @@ return [
             'fin' => 'Endet bald',
             'pauses' => 'Pausen',
             'carnets' => 'Karten fast aufgebraucht',
+            'absents' => 'Kommen nicht mehr',
             'notees' => 'Notierte Antworten',
         ],
         'requests_title' => 'Offene Anfragen',
