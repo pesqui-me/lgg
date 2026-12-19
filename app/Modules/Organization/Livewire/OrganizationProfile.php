@@ -43,6 +43,9 @@ final class OrganizationProfile extends Component
     /** @var UploadedFile|null */
     public $logo = null;
 
+    /** @var UploadedFile|null Version claire du logo, pour les fonds sombres. */
+    public $logoDark = null;
+
     public function mount(Settings $settings): void
     {
         $this->authorizeAccess();
@@ -105,6 +108,25 @@ final class OrganizationProfile extends Component
     {
         $this->authorizeAccess();
         $update->handle(null, $this->actorId());
+        $this->redirect(route('organization.profile'), navigate: false);
+    }
+
+    public function updatedLogoDark(UpdateLogo $update): void
+    {
+        $this->authorizeAccess();
+        $this->validate(['logoDark' => ['required', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024']]);
+
+        if ($this->logoDark instanceof UploadedFile) {
+            $update->handle($this->logoDark, $this->actorId(), dark: true);
+        }
+        $this->logoDark = null;
+        $this->redirect(route('organization.profile'), navigate: false);
+    }
+
+    public function removeLogoDark(UpdateLogo $update): void
+    {
+        $this->authorizeAccess();
+        $update->handle(null, $this->actorId(), dark: true);
         $this->redirect(route('organization.profile'), navigate: false);
     }
 

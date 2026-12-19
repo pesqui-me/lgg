@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Site;
 
 use App\Modules\Clients\Events\ClientErased;
+use App\Modules\Organization\Data\SettingDefinition;
+use App\Modules\Organization\Enums\SettingScope;
+use App\Modules\Organization\Enums\SettingType;
+use App\Modules\Organization\SettingsRegistry;
 use App\Modules\Payments\Events\PaymentSucceeded;
 use App\Modules\Site\Contracts\Showcase;
 use App\Modules\Site\Http\SetSiteLocale;
+use App\Modules\Site\Http\SiteLayout;
 use App\Modules\Site\Listeners\ForgetOrdersOnErase;
 use App\Modules\Site\Listeners\MarkOrderPaidOnPayment;
 use App\Modules\Site\Livewire\ImageStudio;
@@ -16,6 +21,7 @@ use App\Modules\Site\Livewire\Purchase;
 use App\Modules\Site\Livewire\Studio;
 use App\Modules\Site\Models\SiteOrder;
 use App\Modules\Site\Queries\ShowcaseQuery;
+use App\Modules\Site\Queries\SiteButtons;
 use App\Modules\Site\Queries\SiteImages;
 use App\Modules\Site\Queries\SiteOfferSales;
 use App\Modules\Site\Queries\SiteRenewals;
@@ -28,6 +34,7 @@ use App\Support\Navigation\NavSection;
 use App\Support\Offers\OfferSales;
 use App\Support\Offers\OnlineRenewals;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -42,8 +49,15 @@ final class SiteServiceProvider extends ServiceProvider
         $this->app->bind(OnlineRenewals::class, SiteRenewals::class);
     }
 
-    public function boot(Navigation $navigation, HomeRegistry $home, OfferSales $offerSales): void
+    public function boot(Navigation $navigation, HomeRegistry $home, OfferSales $offerSales, SettingsRegistry $registry): void
     {
+        $registry->declare(
+            // Le bouton principal du site : essayer une séance (découverte ou séance) ou voir les abonnements.
+            new SettingDefinition(SiteButtons::MAIN_ACTION, SettingType::String, 'trial'),
+            // Le WhatsApp du club, au format international ; vide : pas de bouton pour ce club.
+            new SettingDefinition(SiteButtons::WHATSAPP, SettingType::String, '', SettingScope::Branch),
+        );
+
         $offerSales->add(SiteOfferSales::class);
         $home->todos(SiteTodos::class);
 
@@ -61,6 +75,9 @@ final class SiteServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom(__DIR__.'/Resources/lang', 'site');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'site');
         $this->loadRoutesFrom(__DIR__.'/routes/web.php');
+
+        // Le WhatsApp des clubs, sur chaque page du site.
+        View::composer('site::layout', SiteLayout::class);
 
         Livewire::addComponent(name: 'site.purchase', class: Purchase::class);
         Livewire::addComponent(name: 'site.studio', class: Studio::class);

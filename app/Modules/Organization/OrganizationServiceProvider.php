@@ -72,6 +72,8 @@ final class OrganizationServiceProvider extends ServiceProvider
             // Identité de l'entreprise : tout se règle dans l'application, rien n'est écrit dans le code.
             new SettingDefinition('organization.brand_color', SettingType::Color, '#f39000'),
             new SettingDefinition('organization.logo_path', SettingType::String, ''),
+            // Le même logo, en clair, pour les fonds sombres (site public, borne).
+            new SettingDefinition('organization.logo_dark_path', SettingType::String, ''),
             new SettingDefinition('organization.contact_email', SettingType::Email, ''),
             new SettingDefinition('organization.contact_phone', SettingType::String, ''),
         );

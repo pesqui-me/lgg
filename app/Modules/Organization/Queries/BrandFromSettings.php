@@ -26,6 +26,7 @@ final class BrandFromSettings implements Branding
 
         $logo = (string) $this->settings->get('organization.logo_path');
         $color = (string) $this->settings->get('organization.brand_color');
+        $logoDark = (string) $this->settings->get('organization.logo_dark_path');
 
         return $this->brand = new Brand(
             (string) $this->settings->get('organization.name'),
@@ -35,6 +36,7 @@ final class BrandFromSettings implements Branding
             (string) $this->settings->get('organization.contact_email'),
             (string) $this->settings->get('organization.contact_phone'),
             self::nightPalette($color),
+            $logoDark === '' ? null : Storage::disk('public')->url($logoDark),
         );
     }
 
