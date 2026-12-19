@@ -100,13 +100,12 @@
     </footer>
 
     {{-- WhatsApp : un club, le bouton ouvre la conversation ; plusieurs, on choisit d'abord le club. --}}
-    @if ($siteWhatsapp !== [])
-        @php($waIcon = '<svg class="size-6 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.4-.3Z"/></svg>')
-        @php($waClass = 'fixed right-4 z-30 inline-flex h-14 items-center gap-2 rounded-full bg-[#25d366] ps-4 pe-5 text-[15px] font-extrabold text-[#0b2b17] shadow-[0_10px_24px_-8px_rgba(0,0,0,.6)] hover:bg-[#2fe074] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25d366] '.($siteWhatsappLift ? 'bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-6' : 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:bottom-6 sm:right-6'))
+    @if ($siteWhatsapp !== [] && $siteWhatsappFloat)
+                @php($waClass = 'fixed right-4 z-30 inline-flex h-14 items-center gap-2 rounded-full bg-[#25d366] ps-4 pe-5 text-[15px] font-extrabold text-[#0b2b17] shadow-[0_10px_24px_-8px_rgba(0,0,0,.6)] hover:bg-[#2fe074] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25d366] '.($siteWhatsappLift ? 'bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-6' : 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:bottom-6 sm:right-6'))
         @if (count($siteWhatsapp) === 1)
-            <a href="{{ $siteWhatsapp[0]->url }}" target="_blank" rel="noopener" class="{{ $waClass }}" aria-label="{{ __('site::site.whatsapp.write_club', ['club' => $siteWhatsapp[0]->club]) }}">{!! $waIcon !!}<span>{{ __('site::site.whatsapp.button') }}</span></a>
+            <a href="{{ $siteWhatsapp[0]->url }}" target="_blank" rel="noopener" class="{{ $waClass }}" aria-label="{{ __('site::site.whatsapp.write_club', ['club' => $siteWhatsapp[0]->club]) }}">@include('site::partials.wa-icon')<span>{{ __('site::site.whatsapp.button') }}</span></a>
         @else
-            <button type="button" class="{{ $waClass }}" onclick="document.getElementById('ng-wa').showModal()" aria-haspopup="dialog">{!! $waIcon !!}<span>{{ __('site::site.whatsapp.button') }}</span></button>
+            <button type="button" class="{{ $waClass }}" onclick="document.getElementById('ng-wa').showModal()" aria-haspopup="dialog">@include('site::partials.wa-icon')<span>{{ __('site::site.whatsapp.button') }}</span></button>
             <dialog id="ng-wa" aria-labelledby="ng-wa-title" onclick="if (event.target === this) this.close()" class="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-[#f6f5f2] p-0 text-[#1d1d1b] backdrop:bg-black/55 sm:m-auto sm:max-w-md sm:rounded-2xl">
                 <div class="px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6">
                     <div class="flex items-start gap-3">
@@ -120,7 +119,7 @@
                         @foreach ($siteWhatsapp as $wa)
                             <li>
                                 <a href="{{ $wa->url }}" target="_blank" rel="noopener" class="flex items-center gap-3 rounded-lg border border-[#d6d2c9] bg-white p-3 hover:border-[#25d366]">
-                                    <span class="flex size-10 items-center justify-center rounded-full bg-[#25d366] text-[#0b2b17]">{!! $waIcon !!}</span>
+                                    <span class="flex size-10 items-center justify-center rounded-full bg-[#25d366] text-[#0b2b17]">@include('site::partials.wa-icon')</span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block font-bold">{{ $wa->club }}</span>
                                         <span class="block text-sm tabular-nums text-[#5d5a53]">{{ $wa->number }}</span>

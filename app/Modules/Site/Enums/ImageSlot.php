@@ -13,6 +13,10 @@ enum ImageSlot: string
     case HeroMobile = 'hero_mobile';
     case About = 'about';
     case Club = 'club';
+    /** Photos 2 à 4 de la galerie d'un club (la photo « club » est la première). */
+    case ClubPhoto2 = 'club_2';
+    case ClubPhoto3 = 'club_3';
+    case ClubPhoto4 = 'club_4';
     case OfferMembership = 'offer_membership';
     case OfferPass = 'offer_pass';
     case OfferSingle = 'offer_single';
@@ -30,7 +34,7 @@ enum ImageSlot: string
             self::Hero => [16, 9],
             self::HeroMobile => [4, 5],
             self::About => [4, 3],
-            self::Club => [3, 2],
+            self::Club, self::ClubPhoto2, self::ClubPhoto3, self::ClubPhoto4 => [3, 2],
             self::OfferMembership, self::OfferPass, self::OfferSingle => [5, 2],
             self::Share => [40, 21],
             self::Login => [4, 5],
@@ -47,7 +51,7 @@ enum ImageSlot: string
         return match ($this) {
             self::Hero => [1920, 1600, 1280, 768],
             self::HeroMobile => [1080, 720],
-            self::About, self::Club => [1600, 800],
+            self::About, self::Club, self::ClubPhoto2, self::ClubPhoto3, self::ClubPhoto4 => [1600, 800],
             self::OfferMembership, self::OfferPass, self::OfferSingle => [1000, 640],
             self::Share => [1200],
             self::Login => [1200, 800],
@@ -57,7 +61,17 @@ enum ImageSlot: string
     /** Une image par succursale. */
     public function perBranch(): bool
     {
-        return $this === self::Club;
+        return in_array($this, self::gallery(), true);
+    }
+
+    /**
+     * Les photos de la galerie d'un club, dans l'ordre.
+     *
+     * @return list<self>
+     */
+    public static function gallery(): array
+    {
+        return [self::Club, self::ClubPhoto2, self::ClubPhoto3, self::ClubPhoto4];
     }
 
     public function key(?int $branchId = null): string
