@@ -47,6 +47,11 @@ return [
         'lock' => 'Bloquear el puesto',
     ],
     'account' => [
+        'badge_title' => 'Credencial de equipo',
+        'badge_intro' => 'Pase este QR en recepción o en el terminal al llegar y al irse: se registran sus horas de presencia. Guárdelo en el teléfono o imprímalo.',
+        'badge_renew' => 'Nueva credencial',
+        'badge_renew_confirm' => 'La credencial anterior dejará de funcionar. ¿Continuar?',
+        'badge_renewed' => 'Nueva credencial lista.',
         'nav' => 'Mi cuenta',
         'title' => 'Mi cuenta',
         'welcome' => '¡Le damos la bienvenida! Elija su código de puesto: abre el puesto de recepción en dos gestos, su nombre y este código.',

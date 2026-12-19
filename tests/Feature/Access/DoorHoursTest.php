@@ -61,7 +61,9 @@ afterEach(function (): void {
 
 function doorClient(string $first, OfferDuration $duration, int $branchId): Person
 {
-    $person = app(RegisterClient::class)->handle(new ClientInput($first, 'Démo', '+229 01 97 00 07 '.random_int(10, 99)));
+    static $n = 10;
+    $n++;
+    $person = app(RegisterClient::class)->handle(new ClientInput($first, 'Démo', '+229 01 97 00 07 '.str_pad((string) $n, 2, '0', STR_PAD_LEFT)));
     $context = app(BranchContext::class);
     $current = $context->id();
     $context->set($branchId);

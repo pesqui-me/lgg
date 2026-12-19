@@ -13,6 +13,7 @@ use App\Modules\Access\Queries\Room;
 use App\Modules\Clients\Contracts\Clients;
 use App\Modules\Clients\Data\ClientCard;
 use App\Modules\Clients\Enums\CardPass;
+use App\Modules\Identity\Contracts\StaffDirectory;
 use App\Modules\Organization\Contracts\Branches;
 use App\Support\Clients\AccessCheck;
 use App\Support\Clients\AccessVerdict;
@@ -44,6 +45,8 @@ final readonly class PassAtKiosk
         private RecordExit $exit,
         private RecordRefusal $refusal,
         private Branches $branches,
+        private StaffDirectory $staff,
+        private RecordStaffPassage $staffPassage,
     ) {}
 
     public function handle(AccessPoint $point, string $raw): KioskVerdict
@@ -51,6 +54,14 @@ final readonly class PassAtKiosk
         $branchId = $point->branch_id;
         $point->forceFill(['last_seen_at' => CarbonImmutable::now()])->save();
         $code = mb_strtoupper(trim(mb_substr($raw, 0, self::MAX_LENGTH)));
+        // Un badge d'équipe : arrivée ou départ, noté avec le nom de la borne.
+        $staffId = $code === '' ? null : $this->staff->byBadge($code, $branchId);
+        if ($staffId !== null) {
+            $pass = $this->staffPassage->handle($staffId, $branchId, EntrySource::Kiosk, pointId: $point->id);
+            $time = $pass->at->setTimezone($this->room->timezone($branchId))->format('H:i');
+
+            return new KioskVerdict('ok', $this->t('team.kicker'), $pass->name, $this->t($pass->arriving ? 'team.in' : 'team.out', ['time' => $time]));
+        }
         $client = $code === '' ? null : ($this->clients->find($code) ?? $this->clients->find((string) preg_replace('/[\s-]+/', '', $code)));
         if ($client === null) {
             $this->tag($this->refusal->handle(null, $code, $branchId, 'unknown', EntrySource::Kiosk), $point);

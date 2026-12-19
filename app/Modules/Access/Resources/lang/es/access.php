@@ -27,6 +27,7 @@ return [
         'absent_hint' => 'Abono en curso, ninguna visita desde hace 10 días.',
         'absent_call' => 'Llamarlos',
         'tabs' => [
+            'team' => 'Equipo',
             'room' => 'En sala',
             'log' => 'Pasos del día',
         ],
@@ -104,6 +105,11 @@ return [
         'allowed' => 'Podía entrar',
     ],
     'kiosk' => [
+        'team' => [
+            'kicker' => 'Equipo',
+            'in' => 'Llegada registrada a las :time. ¡Buen día!',
+            'out' => 'Salida registrada a las :time. ¡Hasta mañana!',
+        ],
         'online' => 'En línea',
         'offline' => [
             'badge' => 'Sin conexión',
@@ -172,6 +178,14 @@ return [
             'check' => 'Rechazado al volver la red: :why',
             'counted' => '{0} Sesión descontada: bono agotado|{1} Sesión descontada: queda 1|[2,*] Sesión descontada: quedan :count',
         ],
+    ],
+    'team' => [
+        'hint' => 'Cada miembro del equipo pasa su credencial (Mi cuenta › Credencial de equipo) en recepción o en el terminal: el primer paso del día registra la llegada, el siguiente la salida.',
+        'empty' => 'Nadie del equipo ha pasado su credencial hoy.',
+        'here' => 'Presente',
+        'gone' => 'Se fue',
+        'since' => 'Llegó a las :time · :duration presente',
+        'left' => 'De :from a :to · :duration presente',
     ],
     'sources' => [
         'scan' => 'Escáner',

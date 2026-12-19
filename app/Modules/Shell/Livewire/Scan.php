@@ -75,6 +75,13 @@ final class Scan extends Component
 
     public string $guestError = '';
 
+    /**
+     * Le dernier badge d'équipe passé : qui, arrivée ou départ, à quelle heure ([] = aucun).
+     *
+     * @var array{name?: string, arriving?: bool, time?: string, since?: string, repeat?: bool}
+     */
+    public array $team = [];
+
     public function mount(): void
     {
         $last = self::history()[0] ?? null;
@@ -90,6 +97,26 @@ final class Scan extends Component
     public function scan(string $code, ScanLookup $lookup): string
     {
         abort_unless(Gate::allows('clients.view'), 403);
+
+        // Un badge d'équipe : arrivée ou départ, rien à voir avec les clients.
+        $this->team = [];
+        $branchId = app(BranchContext::class)->id();
+        if ($branchId !== null && app()->bound(Passages::class)) {
+            $staff = app(Passages::class)->staffPass($code, $branchId, EntrySource::Scan, self::actor());
+            if ($staff !== null) {
+                $zone = app(Branches::class)->timezone($branchId) ?? (string) config('app.timezone');
+                $this->code = '';
+                $this->team = [
+                    'name' => $staff->name,
+                    'arriving' => $staff->arriving,
+                    'time' => $staff->at->setTimezone($zone)->format('H:i'),
+                    'since' => $staff->since?->setTimezone($zone)->format('H:i') ?? '',
+                    'repeat' => $staff->repeat,
+                ];
+
+                return ScanResult::Allowed->value;
+            }
+        }
 
         $card = $lookup->lookup($code);
         if ($card->code === '') {

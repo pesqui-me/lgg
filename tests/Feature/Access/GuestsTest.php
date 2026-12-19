@@ -62,7 +62,9 @@ function guestOffer(OfferDuration $duration): Offer
 
 function guestMember(string $first, OfferDuration $duration): Person
 {
-    $person = app(RegisterClient::class)->handle(new ClientInput($first, 'Démo', '+229 01 97 00 08 '.random_int(10, 99)));
+    static $n = 10;
+    $n++;
+    $person = app(RegisterClient::class)->handle(new ClientInput($first, 'Démo', '+229 01 97 00 08 '.str_pad((string) $n, 2, '0', STR_PAD_LEFT)));
     app(GrantEntitlement::class)->handle(new GrantInput($person->id, $duration->public_id, app(BranchContext::class)->id() ?? 0, CarbonImmutable::parse('2026-12-10')));
 
     return $person;

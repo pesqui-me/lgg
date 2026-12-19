@@ -78,6 +78,12 @@ interface Passages
     /** La salle refuse-t-elle un QR de carte sur téléphone périmé (capture d'écran) ? */
     public function liveQr(int $branchId): bool;
 
+    /**
+     * Un badge d'équipe lu au scan : son arrivée ou son départ est noté. null si le code n'est pas
+     * le badge d'une personne de l'équipe qui peut voir cette salle (c'est alors une carte client).
+     */
+    public function staffPass(string $scanned, int $branchId, EntrySource $source, ?int $by = null): ?PassageStaff;
+
     /** Le poste d'accueil de la salle continue-t-il de scanner sans internet (liste du jour) ? */
     public function offlineDesk(int $branchId): bool;
 

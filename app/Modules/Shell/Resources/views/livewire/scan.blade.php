@@ -92,11 +92,14 @@
                     <p class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 text-[12px] font-bold text-warning"><x-ui.icon name="wifi-off" :size="14" /><span x-text="local ? local.state : ''"></span></p>
                 </div>
             @endif
+            @if ($team !== [])
+                <div x-show="! local">@include('shell::partials.scan-team', ['team' => $team])</div>
+            @endif
             @if ($card !== null)
                 <div x-show="! local">
                     @include('shell::partials.scan-card', ['card' => $card, 'earlier' => $earlier, 'at' => $at])
                 </div>
-            @else
+            @elseif ($team === [])
                 <div x-show="! local" class="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-6">
                     <span class="flex size-11 shrink-0 items-center justify-center rounded-sm bg-surface-sunken text-ink-muted" aria-hidden="true"><x-ui.icon name="scan-line" :size="22" /></span>
                     <div class="min-w-0 flex-1">
@@ -114,13 +117,16 @@
             </div>
         </section>
     @else
-        <section x-cloak x-show="open && (pending || $wire.code)"
+        <section x-cloak x-show="open && (pending || $wire.code || $wire.team.name)"
                  x-transition:enter="transition duration-150 ease-[var(--ease-out-ng)]" x-transition:enter-start="translate-y-1 opacity-0"
                  class="fixed inset-x-2 bottom-2 z-40 max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-md border border-line bg-surface shadow-float sm:inset-x-auto sm:bottom-auto sm:right-4 sm:top-[4.5rem] sm:w-[440px] lg:top-20"
                  aria-label="{{ __('shell::shell.scan.region') }}" aria-live="polite">
             <button type="button" x-on:click="close()" class="ng-press absolute right-2 top-1.5 z-10 flex size-9 items-center justify-center rounded-sm text-current opacity-70 hover:opacity-100">
                 <span class="sr-only">{{ __('shell::shell.scan.close') }}</span><x-ui.icon name="x" :size="18" />
             </button>
+            @if ($team !== [])
+                <div x-show="! pending" class="pr-12">@include('shell::partials.scan-team', ['team' => $team])</div>
+            @endif
             @if ($card !== null)
                 <div x-show="! pending" class="[&>[role=status]]:pr-12">
                     @include('shell::partials.scan-card', ['card' => $card, 'earlier' => [], 'compact' => true])

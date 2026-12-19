@@ -26,6 +26,12 @@ interface StaffDirectory
     public function contact(int $staffId): ?StaffContact;
 
     /**
+     * Le membre actif dont c'est le badge d'équipe (code EQ-… lu au scan), qui peut voir cette
+     * succursale ; null sinon.
+     */
+    public function byBadge(string $scanned, int $branchId): ?int;
+
+    /**
      * Le nom de chaque membre, pour signer une ligne de journal ou un historique.
      *
      * @param  list<int>  $staffIds
