@@ -36,5 +36,7 @@ final readonly class SiteLayout
         $view->with('siteWhatsapp', $contacts);
         // Sur la page d'une offre, une barre d'achat occupe le bas de l'écran du téléphone.
         $view->with('siteWhatsappLift', request()->routeIs('site.purchase'));
+        // La page d'un club a déjà WhatsApp dans sa barre du bas et ses boutons.
+        $view->with('siteWhatsappFloat', ! request()->routeIs('site.club'));
     }
 }

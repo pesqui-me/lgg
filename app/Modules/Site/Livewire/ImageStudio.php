@@ -73,8 +73,14 @@ final class ImageStudio extends Component
         $places = [];
         foreach (ImageSlot::cases() as $slot) {
             if ($slot->perBranch()) {
+                // La galerie d'un club se range d'un bloc : ses 4 photos à la suite, club par club.
+                if ($slot !== ImageSlot::Club) {
+                    continue;
+                }
                 foreach ($branches->directory() as $club) {
-                    $places[] = ['field' => $slot->value.'-'.$club->id, 'slot' => $slot, 'club' => $club->name, 'image' => $images->get($slot, $club->id)];
+                    foreach (ImageSlot::gallery() as $photo) {
+                        $places[] = ['field' => $photo->value.'-'.$club->id, 'slot' => $photo, 'club' => $club->name, 'image' => $images->get($photo, $club->id)];
+                    }
                 }
 
                 continue;
@@ -90,7 +96,7 @@ final class ImageStudio extends Component
      */
     private function parse(string $field): array
     {
-        if (preg_match('/^([a-z_]+)(?:-(\d+))?$/', $field, $m) !== 1) {
+        if (preg_match('/^([a-z0-9_]+?)(?:-(\d+))?$/', $field, $m) !== 1) {
             return [null, null];
         }
         $slot = ImageSlot::tryFrom($m[1]);

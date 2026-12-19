@@ -15,11 +15,13 @@ use App\Modules\Site\Http\SetSiteLocale;
 use App\Modules\Site\Http\SiteLayout;
 use App\Modules\Site\Listeners\ForgetOrdersOnErase;
 use App\Modules\Site\Listeners\MarkOrderPaidOnPayment;
+use App\Modules\Site\Livewire\ClubPagesStudio;
 use App\Modules\Site\Livewire\ImageStudio;
 use App\Modules\Site\Livewire\OrderList;
 use App\Modules\Site\Livewire\Purchase;
 use App\Modules\Site\Livewire\Studio;
 use App\Modules\Site\Models\SiteOrder;
+use App\Modules\Site\Queries\ClubPages;
 use App\Modules\Site\Queries\ShowcaseQuery;
 use App\Modules\Site\Queries\SiteButtons;
 use App\Modules\Site\Queries\SiteImages;
@@ -44,6 +46,7 @@ final class SiteServiceProvider extends ServiceProvider
     {
         $this->app->scoped(SiteTexts::class);
         $this->app->scoped(SiteImages::class);
+        $this->app->scoped(ClubPages::class);
         $this->app->bind(Showcase::class, ShowcaseQuery::class);
         // Le client renouvelle son abonnement depuis le lien de sa carte (module des droits d'accès).
         $this->app->bind(OnlineRenewals::class, SiteRenewals::class);
@@ -83,6 +86,7 @@ final class SiteServiceProvider extends ServiceProvider
         Livewire::addComponent(name: 'site.studio', class: Studio::class);
         Livewire::addComponent(name: 'site.orders', class: OrderList::class);
         Livewire::addComponent(name: 'site.images', class: ImageStudio::class);
+        Livewire::addComponent(name: 'site.clubs', class: ClubPagesStudio::class);
         // La langue choisie sur le site suit le client dans les requêtes Livewire.
         Livewire::addPersistentMiddleware([SetSiteLocale::class]);
 

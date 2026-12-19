@@ -78,6 +78,8 @@
         </div>
     </x-ui.card>
 
+    <livewire:site.clubs />
+
     <livewire:site.images />
 
     <form wire:submit="save" class="grid gap-6">

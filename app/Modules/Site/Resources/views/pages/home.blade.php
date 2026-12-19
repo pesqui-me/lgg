@@ -55,9 +55,17 @@
                                 <span class="grid gap-2 px-6 pb-6 pt-2">
                             @endif
                             <span class="text-2xl font-black uppercase italic ng-condensed group-hover:text-brand">{{ $club->name }}</span>
-                            @if ($club->city || $club->address)
+                            @if ($pages[$club->id]->landmark !== '')
+                                <span class="flex items-start gap-1.5 text-ink-muted"><x-ui.icon name="map-pin" :size="16" class="mt-1 text-brand" />{{ $pages[$club->id]->landmark }}</span>
+                            @elseif ($club->city || $club->address)
                                 <span class="text-ink-muted">{{ collect([$club->address, $club->city])->filter()->implode(', ') }}</span>
                             @endif
+                            @php($now = $statuses[$club->id])
+                            <span class="flex items-center gap-1.5 text-sm">
+                                <span aria-hidden="true" class="size-2 rounded-full {{ $now->open ? 'bg-[#3fbf7a]' : 'bg-[#8b877e]' }}"></span>
+                                <b class="{{ $now->open ? 'text-[#8fe0b3]' : '' }}">{{ $now->open ? __('site::site.club_page.open') : __('site::site.club_page.closed_now') }}</b>
+                                <span class="text-ink-muted">· {{ \App\Modules\Site\Support\ClubClock::status($now, $locale) }}</span>
+                            </span>
                             <span class="mt-2 text-sm font-bold uppercase tracking-wide text-brand">{{ __('site::site.home.see_club') }} →</span>
                             @if ($cover)
                                 </span>
